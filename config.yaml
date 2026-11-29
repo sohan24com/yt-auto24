@@ -55,6 +55,7 @@ audio:
   voice_noise_reduction_db: 0
   scene_whoosh_max: 3
   max_ambience_cues: 3
+  min_phone_band_db: -38.0
   online_discovery: true
   max_discoveries_per_run: 3
   discovery_timeout_seconds: 45
@@ -69,11 +70,12 @@ story:
   max_outro_seconds: 20
 
 publishing:
-  require_search_linked_fact_check: false
+  # Keep fail-closed search-linked evidence enabled; only provider-grounded URLs count.
+  require_search_linked_fact_check: true
   require_license_manifest: true
 
 youtube:
-  privacy: "public"    # publish publicly as requested
+  privacy: "public"     # retain the repository's configured publication policy
   category_id: "27"     # Education
   synthetic_disclosure: false
 
@@ -92,4 +94,5 @@ optimize:
 localization:                  # translated titles/descriptions shown to viewers in their own language
   enabled: true
   languages: [es, pt, hi, bn, ar, fr, de, id, ru, ja]
+
 
