@@ -22,7 +22,7 @@ jobs:
       - name: Install open-source runtime and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
           python -m pip install -r requirements.txt
       - name: Compile Python modules
         run: python -m compileall -q src tools tests
@@ -38,4 +38,5 @@ jobs:
               assert isinstance(data, dict) and "jobs" in data, path
           print("Workflow YAML parsed")
           PY
+
 

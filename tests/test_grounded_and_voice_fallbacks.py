@@ -57,7 +57,7 @@ class GroundedFallbackTests(unittest.TestCase):
 
 
 class OfflineVoiceFallbackTests(unittest.TestCase):
-    def test_espeak_is_final_whole_video_fallback(self):
+    def test_natural_voice_unavailable_fails_without_espeak_fallback(self):
         scenes = [{"narration": "A short narration.", "emotion": "calm"}]
         cfg = {"video": {"gemini_tts": True, "rate": "+0"}}
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,12 +69,10 @@ class OfflineVoiceFallbackTests(unittest.TestCase):
                  patch.object(voice, "_to_wav"), \
                  patch.object(voice, "probe", return_value=1.25), \
                  patch.object(voice.subprocess, "run") as ffmpeg:
-                out, durations, engine = voice.build_voice(scenes, tmp)
-        self.assertEqual(engine, "espeak")
-        self.assertEqual(durations, [1.25])
-        self.assertEqual(out.name, "voice.wav")
-        espeak.assert_called_once()
-        ffmpeg.assert_called_once()
+                with self.assertRaisesRegex(RuntimeError, "no voice engine worked"):
+                    voice.build_voice(scenes, tmp)
+        espeak.assert_not_called()
+        ffmpeg.assert_not_called()
 
 
 if __name__ == "__main__":

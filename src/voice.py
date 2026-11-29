@@ -165,7 +165,8 @@ def build_voice(scenes, wd):
         env("GEMINI_API_KEY_3", False), env("GEMINI_API_KEY_4", False),
         env("GEMINI_API_KEY_5", False),
     ) if k and k.strip()]
-    engines = (["gemini"] if cfg()["video"].get("gemini_tts") and keys else []) + ["edge", "espeak"]
+    # Fail before publication if free natural-voice providers are unavailable.
+    engines = (["gemini"] if cfg()["video"].get("gemini_tts") and keys else []) + ["edge"]
     for engine in engines:
         try:
             wavs, durs = [], []
@@ -176,8 +177,6 @@ def build_voice(scenes, wd):
                         raise RuntimeError("gemini tts failed")
                 elif engine == "edge":
                     _edge(s["narration"], src, s.get("emotion"))
-                else:
-                    _espeak(s["narration"], src, s.get("emotion"))
                 _to_wav(src, wav)
                 wavs.append(wav)
                 durs.append(probe(wav))
@@ -191,4 +190,5 @@ def build_voice(scenes, wd):
         except Exception as e:
             print(f"voice engine '{engine}' failed ({e}); trying next")
     raise RuntimeError("no voice engine worked")
+
 
