@@ -2,12 +2,12 @@
 One search query per SHOT (written from the sentence spoken during that shot), results re-ranked by how well
 their tags/title match the query, plus real photos of real places from Wikimedia Commons (CC0 / public
 domain / CC BY only, with attribution added to the description)."""
-import hashlib, html, os, random, re, requests, time
+import hashlib, html, os, random, re, requests, subprocess, time
 from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 from urllib.parse import quote
 
-FALLBACK = ["dark cinematic landscape", "old map parchment", "night sky stars", "misty mountains", "ancient architecture"]
+FALLBACK = ["bright documentary landscape", "old map parchment", "daylight observatory", "mountains in daylight", "sunlit ancient architecture"]
 STOP = set("the and with for from over under into this that were was are his her their its they them have has had "
            "been will would could then than when what which while about after before video stock footage".split())
 SPACE_WORDS = ("space", "planet", "star", "galaxy", "moon", "mars", "earth", "sun", "astronaut", "rocket",
@@ -270,6 +270,14 @@ def _try(cands, q, used, wd, min_score):
         source_meta = candidate[5] if len(candidate) > 5 and isinstance(candidate[5], dict) else {}
         dest = Path(wd) / f"{uid}.{'mp4' if kind == 'video' else 'jpg'}"
         if dest.exists() or _download(url, dest):
+            if kind == "video":
+                yavg = _video_yavg(dest)
+                if yavg is None or yavg < 30.0:
+                    used.add(uid)
+                    dest.unlink(missing_ok=True)
+                    reason = "could not measure" if yavg is None else f"YAVG {yavg:.1f} < 30"
+                    print(f"video candidate rejected for low visibility: {uid} ({reason})")
+                    continue
             used.add(uid)
             credits.add(source)
             defaults = {
@@ -307,13 +315,31 @@ def _try(cands, q, used, wd, min_score):
     return None
 
 
-def _context_card(query, beat, setting, wd):
+def _video_yavg(path):
+    """Measure mean video luma from 1 fps signalstats samples (0-255 scale)."""
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-i", str(path),
+             "-vf", "scale=160:90:flags=bilinear,fps=1,signalstats,"
+                    "metadata=print:key=lavfi.signalstats.YAVG",
+             "-an", "-f", "null", "-"],
+            capture_output=True, text=True, timeout=90,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    values = [float(value) for value in re.findall(r"lavfi\.signalstats\.YAVG=([0-9.]+)", result.stderr)]
+    return sum(values) / len(values) if values else None
+
+
+def _context_card(query, beat, setting, wd, variant=0):
     """Relevant, visibly labeled graphic fallback; never substitute unrelated stock."""
-    key = hashlib.sha1(f"{query}|{beat}|{setting}".encode("utf-8")).hexdigest()[:12]
+    key = hashlib.sha1(f"{query}|{beat}|{setting}|{variant}".encode("utf-8")).hexdigest()[:12]
     dest = Path(wd) / f"context-{key}.png"
     if not dest.exists():
         w, h = 1920, 1080
-        im = Image.new("RGB", (w, h), (17, 20, 34))
+        im = Image.new("RGB", (w, h), (48, 60, 78))
         d = ImageDraw.Draw(im)
         for radius in (260, 390, 520):
             d.ellipse((w - radius, 100 - radius, w + radius, 100 + radius),
@@ -372,7 +398,7 @@ def _timeline_card(beat, setting, wd):
     dest = Path(wd) / f"timeline-{key}.png"
     if not dest.is_file():
         width, height = 1920, 1080
-        image = Image.new("RGB", (width, height), (14, 20, 33))
+        image = Image.new("RGB", (width, height), (48, 60, 78))
         draw = ImageDraw.Draw(image)
         for x in range(90, width, 90):
             draw.line((x, 0, x, height), fill=(22, 31, 47), width=1)
@@ -431,8 +457,11 @@ def _timeline_card(beat, setting, wd):
             "is_generated_graphic": True}
 
 
-def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots=100):
+def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots=100,
+                rejected=None):
     """Find a semantically related asset or create a labeled context graphic."""
+    rejected = {str(value) for value in (rejected or [])}
+    used.update(rejected)
     bw = _words(beat)
     qwords = _words(q + " " + alt)
     target = bw | qwords
@@ -475,13 +504,17 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
         if a:
             return a
     # Reuse only an asset whose indexed terms overlap this shot; otherwise show a contextual graphic.
-    reusable = [a for a in _all if a.get("match_words", set()) & target]
+    reusable = [a for a in _all
+                if a.get("asset_id") not in rejected
+                and Path(a.get("path", "")).stem not in rejected
+                and a.get("content_hash") not in rejected
+                and a.get("match_words", set()) & target]
     if reusable:
         a = dict(max(reusable, key=lambda item: len(item.get("match_words", set()) & target)))
         a["reused"] = True
         a["match_score"] = len(a.get("match_words", set()) & target)
         return a
-    card = _context_card(q or alt, beat, setting, wd)
+    card = _context_card(q or alt, beat, setting, wd, variant=len(rejected))
     credits.add("Generated context cards")
     return card
 
