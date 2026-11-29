@@ -19,7 +19,7 @@ def _topic_is_duplicate(candidate, used, threshold=0.78):
                for prior in (_normalise_topic(item) for item in used) if prior)
 
 
-def pick_category():
+def pick_category(exclude=()):
     """Blend configured exploration weights with analytics without dropping new categories."""
     base = cfg()["category_mix"]
     learned = load_insights().get("weights") or {}
@@ -27,7 +27,10 @@ def pick_category():
                 if isinstance(value, (int, float)) and math.isfinite(value) and value > 0]
     baseline = sum(observed) / len(observed) if observed else 1.0
     categories, weights = [], []
+    excluded = set(exclude or ())
     for category, prior in base.items():
+        if category in excluded:
+            continue
         try:
             prior = float(prior)
         except (TypeError, ValueError):
@@ -50,10 +53,27 @@ def pick_category():
 
 def choose_topic():
     c = cfg()
-    cat = pick_category()
     used = [v["topic"] for v in load_videos() if v.get("topic")][-160:]
     lessons = "\n".join("- " + l for l in load_insights().get("lessons", []))
-    prompt = f"""You are the research editor for a universal factual documentary channel: {c['channel']['niche']}.
+    attempted_categories = []
+    feedback = ""
+
+    def score(idea):
+        def rating(key):
+            try:
+                value = float(idea.get(key, 0))
+                return max(0, min(10, value)) if math.isfinite(value) else 0
+            except (TypeError, ValueError):
+                return 0
+        return rating("search_demand") + 1.2 * rating("uniqueness") + 1.5 * rating("evidence_depth")
+
+    for attempt in range(1, 5):
+        try:
+            cat = pick_category(exclude=tuple(attempted_categories))
+        except RuntimeError:
+            break
+        attempted_categories.append(cat)
+        prompt = f"""You are the research editor for a universal factual documentary channel: {c['channel']['niche']}.
 Category for this video: {cat}. Pick a specific, well-documented subject within this category.
 The channel covers history, war, ancient civilization, science, space, technology, AI, nature, wildlife,
 oceans, biography, geography, travel, inventions, engineering, architecture, environment, education,
@@ -65,27 +85,42 @@ Rules: real and well documented; no conspiracy theories presented as fact; no pr
 individuals; no exploiting recent tragedies. Do NOT repeat or lightly rephrase these used topics: {used}
 Lessons learned from our analytics (apply them):
 {lessons or '- none yet'}
-Return JSON: {{"ideas":[{{"topic":"","angle":"","search_demand":0,"uniqueness":0,"evidence_depth":0}}]}}"""
-    response = gemini(prompt)
-    ideas = response.get("ideas", []) if isinstance(response, dict) else []
-    fresh = [idea for idea in ideas if isinstance(idea, dict)
-             and not _topic_is_duplicate(idea.get("topic"), used)]
-    if not fresh:
-        raise RuntimeError("topic provider returned no valid non-duplicate documentary ideas")
+ {f'Previous attempt rejected: {feedback}. Address this issue and return a different, valid set of ideas.' if feedback else ''}
+Return JSON object with an ideas array or a top-level JSON list of ideas:
+{{"ideas":[{{"topic":"","angle":"","search_demand":0,"uniqueness":0,"evidence_depth":0}}]}}"""
+        try:
+            response = gemini(prompt)
+        except Exception as exc:
+            feedback = f"response_shape=provider_error:{type(exc).__name__}; idea_count=0; duplicate_count=0; low_score_count=0"
+            print(f"topic attempt {attempt}/4 rejected: {feedback}")
+            continue
 
-    def score(idea):
-        def rating(key):
-            try:
-                value = float(idea.get(key, 0))
-                return max(0, min(10, value)) if math.isfinite(value) else 0
-            except (TypeError, ValueError):
-                return 0
-        return rating("search_demand") + 1.2 * rating("uniqueness") + 1.5 * rating("evidence_depth")
+        if isinstance(response, list):
+            ideas, response_shape = response, "top_level_list"
+        elif isinstance(response, dict) and isinstance(response.get("ideas"), list):
+            ideas, response_shape = response["ideas"], "object_ideas_list"
+        elif isinstance(response, dict):
+            ideas, response_shape = [], "object_missing_ideas_list"
+        else:
+            ideas, response_shape = [], f"unsupported_{type(response).__name__}"
 
-    fresh = [idea for idea in fresh if str(idea.get("angle", "")).strip() and score(idea) >= 5]
-    if not fresh:
-        raise RuntimeError("topic provider returned no sufficiently researched, scored idea")
-    best = max(fresh, key=score)
-    best["category"] = cat
-    return best
+        candidates = [idea for idea in ideas if isinstance(idea, dict)
+                      and str(idea.get("topic", "")).strip()]
+        duplicate_count = sum(_topic_is_duplicate(idea.get("topic"), used) for idea in candidates)
+        fresh = [idea for idea in candidates if not _topic_is_duplicate(idea.get("topic"), used)]
+        low_score_count = sum(not str(idea.get("angle", "")).strip() or score(idea) < 5 for idea in fresh)
+        valid = [idea for idea in fresh
+                 if str(idea.get("angle", "")).strip() and score(idea) >= 5]
+        invalid_count = len(ideas) - len(candidates)
+        if valid:
+            best = max(valid, key=score)
+            best["category"] = cat
+            return best
 
+        feedback = (f"response_shape={response_shape}; idea_count={len(ideas)}; "
+                    f"duplicate_count={duplicate_count}; low_score_count={low_score_count}; "
+                    f"invalid_count={invalid_count}")
+        print(f"topic attempt {attempt}/4 rejected: {feedback}")
+
+    raise RuntimeError(f"topic provider returned no valid non-duplicate documentary ideas after "
+                       f"{len(attempted_categories)} attempts; last rejection: {feedback or 'no eligible categories'}")
