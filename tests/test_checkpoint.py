@@ -2,12 +2,34 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from src import common, edit, footage, pipeline
 
 
 class CheckpointAndSafetyTests(unittest.TestCase):
+    def test_render_media_feedback_is_classified_without_script_repair(self):
+        self.assertTrue(pipeline._is_render_media_feedback([
+            "long black section at 402.5s (5.1s)",
+            "audio peak is at or above -0.05 dBFS (clipping risk)",
+        ]))
+        self.assertFalse(pipeline._is_render_media_feedback([
+            "retention: actual scene 17 progression interval is 16.96s, outside 20-45s",
+        ]))
+
+    def test_black_section_timestamp_maps_to_flattened_shot(self):
+        targets = pipeline._shots_for_media_feedback(
+            ["long black section at 12.5s (5.1s)"], [[5.0, 10.0], [8.0]])
+        self.assertEqual({1: [12.5]}, targets)
+
+    def test_video_brightness_averages_ffmpeg_signalstats_samples(self):
+        result = SimpleNamespace(returncode=0, stderr=(
+            "lavfi.signalstats.YAVG=20.0\nframe:1\nlavfi.signalstats.YAVG=60.0\n"))
+        with patch("src.footage.subprocess.run", return_value=result) as run:
+            self.assertEqual(40.0, footage._video_yavg("clip.mp4"))
+        self.assertIn("signalstats", run.call_args.args[0][run.call_args.args[0].index("-vf") + 1])
+
     def test_underlength_script_retry_asks_to_expand_instead_of_compress(self):
         draft = {"scenes": [{"narration": "word " * 48}]}
         feedback = pipeline._narration_budget_feedback(draft, {"words_min": 1150, "words_max": 1400})
@@ -238,6 +260,75 @@ class CheckpointAndSafetyTests(unittest.TestCase):
             choose_topic.assert_not_called()
             build_voice.assert_not_called()
             assemble.assert_not_called()
+
+    def test_render_retry_reuses_script_and_voice_and_replaces_only_failed_shot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            voice = root / "voice.wav"
+            voice.write_bytes(b"checkpoint voice")
+            old_path = root / "old-shot.mp4"
+            old_path.write_bytes(b"dark shot")
+            new_path = root / "replacement.mp4"
+            scene = {"title": "A clue", "narration": "Words.", "emotion": "curious"}
+            script = {"scenes": [scene], "hook_text": "THE LOST CLUE", "setting": "Greece",
+                      "wiki_terms": [], "sources": []}
+            old_asset = {"path": old_path, "kind": "video", "reused": False,
+                         "source": "Pexels", "asset_id": "old-shot", "match_words": {"clue"},
+                         "match_score": 1, "content_hash": "dark-hash"}
+            replacement = {"path": new_path, "kind": "video", "reused": False,
+                           "source": "Pexels", "asset_id": "replacement", "match_words": {"clue"},
+                           "match_score": 1, "content_hash": "new-hash"}
+            state = {
+                "version": pipeline.CHECKPOINT_VERSION,
+                "topic": {"topic": "Old gears", "angle": "How they worked", "category": "history"},
+                "script": script,
+                "voice": {"durations": [5.0], "engine": "edge"},
+                "geometry": {"plans": [[5.0]], "beats": [["A bronze gear turns."]],
+                             "queries": [[("bronze gear", "old mechanism")]]},
+                "assets": [pipeline._asset_to_json(old_asset)],
+            }
+            pipeline._save_state(root, state)
+            with patch("src.pipeline.cfg", return_value={
+                    "video": {"min_seconds": 1, "max_seconds": 10, "max_footage_reuse": 1},
+                    "publishing": {"require_search_linked_fact_check": False}}), \
+                 patch("src.pipeline.F.reset"), \
+                 patch("src.pipeline.F.wiki_pool", return_value=[]), \
+                 patch("src.pipeline.F.gather_shot", return_value=replacement) as gather, \
+                 patch("src.pipeline.S.write_script") as write_script, \
+                 patch("src.pipeline.S.valid") as validate_script, \
+                 patch("src.pipeline.V.build_voice") as build_voice, \
+                 patch("src.pipeline.STORY.validate_blueprint", return_value=[]), \
+                 patch("src.pipeline.STORY.quality_score", return_value={}), \
+                 patch("src.pipeline.STORY.validate_timing", return_value=[]), \
+                 patch("src.pipeline.E.assemble", return_value=[0.0]) as assemble, \
+                 patch("src.pipeline.media_problems", return_value=[]), \
+                 patch("src.pipeline.gate", return_value=[]):
+                result = pipeline.build_once(root, ["long black section at 2.0s (3.0s)"])
+            self.assertEqual("Old gears", result[0]["topic"])
+            write_script.assert_not_called()
+            validate_script.assert_not_called()
+            build_voice.assert_not_called()
+            gather.assert_called_once()
+            self.assertIn("old-shot", gather.call_args.kwargs["rejected"])
+            self.assertTrue(assemble.called)
+            self.assertEqual("replacement", pipeline._load_state(root)["assets"][0]["asset_id"])
+
+    def test_dark_video_candidate_is_discarded_before_accepting_the_next_clip(self):
+        footage.reset()
+        candidates = [
+            ("video", "dark-clip", "https://example.test/dark.mp4", "Pexels", "Titanic ship black water"),
+            ("video", "bright-clip", "https://example.test/bright.mp4", "Pexels", "Titanic ship deck"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            used = set()
+            def download(url, dest, headers=None):
+                Path(dest).write_bytes(url.encode())
+                return True
+            with patch("src.footage._download", side_effect=download), \
+                 patch("src.footage._video_yavg", side_effect=[12.0, 72.0]):
+                asset = footage._try(candidates, "Titanic ship black", used, tmp, 1)
+            self.assertEqual("bright-clip", asset["asset_id"])
+            self.assertFalse((Path(tmp) / "dark-clip.mp4").exists())
 
     def test_invalid_script_retries_with_explicit_word_budget(self):
         with tempfile.TemporaryDirectory() as tmp, \
