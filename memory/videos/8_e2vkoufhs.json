@@ -71,6 +71,12 @@
  "snapshots": {
   "24h": {
    "public_views": 50
+  },
+  "72h": {
+   "views": 75,
+   "averageViewPercentage": 8.22,
+   "averageViewDuration": 48,
+   "public_views": 110
   }
  },
  "localized": [
@@ -87,9 +93,9 @@
  ],
  "short_scene": "Century of Shadows",
  "latest": {
-  "views": 13,
-  "averageViewPercentage": 4.55,
-  "averageViewDuration": 26,
-  "public_views": 109
+  "views": 75,
+  "averageViewPercentage": 8.22,
+  "averageViewDuration": 48,
+  "public_views": 110
  }
 }

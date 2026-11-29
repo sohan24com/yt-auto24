@@ -75,7 +75,10 @@
  ],
  "short_scene": "The Silent Horizon",
  "latest": {
-  "public_views": 11
+  "views": 7,
+  "averageViewPercentage": 24.96,
+  "averageViewDuration": 137,
+  "public_views": 17
  },
  "active_thumbnail_drive_id": "1emN6gbuhhmc7z9zyQ4qAK_QvViQJMHk9",
  "active_thumbnail_candidate_id": null,
