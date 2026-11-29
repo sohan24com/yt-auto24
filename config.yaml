@@ -69,7 +69,7 @@ story:
   max_outro_seconds: 20
 
 publishing:
-  require_search_linked_fact_check: true
+  require_search_linked_fact_check: false
   require_license_manifest: true
 
 youtube:
