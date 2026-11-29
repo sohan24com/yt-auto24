@@ -73,7 +73,7 @@ publishing:
   require_license_manifest: true
 
 youtube:
-  privacy: "public"    # keep first videos private until reviewed
+  privacy: "public"    # publish publicly as requested
   category_id: "27"     # Education
   synthetic_disclosure: false
 
