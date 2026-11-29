@@ -228,8 +228,9 @@ class PipelineTests(unittest.TestCase):
              patch("src.common.time.sleep"):
             result = common.gemini("test prompt", request_timeout=1, total_timeout=5)
         self.assertTrue(result["ok"])
-        self.assertIn("/model-b:", post.call_args_list[1].args[0])
-        self.assertEqual("test-key-1", post.call_args_list[1].kwargs["params"]["key"])
+        self.assertEqual(4, post.call_count)
+        self.assertIn("/model-b:", post.call_args_list[3].args[0])
+        self.assertEqual("test-key-1", post.call_args_list[3].kwargs["params"]["key"])
 
     def test_gemini_exhaustion_is_bounded_and_descriptive(self):
         with self._gemini_test_env(), \
