@@ -1,0 +1,1484 @@
+{
+  "job_id": "20261129-slot-1",
+  "state": "upload_pending",
+  "created": "2026-11-29T11:21:58.067957+00:00",
+  "record": {
+    "video_id": null,
+    "url": "",
+    "created": "2026-11-29T11:21:58.067957+00:00",
+    "job_id": "20261129-slot-1",
+    "day": 7,
+    "topic": "The Somerton Man (Tamam Shud Case)",
+    "angle": "What secrets did the secret poetry scrap found in a dead man's pocket reveal about a Cold War espionage puzzle?",
+    "category": "mystery",
+    "title": "A microscopic slip of paper concealed inside a dead man's pocket hid an enduring Cold War puzzle.",
+    "title_b": "The DNA Breakthrough Behind the Somerton Man Case",
+    "thumb_ids": [
+      "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+      "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+      "1okNbWKSJ2xBg_2ThO2778CXXvVw3Og8K"
+    ],
+    "thumbnail_options": [
+      {
+        "drive_id": "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+        "score": 78,
+        "concept": "split_evidence"
+      },
+      {
+        "drive_id": "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+        "score": 78,
+        "concept": "dual_story"
+      },
+      {
+        "drive_id": "1okNbWKSJ2xBg_2ThO2778CXXvVw3Og8K",
+        "score": 77,
+        "concept": "clean_frame"
+      }
+    ],
+    "drive_video_id": "1nXWgymWLP_ldIADbwkVLtCb9fO_aczCV",
+    "asset_manifest_drive_id": "1EtbIb3A6Hha3gcU1RQZlt7sH_4P0Bgga",
+    "story_blueprint_drive_id": "17V7SOsY_QkZSIWZvSzStJN0lanMQU0Aw",
+    "story_quality": {
+      "score": 100,
+      "label": "story_structure_score",
+      "components": {
+        "hook": {
+          "earned": 15,
+          "possible": 15
+        },
+        "three_act_structure": {
+          "earned": 15,
+          "possible": 15
+        },
+        "retention_and_payoffs": {
+          "earned": 20,
+          "possible": 20
+        },
+        "evidence_links": {
+          "earned": 15,
+          "possible": 15
+        },
+        "storyboard_alignment": {
+          "earned": 20,
+          "possible": 20
+        },
+        "ending": {
+          "earned": 10,
+          "possible": 10
+        },
+        "originality": {
+          "earned": 5,
+          "possible": 5
+        }
+      },
+      "issues": []
+    },
+    "central_question": "What secrets did the secret poetry scrap found in a dead man's pocket reveal about a Cold War espionage puzzle?",
+    "title_promise": "A microscopic slip of paper concealed inside a dead man's pocket hid an enduring Cold War puzzle.",
+    "asset_manifest": [
+      {
+        "asset_id": "pixabay-v99551",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-99551/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "torn, balloon, air bubbles, explosion, colors, abstract, art, light, beautiful wallpaper, beautiful, background, macro, detail, close, weather, pattern, tissue, wall paper, design, fiction, soap, shampoo (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v23334",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-23334/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "drone, nature, landscape, air, photo, water, sea, ocean, live wallpaper, aerial, beach (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v22059",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-22059/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sea, amazing view, blue, sky, lighthouse, ocean, atmosphere, coast (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v340106",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-340106/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "police, car, creepy, dark, loop, seamless loop, animated wallpaper, night, crime, noir, detective, horror, mystery, suspense, vintage, vehicle, patrol, siren, thriller, investigation, atmosphere, moody, redlight, headlights, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v72989",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-72989/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "beach, ocean, sand, sea, coast, water, landscape, scenery, scenic, summer, seascape, nature, canada, beach walk, footsteps, walking, footprints, seashore, shore, journey (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v19163",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-19163/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "drone, drones, camera, photo, quadrocopter, beach, sea (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v213026",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-213026/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ocean, waves, rocks, sand, coast (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v338520",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-338520/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "police, car, creepy, dark, loop, seamless loop, animated wallpaper, night, lights, crime, noir, detective, horror, mystery, suspense, vintage, vehicle, patrol, siren, shadow, cinematic, thriller, investigation, atmosphere, moody, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v383339",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-383339/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "vortex, beach, loop, storm, sky, spiral, clouds, ocean, surreal, sunset, portal, waves, seamless, footprints, dramatic sky, fantasy, sand, coast, hypnotic, vertical, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v136740",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-136740/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "clock, pocket watch, clockwork, gears, mechanism, time, brass, metal, vintage, close up (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v99550",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-99550/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "torn, balloon, air bubbles, explosion, colors, abstract, art, light, beautiful, background, macro, detail, close, weather, beautiful wallpaper, pattern, tissue, wall paper, design, fiction, soap, shampoo, green, blue (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v129887",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-129887/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "text, love you, appreciation, celebration, concept, beautiful wallpaper, events, festival, footage, graphic, green screen, greeting card, greetings, hand drawn, handwritten, holiday, label, background, letter (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4213",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4213/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cardiac, arrhythmia, narrated, medical, heart, medicine, cardiology, disease, health, attack, healthcare, treatment, diagnosis, care, illness, doctor, cure, stroke, surgery, therapy, cardiologist, infarction, help, myocardium, examination, prophylaxis, insurance, cardiostimulator, heal, examine, test, diagnosing, prevention, surgeon, resuscitation, aid, hospital, sickness, equipment (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v131411",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-131411/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "microphone, mixer, music, audio, vinyl, vintage, retro (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v224407",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-224407/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "beer, alcohol, glass, bubbles, torn, cold, drink, bar, fun, macro, close, wheat, barley, cheers, freshness, beautiful wallpaper, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v129888",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-129888/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "text, welcome, beautiful wallpaper, hello, appreciate, appreciation, celebration, concept, events, festival, footage, graphic, green screen, greeting card, greetings, hand drawn, handwritten, holiday, label, background, letter (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v148301",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-148301/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "blue light, police, barrier, crime, accident, detection, examination (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v212406",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-212406/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "typing, typewriter, writing, author, writer, poetry, vintage, book, office, write, old, story, work, antique, novel, literature, wisdom, reflect, time, retro, history, machine (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v141519",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-141519/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "book, reading, page, literature, education, read, nature, viewpoint, sea, seaside, wind, cloudy (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v158316",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-158316/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "car, vehicle, automobile, interior, auto, 3d (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v142370",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-142370/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "coffee, drink, cup, mug, desk, computer (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v212407",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-212407/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "typewriter, typing, writer, writing, write, story, book, novel, literature, poetry, kiss, lovers, romance, romantic, intro, retro, vintage, old, antique (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v9085",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-9085/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "date, notebook, agenda, book, day, week, month, hand, to write, feather, ballpoint, business, leaf, page, annotate, organizer (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v24125",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-24125/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bmw, amsterdam, interior, light stripes, car interior, night, car, road (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v189941",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-189941/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "boat, sea, ocean, police, sunset, twilight, sky, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v185092",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-185092/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "book, wind, literature, education, writing, reading, poetry, novel, author (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p3061483",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/scrabble-valentines-day-background-3061483/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "scrabble, valentines day, laptop wallpaper, background, free wallpaper, love, free background, valentine, desktop backgrounds, 4k wallpaper, beautiful wallpaper, heart, in love, 4k wallpaper 1920x1080, cool backgrounds, windows wallpaper, mac wallpaper, romantic, full hd wallpaper, romance, wallpaper hd, hd wallpaper, wallpaper 4k, letters, text, wallpaper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v244334",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-244334/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "fighter plane, fighter jet, plane, jet, air force, military, jet fighter, aviation, flying (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5393",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5393/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "search, book, school, learning, library, education, magnifying glass, read, investigate, detect, find, look up, learn, investigation, magnify (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v27230",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-27230/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "coffee, cup, morning, breakfast, reading, book, bible, cafe, caffeine, food, espresso, table, relax, study, mug, drink, relaxing (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p5128742",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/smile-laugh-happiness-happy-5128742/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "smile, laugh, happiness, happy, pleasure, feelings, fun, good mood, confetti, to celebrate, letters, noodles, throw, to comfort, multicoloured, question mark, embrace, wish you, love, map, date of birth, give a gift, sad, friendship, smile, smile, smile, smile, smile, laugh, happiness, happiness, happiness, happy, happy, happy, happy, fun, fun (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v170300",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-170300/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "helicopter, military, army, czech, fight, flying, sky, prague, transport (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v278200",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-278200/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "math, mathematics, algebra, free use download, geometry, equations, teaching, education, stem, formulas, school, learning, numbers, animated math, classroom, tutorial, science, math background, educational animation, chalkboard, blackboard, study, math lesson, digital learning, math video (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v150883",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-150883/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "computers, office, desk, windows, rain, water, anime, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v336159",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-336159/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "doctor, medical history, healthcare, patient records, vintage, stethoscope, old documents, medical practice, physician, historical medicine, antique, education, research, clinic, heritage, medicine evolution, classic, archival, professionalism, care, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p1841158",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/analysis-analytics-business-charts-1841158/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "analysis, analytics, business, charts, computer, concept, data, desk, device, diagram, digital, documents, graphs, information, investment, job, management, marketing, modern, office, report, business, business, data, data, data, data, data, information, investment, investment, management, marketing, marketing, marketing, report, report, report (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v39802",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-39802/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "meeting, chalkboard, write, meeting time chalkboard, chalkboard meet time, chalkboard meeting, chalkboard for wall, chalkboard welcome, unframed chalkboards, hello, webinar time frame, welcome (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v133318",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-133318/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "teacup, green tea, drink, beverage, desk, computer (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v113483",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-113483/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "antique, dictionary, dictionary page, document, encyclopedia, hand, information, inspiration, intelligence, macro, old, page, printed, reading, texture, vintage (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v44638",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-44638/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "coronavirus, quarantine, mask, woman, girl, portrait, will be bored, depression, health, virus, infection, epidemic, flu, beautiful, isolation, disease, hospital, nurse, help, clinical, protection, stress (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v846",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-846/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "library, books, the corridor, window, rack, the culture, reading, classic, new items, reading room, society, shelves, education, studies, school (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v119507",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-119507/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "telephone, phone, bakelite telephone, vintage telephone, dial, receiver, hook, cord, communication, talk, number, telephone number, graham bell (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v152798",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-152798/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "couple, lovers, hands, love, street, walking (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v34804",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-34804/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "coronavirus, mask, virus, quarantine, epidemic, disease, infection, covid-19, health, medical, protection, flu, pathogen, cleaning, hygiene, corona, biology, mouthpiece, distance, doctor, nurse, clinical, portrait, woman, human (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v159948",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-159948/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "room, rain, fireplace, victorian, cozy room, sleep rain, sleeping, live wallpaper, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v257351",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-257351/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "telephone, vintage, old phone, 4k, cinematic, framing, nostalgia, retro (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197486",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197486/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "scientific, laboratory, science, to experience, chemical, microscope, chemistry, binoculars, biotechnology, pharmacy, research, men, microbiology, liquid, biology, biochemistry (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p1816679",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/paper-torn-torn-paper-ripped-1816679/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "paper, torn, torn paper, ripped, torn paper edge, ripped paper, textured, note, paper tear, squared, paper, torn paper, torn paper, torn paper, torn paper, ripped paper, ripped paper, ripped paper, ripped paper, ripped paper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v81241",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-81241/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "quality, test, control, industry, plant, lab, production, technician, technology, worker, factory, laboratory, analysis, equipment, research, agriculture, gmo, person, medical, scientist (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v349087",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-349087/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "file, folder, document, cabinet, archive, spreadsheet, paper, law, libra, justice, weigh, judge, paragraph, balance (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v344635",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-344635/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "biology, the medicine, laboratory, the science, virus, anatomy, microbiology, medical, hemoglobin, plasma, health, microbes, red, microscope, blood (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p3343947",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/ripped-paper-paper-copy-space-3343947/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ripped paper, paper, copy space, scrapbooking, cutout, torn paper, ripped paper, ripped paper, ripped paper, paper, torn paper, torn paper, torn paper, torn paper, torn paper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5456",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5456/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "microscope, science, lab, laboratory, test, experiment, scientific, research, biology, chemical, chemistry, medical, biotechnology, discovery (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v87050",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-87050/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ink, writing, pen, paper, letter, calligraphy, nostalgic, author, antique, contact, style, document, education, signature, inkwell, hand writing (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v138115",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-138115/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "soldier, war, nuclear bomb, nuclear war, army (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v216848",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-216848/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "nebula, space, universe, stars, galaxy, planet, ship, fantasy, rocket (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v140521",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-140521/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cyborg, robot, artificial intelligence, technology, digital, robotics, android (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v108459",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-108459/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "growth, grow, success, chart, graph, financial, finance, profit, data, wealth, business, bar, document, report, statistics, company, profile, paper, animated, show, showing (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v333819",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-333819/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "netherlands, drenthe, snow, cold, winter, white, freezing, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v175331",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-175331/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "mars, space, starship, rocket, planet (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v15629",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-15629/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "alarm, clock, watch, time, retro, vintage (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v41121",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-41121/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "book, pencil, notebook, paper, document, education, diary, notes (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4053",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4053/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "car, interior, vehicle, automobile, transport, dashboard, speed, control, transportation, leather, steering, car interior, wheel, design, drive, luxury, technology, modern, gear, equipment, speedometer, car dashboard, automatic, transmission, auto, cockpit, automotive, motor, power, sat nav, race, motor way, road, electric (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1906",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1906/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "car, road, auto, transportation, car on road, drive, transport, automobile, highway, speed, car driving, driving, fast, motion, sky, driving car, wheel, fast car, landscape, journey, time lapse, time, lapse (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v49280",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-49280/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "buildings, houses, street, urban, city, architecture, cityscape, scene (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v171435",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-171435/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "radio, vintage, old, sound, speaker, music (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v22609",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-22609/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sunrise, viewpoint, landscape, nature, water, outdoor, river, road, car, view (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v2165",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-2165/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "car, road, transportation, vehicle, driving, car on road, transport, drive, highway, speed, car driving, traffic, auto, car road, automobile, journey, blurred, motor, motion, modern, driving car, wheel, street, time lapse, time, lapse (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4061",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4061/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "lungs, anatomy, medical, human, health, medicine, system, science, organ, pulmonary, respiratory, trachea, cancer, internal, biology, disease, breath, healthcare, body, throat, bronchi, x-ray, larynx, care, anatomical, respiration, chest, male, thorax, physiology, bronchus, large, alveoli, diagram (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v588",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-588/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "news, global, announcement, message, daily reports, info (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v53870",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-53870/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bottle, glass, ancient, vintage, witchcraft, decor, magic, potion, alchemy, poison, decorative, apothecary, utensil, jar, laboratory, art, to experience (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v286213",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-286213/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cell, life, loop, biology, microscope, organic, membrane, nucleus, motion, energy, cytoplasm, science, medical, liquid, plasma, dynamic, alive, structure, fluid, nature, biotechnology, biotech, dna, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v122372",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-122372/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "human body, internal organs, human being, intestine, organ, body (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p2828592",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/autopsy-dead-morgue-the-morgue-2828592/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "autopsy, dead, morgue, the morgue, horror, nightmare, human, crime, scary, gruesome (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v376592",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-376592/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ai generated, chemist, laboratory, experiment, chemistry, science, scientist, chemical, flask, bunsen, boiling, research, lab, reaction, liquid, vintage, old, scientific, flame, glassware, formula (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5398",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5398/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "news, newspaper, article, press, media, information, journalist, report, headline (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v188721",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-188721/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "man, cop, police, security, fun, 3d, cartoon (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p1158807",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/indian-boys-team-child-male-asian-1158807/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "indian, boys, team, child, male, asian, ethnic, culture, son, outdoors, people, together, young, portrait, indian family, kid, travel, girl, school, student, little, daughter, missing, missed, searching, indian family, indian family, indian family, missing, missing, missing, missing, missing (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v246100",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-246100/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "man, tailor measurements, discussing measurements, custom tailoring, clothing measurement, measuring tape, tailoring process, precision in tailoring, bespoke tailoring, suit measurements, custom-made garments, tailor-client communication, measuring for clothes, tailor shop, bespoke fashion, suit tailoring, men's tailoring, tailoring business, tailoring procedure, custom suit fitting, fashion design, professional tailoring, measuring tape estimate, clothing measurement process, bespoke tailoring india (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v174030",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-174030/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "newspaper, social media, printer, text (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3161",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3161/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "whiteboard, sketching, planning, drawing, sketch, board, business, strategy, presentation, education, seminar, plan, vision (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p1868502",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/blank-frame-desk-simple-mockup-1868502/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "blank, frame, desk, simple, mockup, contemporary, furniture, indoors, interior design, laptop, picture frame, poster, table, wall, macbook, frame, frame, frame, frame, desk, mockup, mockup, interior design, picture frame, table, wall, wall, wall, wall, wall (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4942",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4942/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "magnetic tape, cassette, storage, analog, track, remix, dj, conceptual, reel, device, hi-fi, switch, volume, tuner, electronic, bass, communication, eject, tape-player, turn, past, historical, acoustic, multimedia, 1980, element, message, studio, information, engagement, tape cassette, cassette tapes, audio tape, mix tape, songs, tape player, audio cassette tape, rock, audio equipment, type, pop music, closeup, close, massachusetts, pop, time, speed, sound (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v205519",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-205519/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "alert, alarm, war, danger, risk, worried, panic, disaster, conflict, screen, computer, monitor (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v14900",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-14900/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "network, internet, data, switch, router, cabinet, ethernet, equipment, connection, server, cable, rack, networking, lan, technology (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v31392",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-31392/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "office, keyboard, laptop, computer, internet, workplace, monitor, desk, work, business, notebook, digital, communication, screen, text, modern, input, technology (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v96687",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-96687/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "symbol, business, sign, design, graphic, icon, render, information, text, paper, shape, reflection, education, stairs, development, object, group, success, collection, blank, data, shadow, element, arrow, book (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v87307",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-87307/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "screen, monitor, computer, production, entertainment (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v174003",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-174003/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "woman, social networking, post, website management, communication, network, online, internet, asian, phone (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v42305",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-42305/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "man, computer, work, pc, home, mac, windows, desk, clics, house, mouse, books, table, office, modern, at work, black, busy, working, email, screen, electronic (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v44570",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-44570/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "china, tea culture, teapot, tea cup, poetry, zen, the buddha system, classical poetry, books, chinese traditional culture, chinese interior, bonsai, a collection of poems, metrical poetry, tea co, the tea-table, interior design (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v63417",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-63417/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "graveyard, tombstone, cemetery, gravestone, spooky, scary, tomb, headstone, stone, halloween, funeral, burial (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v250784",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-250784/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bakery, dough, preparation, food (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5451",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5451/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "test tubes, experiment, science, lab, laboratory, test, medical, scientific, research, chemical, beautiful wallpaper, biology, biotechnology, chemistry, medicine, equipment, pharmacy, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v85007",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-85007/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "skeleton, rotation, anatomy, bone, 3d, cgi, skull, spine, pool, body, organ, biology (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v110152",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-110152/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cemetery, funeral, tombstones, unknown, anonymous, grave, war, stones, daylight, graveyards, gothic, halloween, headstone, rip, restinpeace (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v267",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-267/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "pot, cooking, steam, steaming, hot, food, kettle, preparation, kitchen, sepia, cook, heat, warm (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v31522",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-31522/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, medical, science, wuhan, biology, health, research, chemistry, medicine, technology, genetic, biotechnology, cancer, laboratory, cell, molecular, gene, lab, beautiful wallpaper, scientist, molecule, helix, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5265",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5265/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "abstract, blue, beautiful wallpaper, background, waves, symmetry, dna (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v145303",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-145303/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "monkeys, family, tree, primates, animals (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197931",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197931/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, science, biology, laboratory, medicine, gene, helix, biotechnology, research, medical, health, genetic, microbiology, technology, evolution, digital, data, matrix, code, binary (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v33332",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-33332/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "hohenzollern, castle, forest, fortress, ancestral castle, places of interest, zollern, nature, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v6213",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-6213/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, genetics, molecular biology, b form of dna, nucleotides, science, gene, health, research, biology, biotechnology, medicine, medical, molecular, biochemistry, dna helix, dna strand, helix, cell, chemistry, chromosome, evolution, molecule, genome, healthcare, 3d, genetically (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v56954",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-56954/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "butterflies, flowers, tree, nature, spring, fantasy, digital art, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v217018",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-217018/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, helix, spiral, science, biology, medical, medicine, genetics, biotechnology, health, laboratory, render, 3d, evolution, molecule, heritage (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-p9180482",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/photos/record-shop-vinyl-records-music-9180482/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "record shop, vinyl records, music, music store, albums, load, vinyl, retro (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v8255",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-8255/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "iphone, photo, photography, pictures, smartphone, app, touchscreen, device, electronics, record (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v317183",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-317183/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ai generated, woman, drama, people, young, 1940s, retro, vintage, story, suprised, shocked, face, wow (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v57307",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-57307/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "vinyl, lp, turntable, analog, retro, sound, record, music, audio, album, classic, old, media, vintage, stereo, gramophone, technology, soundtrack (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v86258",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-86258/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "workshop, electric, technology, engineering, factory, repairs, engineer, business, industry, metal, vehicle, tool, running (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v146944",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-146944/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "city, movie, photo (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v28544",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-28544/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "porsche, vintage speedster, speedster, classic, classic cars (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v38389",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-38389/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "record player, vinyl, retro, spinning, turntable, record, disco, playing, equipment, black (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v40816",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-40816/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "worker, hard work, man, builder, work, workers, building, engineer, tool, hard (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v265410",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-265410/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "artificial intelligence, robot, cgi, ai, scan, scanning, biometrics, identification, technology, authentication (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v135658",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-135658/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ocean, beach, sunset, sea, atmosphere, relaxing, relaxation, ocean waves, dream destination, 4k, golden sunset, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v62249",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-62249/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ocean, sunset, sea, beach, coast, colourful, fantasy, magical, meditation, spiritual, mystical, sky, clouds, dream, nature, atmosphere, water, peaceful, calm, dusk, waves, foam, infinity, live wallpaper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v111281",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-111281/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "century 17th, antique book, bible, book, candle, compass, dark, dark mode, light, vintage (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5392",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5392/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "human, hand, fingerprint, people, scan, information, identification, finger, technology, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v53127",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-53127/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sea, beach, sunset, tree, live wallpaper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v282245",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-282245/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ai generated, tropical, beach, loop, sunset, water, ocean, coral, reef, sea, motion, nature, calm, relaxing, underwater, waves, coast, foam, soft, light, evening, sand, clear, shoreline, gentle (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v25102",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-25102/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "youtube, youtube end screen, end screen, end card, outro, youtube pack, subscribe, endscreen, endcard (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v132622",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-132622/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "subscribe, like, notification, overlay, outro, youtube, green screen, chroma key (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      }
+    ],
+    "fact_check": {
+      "status": "not_verified",
+      "claims": [],
+      "source_count": 0,
+      "warning": "Automated search evidence is unavailable or incomplete; review claims before publishing.",
+      "reason": "disabled by publishing config"
+    },
+    "duration": 579,
+    "short_id": null,
+    "scenes": [
+      {
+        "title": "The Cold Open",
+        "start": 0,
+        "duration": 4.046,
+        "narration": "A microscopic paper scrap hid deep secrets.",
+        "emotion": "Intrigue"
+      },
+      {
+        "title": "Discovery at Somerton Beach",
+        "start": 4,
+        "duration": 43.766,
+        "narration": "On December the first, 1948, beachgoers in Adelaide discovered a well-dressed man slumped against a concrete sea wall near Glenelg. Local authorities immediately realized something was deeply amiss. The deceased carried no wallet, no identification papers, and every single clothing tag had been meticulously cut from his garments. Medical examiners noted unusual physical characteristics, including exceptionally developed calf muscles typical of distance runners or dancers, yet no missing persons report matched his description, leaving investigators with an absolute blank canvas in a burgeoning mystery.",
+        "emotion": "Somber"
+      },
+      {
+        "title": "The Hidden Pocket Fob",
+        "start": 48,
+        "duration": 37.982,
+        "narration": "Months passed with zero progress until forensic pathologists subjected the dead man's garments to a microscopic secondary examination. Tucked deep within a concealed fob pocket sewn into the waistband of his trousers, investigators located a rolled-up slip of paper. Printed upon its surface were two Persian words: Tamam Shud, translating simply to finished or ended. This peculiar linguistic clue immediately shifted the investigation from a routine drowning or unknown casualty into the realm of literature and potentially intentional communication, suggesting the dead man had carried a deliberate parting message.",
+        "emotion": "Curious"
+      },
+      {
+        "title": "The Traced Book",
+        "start": 86,
+        "duration": 30.254,
+        "narration": "Public appeals regarding the Persian phrase prompted a local civilian to come forward with a rare edition of Edward FitzGerald's translation of the Rubaiyat of Omar Khayyam. He explained he had found the book lying on the floor in the back seat of his unlocked car parked in Glenelg around the time the body was discovered. Upon inspection, police observed that the back corner of the volume had been violently torn away, matching the exact physical dimensions and paper grain of the scrap recovered from the dead man's secret pocket.",
+        "emotion": "Surprised"
+      },
+      {
+        "title": "The Cipher on the Back Cover",
+        "start": 116,
+        "duration": 32.462,
+        "narration": "The intrigue deepened exponentially when investigators examined the back cover of the recovered Rubaiyat under specialized oblique lighting. Faint, indented impressions revealed five lines of capital letters that appeared to form a cryptographic code. Military intelligence officers and civilian cryptographers were called in to analyze the sequence. Despite applying extensive frequency analysis and historical codebreaking techniques, the letters refused to yield a coherent translation, cementing the enigma and drawing the intense interest of Cold War security analysts.",
+        "emotion": "Tense"
+      },
+      {
+        "title": "The Cryptographic Dead End",
+        "start": 149,
+        "duration": 34.094,
+        "narration": "As weeks turned into months, specialized decryption teams subjected the five lines of indented text to rigorous statistical scrutiny without success. Some intelligence consultants suspected the sequence represented a one-time pad, an unbreakable encryption method utilized by clandestine operatives during heightened geopolitical friction. Because no matching decoding key was ever recovered, the cipher remained an impenetrable wall, fueling endless speculation that the Somerton Man was an active intelligence asset silenced before he could transmit his final dispatch.",
+        "emotion": "Frustrated"
+      },
+      {
+        "title": "The Nurse and the Local Connections",
+        "start": 183,
+        "duration": 34.07,
+        "narration": "Following the trail of the poetry book, police tracked down a local nurse living near Glenelg known historical literature as Jestyn. When detectives showed her a plaster bust of the deceased and questioned her about the Rubaiyat, she exhibited profound emotional distress and nearly fainted. She acknowledged owning a similar copy of the book years prior but claimed she had given it away to an army lieutenant named Boxall. Investigators soon located Boxall, who produced his intact copy, proving Jestyn's connection remained far more complex than she initially admitted.",
+        "emotion": "Unsettled"
+      },
+      {
+        "title": "Unlocking the Paper Scrap Mystery",
+        "start": 217,
+        "duration": 35.822,
+        "narration": "The most definitive forensic breakthrough of the early investigation arrived when laboratory specialists placed the paper scrap from the dead man's fob pocket under high-magnification comparison microscopes alongside Jestyn's surrendered Rubaiyat. The microscopic fiber striations and the jagged tear patterns interlocked with absolute mathematical precision. This undeniable physical match proved beyond doubt that the scrap originated directly from the book connected to Jestyn, creating an inescapable material bridge between the unidentified victim and a woman who insisted she barely knew him.",
+        "emotion": "Awe"
+      },
+      {
+        "title": "The Espionage Hypothesis",
+        "start": 252,
+        "duration": 35.03,
+        "narration": "Against the backdrop of early Cold War tensions and nearby sensitive defense installations like the Woomera rocket range, investigators seriously weighed the espionage hypothesis. The absence of laundry marks, the custom American tailoring of his trousers, the untraceable nature of his suspected poisoning, and the encrypted notebook cipher mirrored textbook tradecraft utilized by foreign intelligence networks. Counter-intelligence officials wondered whether the Somerton Man was an international courier or a rogue operative whose mission terminated in tragedy on an Australian beach.",
+        "emotion": "Paranoid"
+      },
+      {
+        "title": "Tracing the Book's Provenance",
+        "start": 288,
+        "duration": 30.062,
+        "narration": "The civilian's testimony regarding where he found the rare poetry book established a critical timeline constraint. The Rubaiyat had been deposited in the back seat of his vehicle in Glenelg days before the body was discovered nearby on Somerton Beach. This precise sequence suggested a planned rendezvous, a dropped hand-off, or an intentional message left behind by an associate who knew the police would eventually trace the volume back to its source, adding another layer of calculated choreography to the mystery.",
+        "emotion": "Intriguing"
+      },
+      {
+        "title": "Toxicological Mystery",
+        "start": 318,
+        "duration": 33.638,
+        "narration": "Although post-mortem examinations revealed no physical trauma, defensive wounds, or struggle marks, pathologists observed profound congestion in internal organs, particularly the stomach and brain. Modern medical reviews suggest symptoms consistent with digitalis or similar botanical alkaloid poisoning. Such potent substances can leave minimal residual evidence in standard mid-century autopsies, aligning with suspected intelligence agency assassination methods and reinforcing the belief among contemporary investigators that foul play occurred.",
+        "emotion": "Uneasy"
+      },
+      {
+        "title": "The Unsolved Public Appeals",
+        "start": 351,
+        "duration": 35.654,
+        "narration": "Police circulated descriptions, dental charts, and photographs globally across British Commonwealth nations and North America. Tailoring experts confirmed his trousers were constructed from American fabric unavailable through local Australian retail channels. Despite unprecedented international publicity and exhaustive cross-referencing with missing persons repositories, zero verified identifications emerged. The man remained a ghost in official records, deepening the public fascination and transforming the unsolved casualty into an enduring Australian legend.",
+        "emotion": "Stagnant"
+      },
+      {
+        "title": "Decades of Speculation",
+        "start": 387,
+        "duration": 35.51,
+        "narration": "Decades passed, yet the Somerton Man case steadily evolved into digital folklore. Amateur sleuths, historians, and independent researchers combed through digitized police gazettes, shipping manifests, and intelligence archives. Theories multiplied wildly, ranging from Cold War Soviet sleepers and erased defectors to jilted lovers and forgotten merchant sailors. While institutional investigations stalled due to a complete lack of biological reference samples, public curiosity remained fiercely alive across internet forums and documentary features.",
+        "emotion": "Fascinated"
+      },
+      {
+        "title": "The Exhumation Decision",
+        "start": 422,
+        "duration": 38.174,
+        "narration": "Recognizing that conventional police work had reached a definitive dead end, South Australian authorities took a historic step in July 2021 by authorizing the legal exhumation of the Somerton Man's remains. Advances in forensic science offered a revolutionary path forward. By extracting viable DNA from degraded biological tissue preserved since 1948, scientists hoped to construct a comprehensive genetic family tree, completely bypassing the missing paper trails that had stymied detectives for over seventy years.",
+        "emotion": "Somber"
+      },
+      {
+        "title": "The DNA Breakthrough",
+        "start": 461,
+        "duration": 35.75,
+        "narration": "Specialized genetic genealogists extracted usable DNA profiles from hair samples preserved in the original plaster death mask. Uploading these genetic markers to public ancestry databases allowed researchers to map a massive, multi-generational family tree connecting living relatives across Australia and the United States. Through meticulous cross-referencing of birth records, shipping registries, and census data, the genetic network progressively narrowed the pool of potential candidates, pointing toward a single forgotten individual.",
+        "emotion": "Hopeful"
+      },
+      {
+        "title": "Identifying Carl Webb",
+        "start": 496,
+        "duration": 35.63,
+        "narration": "In late 2022, researchers announced a definitive identification: the Somerton Man was Carl Webb, an electrical engineer and instrument maker born in Melbourne in 1905. Genealogical records indicated he had vanished from public life around the time of his disappearance in late 1948. While his precise movements, motivations, and cause of death continue to invite academic debate, genetic science successfully dismantled decades of anonymity, providing a verified legal identity to one of Australia's most perplexing historical enigmas.",
+        "emotion": "Resolved"
+      },
+      {
+        "title": "The Meaning of the Puzzle",
+        "start": 532,
+        "duration": 34.358,
+        "narration": "Carl Webb's identification reframes our understanding of historical mysteries, demonstrating how easily elaborate conspiracy theories can obscure deeply personal human stories. Although the uncracked cipher and the torn Rubaiyat scrap continue to shroud his final days in ambiguity, modern forensic science achieved what generations of detectives could not. The endless rumors of Cold War espionage ultimately gave way to a sobering reality: an anonymous tragedy resolved not by counter-intelligence breakthroughs, but by the quiet power of genetic genealogy.",
+        "emotion": "Peaceful"
+      },
+      {
+        "title": "Outro",
+        "start": 566,
+        "duration": 12.23,
+        "narration": "Thank you for watching this deep dive into history. If you enjoyed uncovering these secrets, please like, subscribe, and explore our channel for more historical mysteries.",
+        "emotion": "Warm"
+      }
+    ],
+    "fact_check_changes": [],
+    "swapped": false,
+    "snapshots": {}
+  },
+  "metadata": {
+    "title": "A microscopic slip of paper concealed inside a dead man's pocket hid an enduring Cold War puzzle.",
+    "title_b": "The DNA Breakthrough Behind the Somerton Man Case",
+    "thumb_texts": [
+      "A MICROSCOPIC SLIP",
+      "TAMAM SHUD SECRET",
+      "THE CIPHER PUZZLE"
+    ],
+    "description": "A microscopic paper scrap hid deep secrets. Discover how a mysterious poetry fragment became the focal point of an enduring Cold War puzzle.\n\nIn 1948, an unidentified man was found dead on Somerton Beach in Adelaide, Australia, carrying a hidden fob pocket containing a tiny slip of paper with the words Tamam Shud. This documentary explores the decades-long investigation into the trued book, the encrypted back cover, local nurse connections, and the toxicological mysteries surrounding the case.\n\nFollowing public appeals, failed cryptographic attempts, and decades of speculation, modern forensic techniques and a recent exhumation led to a DNA breakthrough that finally identified the man as Carl Webb. We examine the evidence, the espionage hypotheses, and the lingering questions behind one of history's most fascinating unidentified body mysteries.\n\nCHAPTERS\n0:00 The Cold Open\n0:04 Discovery at Somerton Beach\n0:47 The Hidden Pocket Fob\n1:25 The Traced Book\n1:56 The Cipher on the Back Cover\n2:28 The Cryptographic Dead End\n3:02 The Nurse and the Local Connections\n3:36 Unlocking the Paper Scrap Mystery\n4:12 The Espionage Hypothesis\n4:47 Tracing the Book's Provenance\n5:17 Toxicological Mystery\n5:51 The Unsolved Public Appeals\n6:26 Decades of Speculation\n7:02 The Exhumation Decision\n7:40 The DNA Breakthrough\n8:16 Identifying Carl Webb\n8:51 The Meaning of the Puzzle\n9:26 Outro\n\nSOURCES\n\n\nFOOTAGE: Visual sources: Pixabay.\nNarration is AI-generated; not search-verified for this run; factual claims need editorial review.",
+    "tags": [
+      "Somerton Man",
+      "Tamam Shud",
+      "Cold War mystery",
+      "Carl Webb",
+      "true crime",
+      "documentary",
+      "unidentified body",
+      "cryptography",
+      "secret cipher",
+      "DNA breakthrough",
+      "Somerton Beach",
+      "historical mystery"
+    ]
+  },
+  "drive_video_id": "1nXWgymWLP_ldIADbwkVLtCb9fO_aczCV",
+  "thumb_ids": [
+    "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+    "1RWM-8kp1weQXNU_qNk0TDFHfzHnZBVRX",
+    "1okNbWKSJ2xBg_2ThO2778CXXvVw3Og8K"
+  ],
+  "manifest_drive_id": "1EtbIb3A6Hha3gcU1RQZlt7sH_4P0Bgga",
+  "shorts_enabled": true,
+  "short_seconds": 50
+}
