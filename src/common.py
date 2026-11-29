@@ -853,11 +853,19 @@ def notify(msg):
     msg = redact_secrets(msg)
     print("NOTIFY:", msg)
     if tok and chat:
-        try:
-            requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
-                          data={"chat_id": chat, "text": msg[:3500]}, timeout=20)
-        except Exception:
-            pass
+        for attempt in range(3):
+            try:
+                response = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
+                                         data={"chat_id": chat, "text": msg[:3500]}, timeout=20)
+                if response.status_code < 500:
+                    return
+                if attempt == 2:
+                    print("Telegram alert delivery failed after retries (HTTP server error)")
+            except requests.RequestException as exc:
+                if attempt == 2:
+                    print(f"Telegram alert delivery failed after retries ({type(exc).__name__})")
+            time.sleep(2 ** attempt)
+
 
 
 

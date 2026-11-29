@@ -69,7 +69,7 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
                                   min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
 
 
-def gate(final, total, reuse, asset_manifest=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None):
     c = cfg()["video"]
     bad = []
     if not (c["min_seconds"] <= total <= c["max_seconds"]):
@@ -89,9 +89,16 @@ def gate(final, total, reuse, asset_manifest=None):
             bad.append(f"true peak {float(audio['input_tp']):.1f} dBTP exceeds {peak_limit:.1f} dBTP")
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         bad.append(f"audio loudness review failed: {type(exc).__name__}")
+    if music_path is not None:
+        music_review = E.music_quality_review(music_path)
+        if not music_review.get("ok"):
+            bad.append("music is not verifiably audible in the phone-speaker band: " +
+                       str(music_review.get("reason", "level below threshold")))
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
+        if not row.get("context_fallback") and int(row.get("match_score", 0) or 0) < 1:
+            bad.append(f"footage relevance is unverified: {label}")
         if row.get("license_status") not in allowed:
             bad.append(f"asset license needs review: {label}")
         if not row.get("source_url") or not row.get("license"):
@@ -108,6 +115,7 @@ _RENDER_MEDIA_MARKERS = (
     "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
     "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
     "footage reuse",
+    "music is not verifiably audible",
 )
 
 
@@ -461,7 +469,7 @@ def build_once(wd, validation_feedback=None):
     else:
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries)
-    problems = gate(final, total, reuse, script["_asset_manifest"])
+    problems = gate(final, total, reuse, script["_asset_manifest"], music_path=Path(wd) / "music.wav")
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
@@ -545,7 +553,8 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
         raise RuntimeError("saved scene narration is missing; cannot safely resume the Short")
     out = Path(wd) / "short.mp4"
     start, duration, scene_index = SH.choose_moment(scenes, starts, durs, seconds)
-    SH.make_short(final_path, start, duration, out)
+    SH.make_short(final_path, start, duration, out,
+                  hook_text=SH.short_hook_text(scenes[scene_index].get("narration", "")))
     problems = media_problems(out, expected_duration=duration, portrait=True,
                               expected_fps=30, deep=True)
     if problems:
@@ -830,5 +839,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
