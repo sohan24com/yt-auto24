@@ -26,11 +26,17 @@ class PipelineRegressionTests(unittest.TestCase):
                 "shorts": {"enabled": False, "seconds": 50},
                 "localization": {"enabled": False},
             }
+            lifecycle = []
 
             def build_once(wd, validation_feedback=None):
                 Path(wd).mkdir(parents=True, exist_ok=True)
                 (Path(wd) / "shot000.mp4").write_bytes(b"clean shot")
+                lifecycle.append("render_complete")
                 return topic, script, [scene], [600.0], [0.0], final, 600.0, []
+
+            def find_upload(tag):
+                lifecycle.append(("lookup", tag))
+                return None
 
             def grab_frame(_shot, _at, target):
                 Path(target).write_bytes(b"frame")
@@ -47,6 +53,8 @@ class PipelineRegressionTests(unittest.TestCase):
                 stack.enter_context(patch("src.pipeline._load_state", return_value={"geometry": {"plans": [[600.0]]}}))
                 stack.enter_context(patch("src.pipeline._save_state"))
                 stack.enter_context(patch("src.pipeline.build_once", side_effect=build_once))
+                stack.enter_context(patch("src.pipeline.Y.refresh_yt_client",
+                                          side_effect=lambda: lifecycle.append("fresh_youtube_client")))
                 stack.enter_context(patch("src.pipeline.S.make_metadata", return_value=metadata))
                 stack.enter_context(patch("src.pipeline.STORY.validate_packaging", return_value=[]))
                 stack.enter_context(patch("src.pipeline.F.credit_line", return_value=""))
@@ -57,7 +65,7 @@ class PipelineRegressionTests(unittest.TestCase):
                 stack.enter_context(patch("src.pipeline.D.upload", side_effect=[
                     "drive-video", "drive-manifest", "drive-story", "drive-thumb"]))
                 stack.enter_context(patch("src.pipeline._write_job_state"))
-                stack.enter_context(patch("src.pipeline.Y.find_upload_by_tag", return_value=None))
+                stack.enter_context(patch("src.pipeline.Y.find_upload_by_tag", side_effect=find_upload))
                 upload = stack.enter_context(patch("src.pipeline.Y.upload", return_value="youtube-video-id"))
                 save_video = stack.enter_context(patch("src.pipeline.save_video"))
                 stack.enter_context(patch("src.pipeline.notify"))
@@ -67,6 +75,11 @@ class PipelineRegressionTests(unittest.TestCase):
             saved_record = save_video.call_args.args[0]
             self.assertEqual("youtube-video-id", saved_record["video_id"])
             self.assertEqual(1, saved_record["day"])
+            refreshed = lifecycle.index("fresh_youtube_client")
+            lookups = [index for index, event in enumerate(lifecycle)
+                       if isinstance(event, tuple) and event[0] == "lookup"]
+            self.assertLess(lifecycle.index("render_complete"), refreshed)
+            self.assertLess(refreshed, lookups[-1])
 
 
 if __name__ == "__main__":
