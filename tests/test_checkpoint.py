@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -131,6 +132,58 @@ class CheckpointAndSafetyTests(unittest.TestCase):
         date = __import__("datetime").date(2035, 1, 1)
         self.assertFalse(pipeline.run_window_expired(date, "2026-11-30", 0))
         self.assertTrue(pipeline.run_window_expired(date, "2026-11-30", 30))
+
+    def test_short_retries_are_persisted_then_abandoned_without_reuploading_long_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            job = {
+                "job_id": "20261130-slot-1", "state": "short_failed",
+                "short_attempts": 2, "shorts_enabled": True, "short_seconds": 50,
+                "drive_video_id": "drive-long", "metadata": {"title": "Long documentary", "tags": []},
+                "record": {"video_id": "existing-long-id", "url": "https://youtu.be/existing-long-id",
+                           "job_id": "20261130-slot-1", "scenes": []},
+            }
+            job_path = jobs / f"{job['job_id']}.json"
+            job_path.write_text(json.dumps(job), encoding="utf-8")
+
+            def download(_drive_id, target):
+                Path(target).write_bytes(b"existing long video")
+
+            with patch("src.pipeline._job_dir", return_value=jobs), \
+                 patch("src.pipeline.D.download", side_effect=download), \
+                 patch("src.pipeline._publish_short", side_effect=RuntimeError("Short render failed")), \
+                 patch("src.pipeline.Y.upload") as upload, \
+                 patch("src.pipeline.save_video") as save_video, \
+                 patch("src.pipeline.notify") as notify:
+                pending = pipeline._pending_job()
+                self.assertEqual("20261130-slot-1", pending["job_id"])
+                pipeline._resume_pending_job(pending)
+
+                saved = json.loads(job_path.read_text(encoding="utf-8"))
+                self.assertEqual(3, saved["short_attempts"])
+                self.assertEqual("complete", saved["state"])
+                self.assertEqual("abandoned", saved["short_status"])
+                self.assertEqual("abandoned", saved["record"]["short_status"])
+                self.assertEqual("existing-long-id", saved["record"]["video_id"])
+                upload.assert_not_called()
+                save_video.assert_called_once()
+                self.assertIsNone(pipeline._pending_job())
+                notify.assert_called_once()
+
+    def test_short_pending_at_retry_limit_is_abandoned_on_resume_scan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            job = {"job_id": "job-3", "state": "short_pending", "short_attempts": 3,
+                   "record": {"video_id": "long-id"}}
+            (jobs / "job-3.json").write_text(json.dumps(job), encoding="utf-8")
+            with patch("src.pipeline._job_dir", return_value=jobs), \
+                 patch("src.pipeline.save_video"), \
+                 patch("src.pipeline.notify") as notify:
+                self.assertIsNone(pipeline._pending_job())
+            saved = json.loads((jobs / "job-3.json").read_text(encoding="utf-8"))
+            self.assertEqual("complete", saved["state"])
+            self.assertEqual("abandoned", saved["record"]["short_status"])
+            notify.assert_called_once()
 
     def test_diagnostics_redact_configured_secrets_and_url_keys(self):
         with patch.dict(os.environ, {"EXAMPLE_API_KEY": "super-secret-value"}, clear=False):
@@ -371,5 +424,4 @@ class CheckpointAndSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
 

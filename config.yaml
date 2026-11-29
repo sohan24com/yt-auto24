@@ -73,7 +73,7 @@ publishing:
   require_license_manifest: true
 
 youtube:
-  privacy: "public"     # becomes forced-private until your API project passes Google's audit
+  privacy: "private"    # keep first videos private until reviewed
   category_id: "27"     # Education
   synthetic_disclosure: false
 
@@ -92,5 +92,4 @@ optimize:
 localization:                  # translated titles/descriptions shown to viewers in their own language
   enabled: true
   languages: [es, pt, hi, bn, ar, fr, de, id, ru, ja]
-
 

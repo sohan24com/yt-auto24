@@ -20,9 +20,81 @@ class EvidenceTests(unittest.TestCase):
              "confidence": "medium"}
             for i in range(1, 9)
         ]
-        rows, error = evidence.normalize_evidence({"claims": claims}, 8)
+        search_urls = [claim["source_url"] for claim in claims]
+        rows, error = evidence.normalize_evidence({"claims": claims}, 8, search_urls=search_urls)
         self.assertIsNone(error)
         self.assertEqual(8, len(rows))
+
+    def test_model_source_urls_are_rejected_without_search_result_urls(self):
+        claims = [
+            {"scene": i, "claim": f"Documented event detail number {i}",
+             "evidence": f"A source explains the documented event detail for scene {i}.",
+             "source": "Public archive", "source_url": f"https://example.org/source/{i}"}
+            for i in range(1, 9)
+        ]
+        rows, error = evidence.normalize_evidence({"claims": claims}, 8)
+        self.assertEqual([], rows)
+        self.assertTrue(error)
+
+    def test_model_cannot_link_claim_to_unreturned_search_url(self):
+        claims = [
+            {"scene": i, "claim": f"Documented event detail number {i}",
+             "evidence": f"A source explains the documented event detail for scene {i}.",
+             "source": "Public archive", "source_url": f"https://invented.example/source/{i}"}
+            for i in range(1, 9)
+        ]
+        returned = [f"https://archive.example/record/{i}" for i in range(1, 9)]
+        with patch.object(evidence, "_resolve_search_redirect", return_value=None):
+            rows, error = evidence.normalize_evidence({"claims": claims}, 8, search_urls=returned)
+        self.assertEqual([], rows)
+        self.assertTrue(error)
+
+    def test_search_redirect_wrapper_matches_its_direct_destination(self):
+        target = "https://archive.example/record/1"
+        wrapped = "https://www.google.com/url?q=https%3A%2F%2Farchive.example%2Frecord%2F1&sa=U"
+        claim = {"scene": 1, "claim": "A sufficiently specific factual claim.",
+                 "evidence": "A returned search result provides supporting source detail.",
+                 "source": "Archive", "source_url": target}
+        rows, error = evidence.normalize_evidence({"claims": [claim]}, 1, search_urls=[wrapped])
+        self.assertIsNone(error)
+        self.assertEqual(target, rows[0]["source_url"])
+
+    def test_http_redirect_from_search_result_is_followed_for_matching(self):
+        target = "https://archive.example/record/1"
+        claim = {"scene": 1, "claim": "A sufficiently specific factual claim.",
+                 "evidence": "A returned search result provides supporting source detail.",
+                 "source": "Archive", "source_url": target}
+        with patch.object(evidence, "_resolve_search_redirect", return_value=target) as resolve:
+            rows, error = evidence.normalize_evidence(
+                {"claims": [claim]}, 1, search_urls=["https://example.org/redirect/1"])
+        self.assertIsNone(error)
+        self.assertEqual(target, rows[0]["source_url"])
+        resolve.assert_called_once_with("https://example.org/redirect/1")
+
+    def test_gemini_search_urls_come_only_from_grounding_metadata(self):
+        payload = {"candidates": [{
+            "content": {"parts": [{"text": '{"source_url":"https://model-invented.example"}'}]},
+            "groundingMetadata": {"groundingChunks": [
+                {"web": {"uri": "https://archive.example/search-result"}},
+                {"web": {"uri": "javascript:alert(1)"}},
+            ]},
+        }]}
+        self.assertEqual(["https://archive.example/search-result"],
+                         evidence.gemini_search_urls(payload))
+
+    def test_groq_search_urls_come_only_from_provider_search_or_citation_fields(self):
+        payload = {
+            "output_text": '{"source_url":"https://model-invented.example"}',
+            "output": [
+                {"type": "browser_search_call", "results": [
+                    {"url": "https://archive.example/search-result"}]},
+                {"type": "message", "content": [{"type": "output_text", "text": "answer",
+                    "annotations": [{"type": "url_citation", "url_citation": {
+                        "url": "https://news.example/article"}}]}]},
+            ],
+        }
+        self.assertEqual(["https://archive.example/search-result", "https://news.example/article"],
+                         evidence.groq_search_urls(payload))
 
     def test_missing_source_links_are_not_verified(self):
         rows, error = evidence.normalize_evidence(
@@ -49,7 +121,8 @@ class EvidenceTests(unittest.TestCase):
              "confidence": "high"}
             for i in range(1, 9)
         ]
-        result = {"scenes": scenes, "claims": claims, "changes": []}
+        result = {"scenes": scenes, "claims": claims, "changes": [],
+                  "_search_urls": [claim["source_url"] for claim in claims]}
         with patch.object(script, "gemini", return_value=result):
             checked = script.fact_check({"scenes": scenes, "sources": []})
         self.assertEqual("search_linked", checked["_fact_check"]["status"])
@@ -65,7 +138,9 @@ class EvidenceTests(unittest.TestCase):
              "confidence": "medium"}
             for i in range(1, 9)
         ]
-        with patch.object(script, "gemini", return_value={"claims": claims, "changes": []}) as provider:
+        with patch.object(script, "gemini", return_value={
+                "claims": claims, "changes": [],
+                "_search_urls": [claim["source_url"] for claim in claims]}) as provider:
             checked = script.fact_check({"scenes": scenes, "sources": []})
         prompt = provider.call_args.args[0]
         self.assertNotIn("visual_plan", prompt)

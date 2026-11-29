@@ -118,7 +118,8 @@ SCENES:
     try:
         out = gemini(prompt, grounding=True, temperature=0.2,
                      max_output_tokens=4096, max_completion_tokens=1600)
-        claims, reason = normalize_evidence(out, len(scenes))
+        claims, reason = normalize_evidence(
+            out, len(scenes), search_urls=out.get("_search_urls") if isinstance(out, dict) else None)
         if claims:
             scene_acts = {
                 int(scene.get("number", index) or index): int(scene.get("act", 0) or 0)
@@ -151,10 +152,13 @@ SCENES:
                                         max_output_tokens=2048, max_completion_tokens=1000)
                     outputs.append(supplement)
                     combined = []
+                    searched_urls = []
                     for response in outputs:
                         if isinstance(response, dict) and isinstance(response.get("claims"), list):
                             combined.extend(response["claims"])
-                    claims, reason = normalize_evidence({"claims": combined}, len(scenes))
+                            searched_urls.extend(response.get("_search_urls", []))
+                    claims, reason = normalize_evidence(
+                        {"claims": combined}, len(scenes), search_urls=searched_urls)
                     if claims:
                         covered = {scene_acts.get(row["scene"], 0) for row in claims}
                         if {1, 2, 3} - covered:
@@ -400,6 +404,5 @@ DESCRIPTION: {intro}
 Return JSON: {{"translations":{{"<code>":{{"title":"","description":""}}}}}}"""
     out = gemini(prompt, temperature=0.3).get("translations", {})
     return {k: v for k, v in out.items() if k in languages and v.get("title") and v.get("description")}
-
 
 
