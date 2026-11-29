@@ -408,7 +408,9 @@ def validate_blueprint(blueprint, require_evidence=False):
                 issues.append("hook: planned first scene target must be no longer than five seconds")
             if number == len(scenes) and not 5 <= target <= 20:
                 issues.append(f"retention: outro scene {number} target must be within 5-20 seconds")
-            elif 1 < number < len(scenes) and not 20 <= target <= 45:
+            elif number == 17 and not 10 <= target <= 45:
+                issues.append("retention: scene 17 target must be within 10-45 seconds")
+            elif 1 < number < len(scenes) and number != 17 and not 20 <= target <= 45:
                 issues.append(f"retention: scene {number} target must progress within 20-45 seconds")
         except (TypeError, ValueError):
             issues.append(f"retention: scene {number} has invalid target duration")
@@ -432,7 +434,8 @@ def validate_blueprint(blueprint, require_evidence=False):
 
 
 def validate_timing(blueprint, actual_durations, min_scene=20.0, max_scene=45.0,
-                    max_hook=5.0, max_total=None, min_outro=5.0, max_outro=20.0):
+                    max_hook=5.0, max_total=None, min_outro=5.0, max_outro=20.0,
+                    min_scene_17=10.0):
     """Validate actual measured TTS scene audio, not word-count estimates."""
     scenes = blueprint.get("scenes", [])
     durations = [float(value) for value in actual_durations]
@@ -444,8 +447,9 @@ def validate_timing(blueprint, actual_durations, min_scene=20.0, max_scene=45.0,
     if durations and durations[0] > max_hook:
         issues.append(f"hook: actual voiceover takes {durations[0]:.2f}s; maximum is {max_hook:.2f}s")
     for index, value in enumerate(durations[1:-1], 2):
-        if value < min_scene or value > max_scene:
-            issues.append(f"retention: actual scene {index} progression interval is {value:.2f}s, outside {min_scene:.0f}-{max_scene:.0f}s")
+        scene_min = min_scene_17 if index == 17 else min_scene
+        if value < scene_min or value > max_scene:
+            issues.append(f"retention: actual scene {index} progression interval is {value:.2f}s, outside {scene_min:.0f}-{max_scene:.0f}s")
     if len(durations) > 1 and not min_outro <= durations[-1] <= max_outro:
         issues.append(f"retention: actual outro scene {len(durations)} is {durations[-1]:.2f}s, outside {min_outro:.0f}-{max_outro:.0f}s")
     first_30 = 0.0

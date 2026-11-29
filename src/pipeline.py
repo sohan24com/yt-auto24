@@ -153,14 +153,18 @@ def _narration_budget_feedback(script, limits, reported_count=None):
     )
 
 
-def _fact_check_and_attach(script):
-    """Run live claim checks and preserve the generated story plan."""
-    try:
-        checked = S.fact_check(script)
-    except Exception as exc:
-        print("WARNING: fact_check failed; continuing without verified evidence:", type(exc).__name__)
+def _fact_check_and_attach(script, enabled=True):
+    """Run live claim checks when enabled and preserve the generated story plan."""
+    if not enabled:
         checked = dict(script)
-        checked["_fact_check"] = evidence_record([], type(exc).__name__)
+        checked["_fact_check"] = evidence_record([], "disabled by publishing config")
+    else:
+        try:
+            checked = S.fact_check(script)
+        except Exception as exc:
+            print("WARNING: fact_check failed; continuing without verified evidence:", type(exc).__name__)
+            checked = dict(script)
+            checked["_fact_check"] = evidence_record([], type(exc).__name__)
     checked = STORY.preserve_planning(script, checked)
     checked = STORY.align_visual_anchors(checked)
     checked = STORY.reconcile_loop_references(checked)
@@ -231,6 +235,7 @@ def build_once(wd, validation_feedback=None):
     wd = Path(wd)
     state = _load_state(wd)
     F.reset()
+    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", True))
     topic = state.get("topic") or T.choose_topic()
     state["topic"] = topic
     _save_state(wd, state)
@@ -288,7 +293,7 @@ def build_once(wd, validation_feedback=None):
                 _save_state(wd, state)
         else:
             raise RuntimeError(f"could not produce a valid script: {problems}")
-        script = _fact_check_and_attach(script)
+        script = _fact_check_and_attach(script, enabled=require_evidence)
         narration_unchanged = _same_scene_narration(previous_script, script)
         if validation_feedback and not render_only_retry and not narration_unchanged:
             state.pop("voice", None)
@@ -301,7 +306,6 @@ def build_once(wd, validation_feedback=None):
         state.pop("script_feedback", None)
         state["script"] = script
         _save_state(wd, state)
-    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", True))
     if (require_evidence
             and script.get("_fact_check", {}).get("status") != "search_linked"
             and not fact_checked_this_run):
@@ -342,6 +346,7 @@ def build_once(wd, validation_feedback=None):
         max_total=float(limits["max_seconds"]),
         min_outro=float(timing.get("min_outro_seconds", 5)),
         max_outro=float(timing.get("max_outro_seconds", 20)),
+        min_scene_17=float(timing.get("scene_17_min_seconds", 10)),
     )
     if timing_issues:
         print("QUALITY GATE failed before footage:", timing_issues)

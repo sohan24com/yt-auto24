@@ -55,6 +55,36 @@ class StoryBlueprintTests(unittest.TestCase):
         self.assertTrue(any("scene 5 progression interval" in issue
                             for issue in story.validate_timing(blueprint, durations)))
 
+    def test_scene_17_may_be_shorter_but_other_middle_scenes_still_require_twenty_seconds(self):
+        blueprint = sample_blueprint()
+        durations = [scene["target_duration_seconds"] for scene in blueprint["scenes"]]
+        blueprint["scenes"][16]["target_duration_seconds"] = 10
+        durations[16] = 10
+        self.assertFalse(any("scene 17" in issue for issue in story.validate_blueprint(blueprint)))
+        self.assertFalse(any("scene 17" in issue for issue in story.validate_timing(blueprint, durations)))
+
+        blueprint["scenes"][15]["target_duration_seconds"] = 19.99
+        durations[15] = 19.99
+        self.assertTrue(any("scene 16" in issue for issue in story.validate_blueprint(blueprint)))
+        self.assertTrue(any("scene 16" in issue for issue in story.validate_timing(blueprint, durations)))
+
+    def test_scene_17_under_ten_seconds_is_rejected_and_hook_limit_is_unchanged(self):
+        blueprint = sample_blueprint()
+        blueprint["scenes"][16]["target_duration_seconds"] = 9.99
+        durations = [scene["target_duration_seconds"] for scene in blueprint["scenes"]]
+        durations[16] = 9.99
+        self.assertTrue(any("scene 17" in issue for issue in story.validate_blueprint(blueprint)))
+        self.assertTrue(any("scene 17" in issue for issue in story.validate_timing(blueprint, durations)))
+        durations[0] = 5.01
+        self.assertTrue(any("actual voiceover" in issue for issue in story.validate_timing(blueprint, durations)))
+
+    def test_fact_check_disabled_skips_provider_call(self):
+        blueprint = sample_blueprint()
+        with patch("src.pipeline.S.fact_check") as fact_check:
+            checked = pipeline._fact_check_and_attach(blueprint, enabled=False)
+        fact_check.assert_not_called()
+        self.assertEqual("not_verified", checked["_fact_check"]["status"])
+
     def test_concise_outro_is_not_checked_as_a_progression_interval(self):
         blueprint = sample_blueprint()
         durations = [scene["target_duration_seconds"] for scene in blueprint["scenes"]]

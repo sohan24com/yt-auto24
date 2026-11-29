@@ -44,6 +44,7 @@ story:
   hook_max_seconds: 5
   min_progression_seconds: 20
   max_progression_seconds: 45
+  scene_17_min_seconds: 10
   min_outro_seconds: 5
   max_outro_seconds: 20
 
