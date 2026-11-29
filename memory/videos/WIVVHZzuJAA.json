@@ -59,6 +59,12 @@
  "snapshots": {
   "24h": {
    "public_views": 8
+  },
+  "72h": {
+   "views": 7,
+   "averageViewPercentage": 24.96,
+   "averageViewDuration": 137,
+   "public_views": 20
   }
  },
  "localized": [
@@ -78,7 +84,7 @@
   "views": 7,
   "averageViewPercentage": 24.96,
   "averageViewDuration": 137,
-  "public_views": 17
+  "public_views": 20
  },
  "active_thumbnail_drive_id": "1emN6gbuhhmc7z9zyQ4qAK_QvViQJMHk9",
  "active_thumbnail_candidate_id": null,
