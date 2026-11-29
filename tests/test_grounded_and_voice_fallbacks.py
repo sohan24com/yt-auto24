@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -41,15 +42,16 @@ class OfflineVoiceFallbackTests(unittest.TestCase):
     def test_espeak_is_final_whole_video_fallback(self):
         scenes = [{"narration": "A short narration.", "emotion": "calm"}]
         cfg = {"video": {"gemini_tts": True, "rate": "+0"}}
-        with patch.object(voice, "cfg", return_value=cfg), \
-             patch.object(voice, "env", side_effect=lambda name, required=False: "test-key" if name == "GEMINI_API_KEY" else ""), \
-             patch.object(voice, "_gemini", return_value=False), \
-             patch.object(voice, "_edge", side_effect=RuntimeError("network unavailable")), \
-             patch.object(voice, "_espeak") as espeak, \
-             patch.object(voice, "_to_wav"), \
-             patch.object(voice, "probe", return_value=1.25), \
-             patch.object(voice.subprocess, "run") as ffmpeg:
-            out, durations, engine = voice.build_voice(scenes, ".")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(voice, "cfg", return_value=cfg), \
+                 patch.object(voice, "env", side_effect=lambda name, required=False: "test-key" if name == "GEMINI_API_KEY" else ""), \
+                 patch.object(voice, "_gemini", return_value=False), \
+                 patch.object(voice, "_edge", side_effect=RuntimeError("network unavailable")), \
+                 patch.object(voice, "_espeak") as espeak, \
+                 patch.object(voice, "_to_wav"), \
+                 patch.object(voice, "probe", return_value=1.25), \
+                 patch.object(voice.subprocess, "run") as ffmpeg:
+                out, durations, engine = voice.build_voice(scenes, tmp)
         self.assertEqual(engine, "espeak")
         self.assertEqual(durations, [1.25])
         self.assertEqual(out.name, "voice.wav")
@@ -59,4 +61,5 @@ class OfflineVoiceFallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

@@ -1,22 +1,42 @@
 channel:
-  niche: "Unsolved mysteries, hidden history and mind-bending science"
-  tone: "cinematic, calm, curious, authoritative - like a premium streaming documentary"
+  niche: "Universal factual documentaries across history, science, nature, technology, people and culture"
+  tone: "cinematic, evidence-led, calm, curious and authoritative"
 
-start_date: "2026-11-23"   # day 1 of the 30-day run (UTC)
-days: 30
+start_date: "2026-11-30"   # reporting anchor (UTC)
+days: 0                    # 0 = recurring schedule with no end date; positive value = bounded run
 videos_per_day: 2
 
-# starting mix; analytics.py shifts it toward what actually performs
-category_mix: {mystery: 0.7, history: 0.2, science: 0.1}
+# Equal exploration across broad factual subjects; analytics can tune performance over time.
+category_mix:
+  history: 1
+  ancient_civilization: 1
+  war: 1
+  science: 1
+  space: 1
+  technology: 1
+  ai: 1
+  nature: 1
+  wildlife: 1
+  ocean: 1
+  biography: 1
+  geography: 1
+  travel: 1
+  inventions: 1
+  engineering: 1
+  architecture: 1
+  environment: 1
+  education: 1
+  culture: 1
+  health_science: 1
 
 gemini_model: "gemini-2.5-flash"
 gemini_fallbacks: ["gemini-2.5-flash-lite", "gemini-2.0-flash"] # discovered Gemini Flash text models
 
 video:
-  words_min: 1150
-  words_max: 1400
-  min_seconds: 450      # quality gate: 7.5 min
-  max_seconds: 660      # quality gate: 11 min
+  words_min: 1350
+  words_max: 1650
+  min_seconds: 540      # quality gate: 9 min
+  max_seconds: 720      # quality gate: 12 min
   voice: "en-GB-RyanNeural"
   rate: "-4%"
   gemini_tts: false                                 # emotional narration via Gemini TTS; falls back to edge-tts
@@ -49,7 +69,7 @@ story:
   max_outro_seconds: 20
 
 publishing:
-  require_search_linked_fact_check: false
+  require_search_linked_fact_check: true
   require_license_manifest: true
 
 youtube:
@@ -72,4 +92,5 @@ optimize:
 localization:                  # translated titles/descriptions shown to viewers in their own language
   enabled: true
   languages: [es, pt, hi, bn, ar, fr, de, id, ru, ja]
+
 
