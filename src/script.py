@@ -20,16 +20,20 @@ Angle: {topic['angle']}
 STORY CONTRACT
 - Create exactly 18 numbered scenes in exactly three acts: Act I scenes 1-5; Act II scenes 6-14; Act III scenes 15-18.
 - Scene 1 is a standalone cold-open hook: one truthful sentence, at most 12 words, no greeting, no channel intro.
-  It must open a specific question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
+  It must open a specific, evidence-linked question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
+  The opening should make viewers care about the stakes and tease one surprising fact only when it is supported by a source linked to Scene 1.
+  The first eight seconds use four distinct, narration-matched visual beats, a restrained impact at frame one, and a short riser; no generic montage.
 - The central_question, title_promise and opening narration must describe the same documented story.
   Add hook_text: a truthful 3-5 word on-screen phrase drawn from the spoken opening.
 - Act I establishes the object, stakes and investigation; Act II develops evidence and complications; Act III delivers the evidence-bounded answer, meaning and concise natural CTA.
 - Create 1-3 open loops, each with a unique ID, opening scene, question and a later explicit payoff scene before scene 18.
 - Scene 1 MUST set opens_loop to a non-empty list and open_loops[0].opened_scene MUST be 1.
 - Every scene must move the story forward with new information, a reveal, an obstacle, a consequence or a payoff.
+- Deliver a specific reveal, answer, consequence or loop payoff about every 30-60 seconds; avoid repeating established facts or filler.
 - Plan 20-45 seconds of spoken progression for scenes 2-17. Scene 18 is a concise 5-20 second outro. Put a target_duration_seconds estimate in each plan; actual audio timing is checked after voice generation.
 - Use a pattern interrupt only when it clarifies or changes the viewer's understanding; do not add empty spectacle.
 - Deliver a satisfying resolution in scene 17, then a brief thank-you/Like/Comment/Subscribe/related-next-video invitation in scene 18.
+- End scene 17 by resolving the central question and stating what the evidence still cannot establish; make the final line memorable without exaggeration.
 - NARRATION LENGTH IS A HARD CONSTRAINT: target {target_total} words total; never exceed {v['words_max']} words.
   Scene 1 must be one standalone sentence of 6-12 words. Scene 18 should be a concise 20-30 word outro.
   Scenes 2-17 should average about {progression_budget} words each. Cut repetition and decorative filler before
@@ -404,5 +408,6 @@ DESCRIPTION: {intro}
 Return JSON: {{"translations":{{"<code>":{{"title":"","description":""}}}}}}"""
     out = gemini(prompt, temperature=0.3).get("translations", {})
     return {k: v for k, v in out.items() if k in languages and v.get("title") and v.get("description")}
+
 
 
