@@ -213,13 +213,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(2, post.call_count)
         self.assertEqual("test-key-1", post.call_args_list[0].kwargs["params"]["key"])
         self.assertEqual("test-key-2", post.call_args_list[1].kwargs["params"]["key"])
-        self.assertIn("HTTP 429 x2", str(error.exception))
+        self.assertIn("HTTP 429 x2", str(error.exception.__cause__))
 
     def test_gemini_moves_to_next_model_on_capacity_error(self):
         success = {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
         with self._gemini_test_env(), \
              patch("src.common._model_list", return_value=["model-a", "model-b"]), \
              patch("src.common.requests.post", side_effect=[
+                 self._gemini_response(503, text="high demand"),
+                 self._gemini_response(503, text="high demand"),
                  self._gemini_response(503, text="high demand"),
                  self._gemini_response(200, success),
              ]) as post, \
@@ -236,8 +238,8 @@ class PipelineTests(unittest.TestCase):
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common.gemini("test prompt", request_timeout=1, total_timeout=5)
         self.assertEqual(1, post.call_count)
-        self.assertIn("HTTP 403 x1", str(error.exception))
-        self.assertIn("project permission or free-tier access", str(error.exception))
+        self.assertIn("HTTP 403 x1", str(error.exception.__cause__))
+        self.assertIn("project permission or free-tier access", str(error.exception.__cause__))
 
     def test_footage_candidate_match_metadata_uses_candidate_text(self):
         footage.reset()
