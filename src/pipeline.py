@@ -698,6 +698,9 @@ def main():
         else:
             raise RuntimeError(f"quality gate failed 3x: {problems}")
 
+        # Rendering may take tens of minutes; replace any pre-render YouTube
+        # transport so the idempotency lookup/upload starts on a live connection.
+        Y.refresh_yt_client()
         plans = _load_state(wd)["geometry"]["plans"]
         meta = S.make_metadata(topic, [(stamp(st), s) for st, s in zip(starts, scenes)],
                                script.get("sources", []), F.credit_line(),

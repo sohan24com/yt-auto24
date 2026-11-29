@@ -1,5 +1,6 @@
 import time
 import re
+import httplib2
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
@@ -7,6 +8,9 @@ from .common import cfg
 from .google_auth import comment_creds, creds
 
 _yt = _an = _yt_comments = None
+READ_RETRY_ATTEMPTS = 4
+READ_RETRY_BASE_SECONDS = 1
+_CONNECTION_ERRORS = (BrokenPipeError, ConnectionError, TimeoutError, OSError, httplib2.HttpLib2Error)
 
 
 def yt():
@@ -14,6 +18,28 @@ def yt():
     if _yt is None:
         _yt = build("youtube", "v3", credentials=creds(), cache_discovery=False)
     return _yt
+
+
+def refresh_yt_client():
+    """Discard a possibly stale HTTP connection pool and build a fresh YouTube client."""
+    global _yt
+    _yt = None
+    return yt()
+
+
+def _execute_readonly(request_factory):
+    """Execute a read-only request with bounded connection retries and fresh transports."""
+    for attempt in range(READ_RETRY_ATTEMPTS):
+        try:
+            return request_factory().execute()
+        except _CONNECTION_ERRORS as exc:
+            if attempt + 1 >= READ_RETRY_ATTEMPTS:
+                raise
+            delay = READ_RETRY_BASE_SECONDS * (2 ** attempt)
+            print(f"YouTube read request connection error ({type(exc).__name__}); "
+                  f"retry {attempt + 1}/{READ_RETRY_ATTEMPTS - 1} after {delay}s")
+            refresh_yt_client()
+            time.sleep(delay)
 
 
 def analytics_api():
@@ -40,17 +66,18 @@ def find_upload_by_tag(tag):
     if not match:
         raise ValueError("idempotency tag must contain a YYYYMMDD date")
     target_day = match.group(1)
-    channel = yt().channels().list(part="contentDetails", mine=True, maxResults=1).execute()
+    channel = _execute_readonly(
+        lambda: yt().channels().list(part="contentDetails", mine=True, maxResults=1))
     items = channel.get("items", [])
     if not items:
         raise RuntimeError("could not resolve the authorized channel uploads playlist")
     playlist_id = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
     token = None
     while True:
-        page = yt().playlistItems().list(
+        page = _execute_readonly(lambda: yt().playlistItems().list(
             part="snippet,contentDetails", playlistId=playlist_id, maxResults=50,
             pageToken=token,
-        ).execute()
+        ))
         video_ids, older_than_target = [], False
         for item in page.get("items", []):
             published = str(item.get("snippet", {}).get("publishedAt", ""))
@@ -62,7 +89,8 @@ def find_upload_by_tag(tag):
             if video_id:
                 video_ids.append(video_id)
         for start in range(0, len(video_ids), 50):
-            result = yt().videos().list(part="snippet", id=",".join(video_ids[start:start + 50])).execute()
+            ids = ",".join(video_ids[start:start + 50])
+            result = _execute_readonly(lambda: yt().videos().list(part="snippet", id=ids))
             for video in result.get("items", []):
                 if tag in video.get("snippet", {}).get("tags", []):
                     return video["id"]
@@ -84,17 +112,31 @@ def upload(path, title, description, tags, thumb=None, idempotency_tag=None):
             "status": status}
     media = MediaFileUpload(str(path), chunksize=16 << 20, resumable=True, mimetype="video/mp4")
     req = yt().videos().insert(part="snippet,status", body=body, media_body=media)
-    resp, fails = None, 0
-    while resp is None:
+    resp, fails, recovered_video_id = None, 0, None
+
+    def check_upload_before_retry():
+        nonlocal fails, recovered_video_id
+        if fails >= 6 or not idempotency_tag:
+            return False
+        # An insert may have succeeded even if the connection broke before its
+        # response arrived. Never retry it until the private tag is checked.
+        recovered_video_id = find_upload_by_tag(idempotency_tag)
+        if recovered_video_id:
+            return True
+        fails += 1
+        time.sleep(5 * fails)
+        return True
+
+    while resp is None and recovered_video_id is None:
         try:
             _, resp = req.next_chunk()
         except HttpError as e:
-            if e.resp.status in (500, 502, 503, 504) and fails < 6:
-                fails += 1
-                time.sleep(5 * fails)
-            else:
+            if e.resp.status not in (500, 502, 503, 504) or not check_upload_before_retry():
                 raise
-    vid = resp["id"]
+        except _CONNECTION_ERRORS:
+            if not check_upload_before_retry():
+                raise
+    vid = recovered_video_id or resp["id"]
     if thumb:
         set_thumbnail(vid, thumb)
     return vid
