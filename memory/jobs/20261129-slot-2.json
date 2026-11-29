@@ -1,10 +1,10 @@
 {
   "job_id": "20261129-slot-2",
-  "state": "upload_pending",
+  "state": "complete",
   "created": "2026-11-29T21:22:11.288374+00:00",
   "record": {
-    "video_id": null,
-    "url": "",
+    "video_id": "hk0sWVWIW0U",
+    "url": "https://youtu.be/hk0sWVWIW0U",
     "created": "2026-11-29T21:22:11.288374+00:00",
     "job_id": "20261129-slot-2",
     "day": 0,
@@ -1485,7 +1485,7 @@
       "reason": "disabled by publishing config"
     },
     "duration": 628,
-    "short_id": null,
+    "short_id": "LKmBZlbgvDA",
     "scenes": [
       {
         "title": "Invisible Nitrogen",
@@ -1616,7 +1616,8 @@
     ],
     "fact_check_changes": [],
     "swapped": false,
-    "snapshots": {}
+    "snapshots": {},
+    "short_scene": "The Inert Barrier"
   },
   "metadata": {
     "title": "Invisible nitrogen locks up every breath and every loaf of bread on Earth.",
@@ -1650,5 +1651,8 @@
   ],
   "manifest_drive_id": "1eBvPpz3olpLYKCPtYK5GKFESMlbr0wGO",
   "shorts_enabled": true,
-  "short_seconds": 50
+  "short_seconds": 50,
+  "short_attempts": 1,
+  "short_status": "pending",
+  "completed": "2026-11-29T21:49:29.033777+00:00"
 }
