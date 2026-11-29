@@ -396,9 +396,13 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                         timeout=min(float(request_timeout), remaining),
                     )
                     if r.status_code == 200:
-                        parts = r.json()["candidates"][0]["content"]["parts"]
+                        provider_data = r.json()
+                        parts = provider_data["candidates"][0]["content"]["parts"]
                         text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
                         result = extract_json(text) if json_out else text
+                        if grounding and isinstance(result, dict):
+                            from .evidence import gemini_search_urls
+                            result["_search_urls"] = gemini_search_urls(provider_data)
                         _GEMINI_MODEL_COUNTS.setdefault(
                             model, {"success": 0, "404": 0, "429": 0, "503": 0})["success"] += 1
                         return result
@@ -572,7 +576,11 @@ def _groq(prompt, system=None, json_out=True, temperature=0.9, grounding=False,
                         content = "\\n".join(parts)
                     if content.strip():
                         try:
-                            return extract_json(content) if json_out else content
+                            result = extract_json(content) if json_out else content
+                            if isinstance(result, dict):
+                                from .evidence import groq_search_urls
+                                result["_search_urls"] = groq_search_urls(data)
+                            return result
                         except Exception as exc:
                             last = f"{model}: response parse failed ({type(exc).__name__})"
                             print(f"Groq response parse failed: {model} ({type(exc).__name__})")

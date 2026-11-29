@@ -10,6 +10,7 @@ from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 
 CHECKPOINT_VERSION = 3
+SHORT_RETRY_LIMIT = 3
 
 
 def _state_path(wd):
@@ -486,9 +487,50 @@ def _pending_job():
             job = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if job.get("state") in ("upload_pending", "long_uploaded", "short_pending", "short_failed"):
+        state = job.get("state")
+        if (state in ("short_pending", "short_failed")
+                and int(job.get("short_attempts", 0) or 0) >= SHORT_RETRY_LIMIT):
+            _abandon_short(job, "retry limit reached")
+            continue
+        if state in ("upload_pending", "long_uploaded", "short_pending", "short_failed"):
             return job
     return None
+
+
+def _begin_short_attempt(job):
+    job["short_attempts"] = int(job.get("short_attempts", 0) or 0) + 1
+    job["short_status"] = "pending"
+    job["state"] = "short_pending"
+    job.pop("last_error", None)
+    _write_job_state(job)
+
+
+def _abandon_short(job, reason):
+    record = job.setdefault("record", {})
+    record["short_status"] = "abandoned"
+    job["short_status"] = "abandoned"
+    job["short_abandoned_reason"] = str(reason)[:240]
+    job["state"] = "complete"
+    job["completed"] = now().isoformat()
+    _write_job_state(job)
+    if record.get("video_id"):
+        save_video(record)
+    notify(f"Short abandoned after {job.get('short_attempts', 0)} attempts for job "
+           f"{job.get('job_id', 'unknown')}; full video remains published. "
+           f"Reason: {reason}")
+
+
+def _record_short_failure(job, error):
+    job["last_error"] = type(error).__name__
+    if int(job.get("short_attempts", 0) or 0) >= SHORT_RETRY_LIMIT:
+        _abandon_short(job, type(error).__name__)
+        return True
+    job["state"] = "short_failed"
+    job["short_status"] = "retrying"
+    if job.get("record") is not None:
+        job["record"]["short_status"] = "retrying"
+    _write_job_state(job)
+    return False
 
 
 def _short_tag(job_id):
@@ -558,12 +600,16 @@ def _resume_pending_job(job):
             _write_job_state(job)
 
         if job.get("shorts_enabled") and not record.get("short_id"):
-            job["state"] = "short_pending"
-            _write_job_state(job)
-            final_path = wd / "final.mp4"
-            D.download(job["drive_video_id"], final_path)
-            _publish_short(record, final_path, wd, metadata.get("tags", []),
-                           metadata["title"], float(job.get("short_seconds", 50)))
+            _begin_short_attempt(job)
+            try:
+                final_path = wd / "final.mp4"
+                D.download(job["drive_video_id"], final_path)
+                _publish_short(record, final_path, wd, metadata.get("tags", []),
+                               metadata["title"], float(job.get("short_seconds", 50)))
+            except Exception as short_error:
+                if _record_short_failure(job, short_error):
+                    return
+                raise
         job["state"] = "complete"
         job["record"] = record
         job["completed"] = now().isoformat()
@@ -592,8 +638,8 @@ def main():
         return
     today = now().date()
     run_days = int(c.get("days", 0))
+    day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
     if run_window_expired(today, c["start_date"], run_days) and not force:
-        day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
         print(f"{run_days}-day run finished (day {day}). Nothing to do.")
         return
     made_today = sum(1 for v in load_videos() if v["created"][:10] == today.isoformat())
@@ -752,19 +798,19 @@ def main():
 
         if c["shorts"]["enabled"]:
             try:
-                job["state"] = "short_pending"
-                _write_job_state(job)
+                _begin_short_attempt(job)
                 _publish_short(rec, final, wd, meta["tags"], meta["title"], c["shorts"]["seconds"])
+                job["short_status"] = "published"
+                rec["short_status"] = "published"
                 job["record"] = rec
                 job["state"] = "complete"
                 job["completed"] = now().isoformat()
                 _write_job_state(job)
             except Exception as e:
                 job["record"] = rec
-                job["state"] = "short_failed"
-                job["last_error"] = type(e).__name__
-                _write_job_state(job)
-                print("short failed; saved for the next run:", type(e).__name__)
+                abandoned = _record_short_failure(job, e)
+                message = "abandoned" if abandoned else "saved for a later retry"
+                print(f"short failed; {message}:", type(e).__name__)
         else:
             job["state"] = "complete"
             job["record"] = rec
@@ -781,6 +827,5 @@ def main():
 
 if __name__ == "__main__":
     main()
-
 
 

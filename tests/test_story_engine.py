@@ -239,13 +239,15 @@ class StoryBlueprintTests(unittest.TestCase):
              "source": "Research source", "source_url": f"https://example.org/source/{scene}",
              "confidence": "high"}
             for scene in [1, 3, 6, 8, 10, 12, 13, 14]
-        ], "changes": []}
+        ], "changes": [],
+            "_search_urls": [f"https://example.org/source/{scene}"
+                             for scene in [1, 3, 6, 8, 10, 12, 13, 14]]}
         second = {"claims": [
             {"scene": 15, "claim": "The final investigation documented a measurable result.",
              "evidence": "A reliable source directly supports this final-act historical claim.",
              "source": "Final-act research source", "source_url": "https://example.org/source/15",
              "confidence": "high"}
-        ], "changes": []}
+        ], "changes": [], "_search_urls": ["https://example.org/source/15"]}
         with patch("src.script.gemini", side_effect=[first, second]) as call:
             checked = script.fact_check(blueprint)
         self.assertEqual(2, call.call_count)
