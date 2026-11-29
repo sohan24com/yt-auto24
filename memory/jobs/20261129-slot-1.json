@@ -1,10 +1,10 @@
 {
   "job_id": "20261129-slot-1",
-  "state": "upload_pending",
+  "state": "complete",
   "created": "2026-11-29T11:21:58.067957+00:00",
   "record": {
-    "video_id": null,
-    "url": "",
+    "video_id": "adl8uNfOVkM",
+    "url": "https://youtu.be/adl8uNfOVkM",
     "created": "2026-11-29T11:21:58.067957+00:00",
     "job_id": "20261129-slot-1",
     "day": 7,
@@ -1315,7 +1315,7 @@
       "reason": "disabled by publishing config"
     },
     "duration": 579,
-    "short_id": null,
+    "short_id": "hIfFOwX_1q0",
     "scenes": [
       {
         "title": "The Cold Open",
@@ -1446,7 +1446,8 @@
     ],
     "fact_check_changes": [],
     "swapped": false,
-    "snapshots": {}
+    "snapshots": {},
+    "short_scene": "Identifying Carl Webb"
   },
   "metadata": {
     "title": "A microscopic slip of paper concealed inside a dead man's pocket hid an enduring Cold War puzzle.",
@@ -1480,5 +1481,6 @@
   ],
   "manifest_drive_id": "1EtbIb3A6Hha3gcU1RQZlt7sH_4P0Bgga",
   "shorts_enabled": true,
-  "short_seconds": 50
+  "short_seconds": 50,
+  "completed": "2026-11-29T14:27:23.748103+00:00"
 }
