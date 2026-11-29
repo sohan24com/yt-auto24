@@ -1,0 +1,1654 @@
+{
+  "job_id": "20261129-slot-2",
+  "state": "upload_pending",
+  "created": "2026-11-29T21:22:11.288374+00:00",
+  "record": {
+    "video_id": null,
+    "url": "",
+    "created": "2026-11-29T21:22:11.288374+00:00",
+    "job_id": "20261129-slot-2",
+    "day": 0,
+    "topic": "The Haber-Bosch Process",
+    "angle": "How did a chemical breakthrough that pulls bread from thin air both feed humanity and fuel global warfare?",
+    "category": "inventions",
+    "title": "Invisible nitrogen locks up every breath and every loaf of bread on Earth.",
+    "title_b": "Invisible nitrogen locks up every breath and every loaf of bread",
+    "thumb_ids": [
+      "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+      "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+      "1rpZjTqS0ESAPglNOux81z4yocFjUk-nz"
+    ],
+    "thumbnail_options": [
+      {
+        "drive_id": "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+        "score": 80,
+        "concept": "split_evidence"
+      },
+      {
+        "drive_id": "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+        "score": 80,
+        "concept": "dual_story"
+      },
+      {
+        "drive_id": "1rpZjTqS0ESAPglNOux81z4yocFjUk-nz",
+        "score": 74,
+        "concept": "clean_frame"
+      }
+    ],
+    "drive_video_id": "16zNtg9lKgR3m23diS646tpB-6U2q57bI",
+    "asset_manifest_drive_id": "1eBvPpz3olpLYKCPtYK5GKFESMlbr0wGO",
+    "story_blueprint_drive_id": "1dgMTBPJwNZMqr-Z0wi1S4HGIZ2y1BPZq",
+    "story_quality": {
+      "score": 100,
+      "label": "story_structure_score",
+      "components": {
+        "hook": {
+          "earned": 15,
+          "possible": 15
+        },
+        "three_act_structure": {
+          "earned": 15,
+          "possible": 15
+        },
+        "retention_and_payoffs": {
+          "earned": 20,
+          "possible": 20
+        },
+        "evidence_links": {
+          "earned": 15,
+          "possible": 15
+        },
+        "storyboard_alignment": {
+          "earned": 20,
+          "possible": 20
+        },
+        "ending": {
+          "earned": 10,
+          "possible": 10
+        },
+        "originality": {
+          "earned": 5,
+          "possible": 5
+        }
+      },
+      "issues": []
+    },
+    "central_question": "How did a chemical breakthrough that pulls bread from thin air both feed humanity and fuel global warfare?",
+    "title_promise": "Invisible nitrogen locks up every breath and every loaf of bread on Earth.",
+    "asset_manifest": [
+      {
+        "asset_id": "pixabay-v9451",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-9451/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "thunderstorm, storm, time lapse, clouds, lightning, weather, heaven, threatening, rain, nature, force of nature, thunderclouds, summer thunderstorm, mood, night, darkness, cloud roller, thunderstorm mood, atmospheric, dramatic sky, weather mood, cloud shape, dark clouds, lighting mood, cloudy, cloudscape, mystical, dramatic, drama (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v267445",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-267445/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "film, damage, overlay, background, plant, pattern, drawing, design, documentary, vintage, noisy, stratches, crack, texture, soil, dirt, drought, ground, cracked, dry (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v307864",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-307864/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "wind, electricity, windpower, rice, vietnam, nature, farming, green, sunset (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197482",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197482/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "laboratory, research, magnifying glass, job, elements, chemistry, to experience, scientific, science, molecules, formula, biology, atoms (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v67767",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-67767/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, meadow, cultivation, grass, agriculture, wheat, rural, aerial, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v267448",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-267448/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "film, damage, overlay, pattern, drawing, documentary, vintage, noisy, crack, texture, soil, dirt, drought, ground, cracked, dry, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v45221",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-45221/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, harvester, farm, cereals, cornfield, farming (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v28544",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-28544/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "porsche, vintage speedster, speedster, classic, classic cars (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v67770",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-67770/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, meadow, cultivation, grass, agriculture, wheat, rural, aerial, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v248632",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-248632/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "desert, land, soil, farm, agriculture, lawn, field, environment, earth, grass, sky, countryside, nature, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v275633",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-275633/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sea, wave, beach, sunset, ocean, sunrise, sunlight, seascape, shore, coastline, island, cliff, coast, splashing, seacoast, light, coastal, splash, shining, stormy, rock, sun (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1103",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1103/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "buoy, harbor, port, water, ocean, nautical, float, marine, sailing, maritime, safety, navigation, equipment, marker, ship, yacht, sea, boat, logistics, cargo, vessel, 132543586 (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v149984",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-149984/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "money, crypto, cryptocurrency, bitcoin, ethereum, blockchain, digital currency, investment, wallet, exchange, trading, finance, bull market, bear market, crypto assets, decentralized, private key, hash, crypto mining, ico, altcoin, 3d, bank, phone, people (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v12658",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-12658/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "globe, 3d, 3d model, earth, world, geography, education, planet, north america, south america, europe, africa, australia, asia, alpha, greenland, map, sea, without background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v148597",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-148597/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "woman, sea, rocks, beach, island, holiday, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3589",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3589/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "boat, fog, ocean, sea, horizon, water, landscape, mist, cloudy, cargo ship (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v149983",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-149983/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "money, crypto, cryptocurrency, bitcoin, ethereum, blockchain, digital currency, investment, wallet, exchange, trading, finance, bull market, bear market, crypto assets, decentralized, private key, smart contract, crypto mining, ico, altcoin, crypto wallet, 3d, phone, bank (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v12654",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-12654/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "globe, 3d, 3d model, earth, world, geography, education, planet, north america, south america, europe, africa, australia, asia, alpha, greenland, map, sea, without background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1890",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1890/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cliff, island, aerial view, nature, landscape, ocean, sea, waves (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v237249",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-237249/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ship, vessel, sea, boat, ocean, water, port, transport, sunset, calm, silence, evening, bay, calmness, nature, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v12543",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-12543/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sparkles, industry, worker, industrial, metal, steel, equipment, production, technology, factory, manufacture, welding, sparks, machine, iron, manufacturing, light, machinery, work, tool, fire, engineering, bright, shiny, energy, plant, modern, heavy, mechanical, plasma, working, burn, arc, electric, automobile (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v283533",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-283533/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "wave, breaking, sea, ocean, water, coast, slow motion, slowmo (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v8989",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-8989/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "labyrinth, center, way out, seek, graphic, circles, meditation, path (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v385664",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-385664/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "electric discharge, lightning bolts, high voltage, plasma energy, electric arc, science experiment, glowing electricity, energy surge, scientific equipment, futuristic concept, voltage spark, electrical current, power generation, plasma globe, visual effect, energy field, physics demonstration, glowing plasma, digital art, technology background, power surge, neon light, glowing core, high voltage discharge, no people, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v8625",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-8625/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "embers, glow, fire, heat, campfire, hot, money, heat wave, fireplace, wood fire, spark, chimney (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v23134",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-23134/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, human, biology, science, microbiology, chromosome, evolution, molecules, chemistry, biotechnology, molecular, people, genetic (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v13232",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-13232/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "atoms, electrons, logo, logo animation, advertising, intro, 3d animation, atom model (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v205625",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-205625/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "high voltage, metal, electricity, energy, power supply, clouds, power pole (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v236711",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-236711/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "fire, sparks, forest, night, beautiful wallpaper, dark, heat, glare, flame, camp, mountain, trip, holiday, spark, wood, coal, nature, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v214592",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-214592/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "waves, breaking, blue, aqua, force, ocean, sea, coast, water, coastal, seaside, power, powerful, spray, foam, crash, crashing, surf, surfing, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v167029",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-167029/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cat, head, animal, pet, domestic cat, portrait, wildlife, cute (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v262189",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-262189/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "laboratory, glassware, microbiology, pipette, biology, specimen, petri, science, magnify, experiment, experimental, medical, cells, vials, ocular, testing, pathology, clinical, samples, diagnostics, observation, examine, research (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v26041",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-26041/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "design, art, wallpaper, background, wireframe, holy, shine, 3d illustration, 3d rendering illustration, beautiful wallpaper, render, rendering, shiny, glow, glowing, dark, high contrast, dark contrast, black, reflection, triangle, triangle wireframe, reflective, triangle wireframe green (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v32708",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-32708/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "vietnam university, kien giang university, student, building, education, build, kien giang province, vietnam, Vietnam, Kien Giang, Binh An (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1310",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1310/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "library, books, shelves, literature, parquet, reading, development, the culture, fund, education, public, to read, rack, classic, archive, schoolboy, catalog, best-seller, architecture, design, society, writer (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1307",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1307/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "photography, laboratory, studio, shooting, woman, chemistry, equipment, chemical, glass, bottle, flask, glassware, people, women, vintage, retro, processing, artist, creative, professional, fashion (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v26196",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-26196/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "futuristic, tunnel, abstract, phenomenon, technology, motion, render, green, computer, energy, concepts, generated, shape, blue, digitally, illuminated, power, 3d animation, tube, speed, data, black, blurred, pink, violet (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v90933",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-90933/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "hanover, campus, leibniz university hannover, guelph castle, historical, architecture, campus welfengarten, building (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v9772",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-9772/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "file, folder, office, business, document, archive, file folder, bureaucracy, management, paper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1361",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1361/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "toxic, waste, sea, pollution, ecology, hazardous, garbage, industry, environmental, environment, chemical, danger, green, energy, factory, barrel, plant, oil, poison, container, storage, disaster, industrial, radioactive, trash, electricity, treatment, dirty, energy-from-waste, substance, waste-to-energy, protection, recycle, generation, medical, clean, biohazard, ecological, symbol (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v135851",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-135851/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "welder, industry, industrial, metal, steel, vehicle, technology, equipment, factory, stainless, power, weld, machine, workshop, work (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4763",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4763/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "technology, machine, construction, beautiful wallpaper, science fiction, blue, design, modern, background, machinery, gear, technical, glas, transparency, optical fibres, light, information technology, 176575668 (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v72564",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-72564/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bike, beach, biker, mountain bike, e-bike, cycling, mountain biking, nature, sport, cyclists, mountains, ebike, corsican, summer, bosch, wheel, electrically, pedelec, sporty, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v34126",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-34126/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "pollution, smoke, industry, ecology, chemical, earth, environment, industrial, toxic, global, factory, power (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v150362",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-150362/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "chainsaw, saw, tool, machine, work, equipment, chain, wood, power, man, industry, cut, sawdust, human, industrial, makita, steel, electrical (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v4765",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-4765/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "technology, laser, light, glas, transparency, machine, construction, science fiction, blue, design, modern, beautiful wallpaper, background, machinery, gear, technical, 176575679 (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3975",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3975/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "robot, animation, technology, machine, industry, rendering, sequence, motion study, micro assembly, 3d, 3d concept, design, draft and design (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v234416",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-234416/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "molecule, biochemistry, biology, biotechnology, blue, chemical, chemistry, connection, energy, beautiful wallpaper, floating, flying, gas, h2, hydrogen, liquid, medical, o2, physics, scientific, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v43629",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-43629/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "valve, oil, gauge, technology, metal, pipes, diesel, equipment, valves, industry, engineering, pump, transport, liquid, gasoline (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v271466",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-271466/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "textile, worker, factory worker (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v6785",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-6785/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "atoms, electrons, pixabay, logo, logo animation, website, advertising, intro, 3d animation, atomic model (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v55759",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-55759/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "atoms, molecule, chemistry, structure, chemical, biotechnology, molecular, research, biology, technology, education (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v2333",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-2333/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cleaning, street, pressure washer, road, water, high pressure, high-pressure cleaner, cleaning services (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v32297",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-32297/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "light, neon, color, bright, glow, open, wall, red, beautiful wallpaper, animation, the effect, brick, texture, background, sample, art, model, structure, music, guitar, graphic arts, surface, decorations (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v153167",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-153167/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "beach, sea, sand, island, elafonisos, greece, peloponnese, water, green water, crystal clear, summer, sun, cape malea, nature, landscape, drone, travel (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v105438",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-105438/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cinema, projector, movie, prize, oscar award, academy award, figurine, winner, success, show, news (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v130031",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-130031/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "caterpillar, larva, entomology, animal, macro, insect, exterior, herb, plant, butterfly, sheets, parasite, nature (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v286278",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-286278/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "waves, water, sea, seascape, ocean, horizon, peaceful, tranquil, water surface, calmness, liquid, surface, dreamy, vibrant, mood (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1200",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1200/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "squares, abstract, background, template, beautiful wallpaper, multicoloured, coloured, structure, flying (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v96946",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-96946/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "trophy, award, cup, prize (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v9079",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-9079/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "plant, green, nature, movement, sheets, yard, botany, exterior, hand, mimosa pudica, mimosa (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v181002",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-181002/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, rolls of hay, hay bales, flight, drone shot, agricultural fields, wheat field, aerial shot, contemporary, ecological, farming, land, sunrise, drone, ecology, harvest, aerial landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v43044",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-43044/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "tractor, farmer, agriculture, field, rural, machine, farmhouse, fertilizer, pesticide, farming, vehicle, agricultural, countryside, country, landscape, equipment, plow (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v108459",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-108459/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "growth, grow, success, chart, graph, financial, finance, profit, data, wealth, business, bar, document, report, statistics, company, profile, paper, animated, show, showing (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v14088",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-14088/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "olhao, portugal, algarve, sea, coast, historic center, port, houses, aerial view, boats (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v37664",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-37664/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "rice, farmer, rice field, indonesia, bali, farm, terrace, landscape, aerial, field, drone shot, nature, sky (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v171840",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-171840/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "tractor, agricultural machinery, vineyard, wine, grapes, georgia (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v110731",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-110731/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "motion, people, britain, business, architecture, building, city, travel, tied-up, tour tourism, colourful, consumer, crowd, crowded, downtown, global, hours, london, movement, moving, multi, multicultural, popular, population (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v161045",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-161045/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "beach, coastline, travel, tourism, summer, vacation, ocean view, scenic, landscape, relaxation, serenity, nature, aerial footage, drone (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v39982",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-39982/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, cornfield, wheat, grain, agriculture, harvest, fields, grain field, wheat field, loaf, plant, green (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v272515",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-272515/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "urban, skyscraper, one world trade center, nyc, new york city, america, the usa, united states, tower, skyline, new york, manhattan, financial, downtown, district, city, architecture, wtc, world trade center, world trade, us, ny, metropolis, lower manhattan, highrise (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197427",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197427/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "tank, military, miniature, model, winter, snow, cold, outdoors, christmas, plastic, craft, hobby, armed forces, german, snowfall, landscape, cheetah (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197486",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197486/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "scientific, laboratory, science, to experience, chemical, microscope, chemistry, binoculars, biotechnology, pharmacy, research, men, microbiology, liquid, biology, biochemistry (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v30090",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-30090/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "map, old, geography, vintage, atlas, travel, america, mexico, costa, rica, cuba, caribbean, globe, world, earth, global, cartography, planet, continent, ocean, international, central, columbia (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1754",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1754/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bomb, rocket, war, atom, nuclear, atomic, military, weapon, armed, world (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v197413",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-197413/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "tank, military, miniature, model, winter, snow, cold, outdoors, christmas, plastic, craft, hobby, armed forces, german, landscape, cheetah (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v6973",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-6973/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dna, helix, deoxyribonucleic acid, science, biology, genetics, research, spiral, dns, 3d, double helix (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5066",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5066/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "earth, globe, map, navigation, geography, letter, vintage, old, rotation, beautiful wallpaper, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v51977",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-51977/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "azerbaijan, flag, war, world, symbol, national, nation, armenia, albania, emblem, pride, nationality, islamic (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v19004",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-19004/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "germany, german flag, flag, country, europe (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5194",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5194/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "blue, earth, world, globe, global, map, beautiful wallpaper, space, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v312303",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-312303/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ship, galley, viking, roman, warship, oars, rowing, sea, ocean, waves, fog, ancient, epic, naval, loop, water, storm, ai generated (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v199788",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-199788/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sunrise, clouds, chimney, smoke, industry, sun, sunlight, factory, production (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v202537",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-202537/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "castle, germany, medieval, europe, historical, fortress, bavaria (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v9183",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-9183/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "earth, globe, sea trenches, earth crust, space, planet, world, africa, europe, asia, america, continents, environment, universe, astronomy (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v359023",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-359023/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "ai generated, submarine, ocean, sunset, sea, loop, navy, patrol, maritime, vessel, military, water, horizon, dusk, warship, strategic, defense, journey, cinematic, silhouette, waves, transport, adventure, marine (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v34128",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-34128/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "pollution, smoke, industry, ecology, environment, ecosystem, global, eco, technology, industrial, toxic, minerals, factory, power, conflict, green, earth day (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v30089",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-30089/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "australia, map, geography, earth, world, globe, asia, africa, global, europe, planet, international, compass, continent, cartography, south, antarctica, ocean, sea, country, continents (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v1236",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-1236/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "earth, globe, rotate, world, global, globalization, planet, communication, technology (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v384550",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-384550/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "republic of korea, nature, landscape, wind (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v37783",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-37783/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "nebula blue, star, cosmos, cloud of gas, constellation, space (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v170300",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-170300/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "helicopter, military, army, czech, fight, flying, sky, prague, transport (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v349087",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-349087/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "file, folder, document, cabinet, archive, spreadsheet, paper, law, libra, justice, weigh, judge, paragraph, balance (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v153976",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-153976/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sunset, sea, sun, evening atmosphere, nature, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v25047",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-25047/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "nebula, gas, galaxy, space, a cloud of hydrogen, constellation, cosmos (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v154950",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-154950/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "employee, entrepreneur, cement, loader, man, uniform, driver, cargo, warehouse, pallets, electric car, building, industry, repair, accounting (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v171044",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-171044/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "man, smile, smiling, happy, male, person, outdoors, portrait (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3967",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3967/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "water, shower, towel, glass, bath, trees, sink, window, house, architecture, linen, the fa\u00e7ade of the, mood, an old house, outdoors, shutters, frames, rays, animal, cat, pet, botanical garden, room, young woman, country life, style, hut (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v188241",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-188241/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "swans, mourning swans, birds, plumage, water birds, wildlife (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v63891",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-63891/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "train, steam train, steam, engadin, switzerland, railway, locomotive, steampunk, rail, antique, historically, smoke, transportation, madulain, snow, winter (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v204923",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-204923/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "particles, gold, golden, luxury, design, portrait (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v139915",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-139915/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "baby, 3d, newborn, kid, boy, people, cartoon, fun, diapers, flag, country, germany, german, berlin (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v180027",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-180027/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "mourning swan, water bird, cub, swan, bird, plumage, wildlife (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v57046",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-57046/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "christmas, train, rails, railway, tracks, snow, snowflake, winter, december, locomotive, steam, engine, railroad, transportation, express, station, coal, caboose (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v80817",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-80817/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "hair, wind, girl, person, young, portrait (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v15305",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-15305/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dog, pet, animal, small, furry, cute, fur, brown, looking, look, posing, adorable, portrait, tense, calm (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v89833",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-89833/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dam, drought, historical, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3178",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3178/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "train, railway, railway station, welcome, departure, travel, transportation, station, rails, transport, railroad, platform, locomotive, journey, passenger, wagon, arrival, terminal, public transportation, traveler, commuting, tourism, commute (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v378586",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-378586/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "drone, aerial, mcewan hall, bristo square, city, edinburgh, uk, student, university, campus, cityscape, 4k drone, panning shot, academic building, college, campus life, architecture, castle, edinburgh old town, sky, 4k drone view, wide landscape, dome, blue dome, tourism (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v83808",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-83808/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "cat, feline, whiskers, pet, animal, fauna, portrait (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v237451",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-237451/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "stonehenge, england, monument, ancient, stones, historical, druid, architecture, monolith (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v3616",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-3616/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "public transport, subway, train, metro, holding on, hands, grip, people, commuters, commuting, transportation, underground, commute, departure, passengers (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v11862",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-11862/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "the lessons are over, teacher, folder, lecture, school board, guru, educator, class, form, school, academy, seminary, education, academic, school program, training, practical, board, a piece of chalk, knowledge, cognition, the science, textbook, management, to study, to help, book, studies, student, woman, white, table, college, adult, literature, homework, university, beautiful, people, information, young woman, young, concept, clever, exam, hand, wisdom, reading (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v301635",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-301635/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "couple, lovers, grandparents, together, men, woman, portrait, wedding, marriage (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v121463",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-121463/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "reef, ocean, jellyfish, marine, sea, underwater, water, coral reef, animal, light, diving, bright, coral, sun, invertebrate, fish, sunlight, satellite, tropical, space, ripple, aquatic (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v26830",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-26830/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "underwater, seabed, light, rays, background, water, sunrays, sea, fish, ocean, depths, blue, nature, aquatic, calm, beautiful wallpaper, surface, live wallpaper (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v14205",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-14205/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "river, mountains, bridge, nature, water, ireland, iceland, europe, london, norway, clouds, environment, drone, aerial, aerial video, green, blue (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v158229",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-158229/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "waterfall, river, water, drone, nature, ulba, ecuador, earth day (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v212453",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-212453/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "flowers, tulips, petals, yellow, golden, close up, springtime, season, green, gold, blossom, grass, field, garden, beauty, summer, bloom, spring (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v7151",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-7151/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "duck on a pond, floating duck, duck, water surface, pond, birds (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v216057",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-216057/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "drone, drones, drone images, nature, forest, river, landscape, drone footage, aerial view, aerial image, amazon, aerial images, cloud, sky (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v161071",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-161071/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "river, road, mountain, forest, nature, bosnia, travel, hills, sky, drone, republika srpska, water, Bosnia and Herzegovina, Republika Srpska, Rekavice (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v83628",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-83628/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "satellite, space, nasa, earth, science, planet (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v2172",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-2172/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "sun, hot, sunspots, science, sunlight, astronomy, fire, gas, solar flare, embers, heaven, prominence, fireball, research, heat (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5456",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5456/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "microscope, science, lab, laboratory, test, experiment, scientific, research, biology, chemical, chemistry, medical, biotechnology, discovery (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v63066",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-63066/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "bread, knife, breakfast, healthy, home, bakery, baked, flour, loaf, homemade (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v94229",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-94229/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "explosion, fire, burning, heat, hot, energy, flame, effect, 3d, render (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v274936",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-274936/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "branches, tree, nature, sunlight, sunshine, flare, pan (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v76395",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-76395/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "laboratory, test, tube, chemistry, hospital, research, medical, health, analysis, chemical, treatment, liquid, diagnosis, medicine (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v43653",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-43653/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "dough, woman, working, equipment, loaf, manufacture, meal, tasty, bake, baker, bakery, bread, closeup, cook, cooking, flour, food, fresh, ingredient, kitchen, kneading, pastry, white (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v308800",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-308800/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "earth limb, atmosphere arc, blue atmosphere, earth from space, orbital view, horizon curve, sunrise terminator, planet earth, space, cosmos, astronomy, stratosphere, clouds, weather systems, minimalism, negative space, photorealistic, 4k, uhd, cinematic, tranquil, serenity, science, travel, exploration (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v233605",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-233605/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "field, trees, sunrise, morning, drone, clouds, sky, drenthe, countryside, grain, wheat, agriculture, netherlands, nature, landscape (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v16862",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-16862/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "nature, landscape, sea, water, waves, transparent, summer, night, sky, stars, reflection, 3d animation (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v42696",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-42696/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "alley, people, the park, human, walking, tourists, turning, nature, city, trees, crowd, urban, faces (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v308799",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-308799/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "earth limb, atmosphere arc, blue atmosphere, earth from space, orbital view, horizon curve, sunrise terminator, planet earth, space, cosmos, astronomy, stratosphere, clouds, weather systems, minimalism, negative space, photorealistic, 4k, uhd, cinematic, tranquil, serenity, science, travel, exploration (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v245681",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-245681/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "golden hour, wheat, field, nature, barley, grain, landscape, rural, countryside, harvest, sunset, sunrise, golden, gold, orange, sun, light, beautiful, wheat field, wind, breeze (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v5458",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-5458/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "human, dna, code, science, medical, beautiful wallpaper, biology, cell, medicine, research, gene, genetic, life, molecule, technology, molecular, background (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v41820",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-41820/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "diversity, meeting, communication, people, against racism, black, connection, ethnicities, friends, fun, group, happy, human, mixed race, multiracial, person, race racism, sharing, smiling, together, woman, young, summer (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v25102",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-25102/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "youtube, youtube end screen, end screen, end card, outro, youtube pack, subscribe, endscreen, endcard (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      },
+      {
+        "asset_id": "pixabay-v49076",
+        "source": "Pixabay",
+        "source_url": "https://pixabay.com/videos/id-49076/",
+        "license": "Pixabay Content License",
+        "license_url": "https://pixabay.com/service/license/",
+        "license_status": "provider_terms",
+        "credit": "subscribe, 3d, subscribe button, free subscribe button, subscribe for video, button, subscription, youtube, subscribe animation, 3d animation, subscribers, social (Pixabay; Pixabay Content License)",
+        "illustrative": true
+      }
+    ],
+    "fact_check": {
+      "status": "not_verified",
+      "claims": [],
+      "source_count": 0,
+      "warning": "Automated search evidence is unavailable or incomplete; review claims before publishing.",
+      "reason": "disabled by publishing config"
+    },
+    "duration": 628,
+    "short_id": null,
+    "scenes": [
+      {
+        "title": "Invisible Nitrogen",
+        "start": 0,
+        "duration": 4.19,
+        "narration": "Invisible nitrogen locks bread away in the sky.",
+        "emotion": "Curious"
+      },
+      {
+        "title": "The Malthusian Crisis",
+        "start": 4,
+        "duration": 40.862,
+        "narration": "By the late nineteenth century, the industrializing world faced a silent, mathematical catastrophe. Soil fertility was plummeting across Europe and the Americas, exhausted by decades of intensive farming. Sir William Crookes issued a stark warning to the British Association in eighteen ninety-eight: civilized humanity starved unless chemists learned how to pull bread directly from the air. The earth possessed vast quantities of nitrogen gas, making up nearly eighty percent of the atmosphere, yet plants could not touch it. The gas floated above fields in colossal abundance, entirely inert, locked behind a molecular barrier of unbreakable triple bonds.",
+        "emotion": "Anxious"
+      },
+      {
+        "title": "Guano Islands",
+        "start": 45,
+        "duration": 35.27,
+        "narration": "Before synthetic chemistry offered a solution, nations scavenged the globe for natural fertilizer. Fleets of merchant ships sailed perilous routes to remote islands to mine mountains of bird droppings known as guano. This trade fueled bloody geopolitical conflicts, such as the War of the Pacific, fought entirely over mineral deposits rich in nitrates. But guano and Chilean saltpeter were finite resources, rapidly dwindling under the demands of a growing global population. Agriculture was living on borrowed time, dependent on geological looting that could not sustain the future.",
+        "emotion": "Tense"
+      },
+      {
+        "title": "The Inert Barrier",
+        "start": 80,
+        "duration": 36.662,
+        "narration": "The core dilemma was not a lack of nitrogen, but its stubborn chemical personality. Nitrogen atoms pair up in atmospheric gas molecules, bound by a triple covalent bond that stands among the strongest in all of chemistry. Lightning strikes provided enough energy to break these bonds naturally, fixing small amounts of nitrogen into soils via rainfall, but this natural trickle was far too slow to feed billions. Chemists understood the theoretical pathway, yet decades of laboratory experiments failed to force hydrogen and nitrogen to combine efficiently under artificial conditions.",
+        "emotion": "Intrigued"
+      },
+      {
+        "title": "Fritz Haber Steps In",
+        "start": 117,
+        "duration": 39.23,
+        "narration": "Enter Fritz Haber, a brilliant and fiercely ambitious German physical chemist working at the University of Karlsruhe. Unlike his academic peers who deemed the reaction economically impossible, Haber adopted a thermodynamic approach. He reasoned that if he applied immense pressure alongside extreme heat, and discovered the right metallic catalyst, he could tip the balance of chemical equilibrium in his favor. Working with small iron tubes in nineteen hundred and nine, Haber achieved a breakthrough that captured trace amounts of liquid ammonia from thin air. A new chapter in human history had quietly begun.",
+        "emotion": "Awe"
+      },
+      {
+        "title": "Scaling the Impossible",
+        "start": 156,
+        "duration": 38.87,
+        "narration": "A laboratory curiosity on a tabletop is a far cry from an industrial plant. Haber's benchtop apparatus was dangerously fragile, prone to metal fatigue and catastrophic explosions under extreme pressures. Recognizing the immense national security potential, the German chemical giant BASF stepped in, assigning engineer Carl Bosch to the formidable task. Bosch had to invent entirely new metallurgy, designing massive steel converters capable of withstanding hundreds of atmospheres of pressure at glowing red-hot temperatures without leaking or bursting. It was an engineering trial unlike any seen before.",
+        "emotion": "Intrigued"
+      },
+      {
+        "title": "The Hydrogen Leak",
+        "start": 195,
+        "duration": 32.894,
+        "narration": "During early trials, Carl Bosch encountered a baffling and terrifying obstacle. High-pressure hydrogen gas at elevated temperatures seeped straight through the thick steel walls of the converters, destabilizing the metal from within and causing structural failures. Traditional iron absorbed the hydrogen, forming brittle compounds that cracked wide open under operating pressures. Bosch solved this by inventing a dual-wall reactor design, drilling tiny relief holes in the outer load-bearing shell to let leaking hydrogen escape safely before it could compromise the entire machine.",
+        "emotion": "Tense"
+      },
+      {
+        "title": "The Catalyst Revealed",
+        "start": 228,
+        "duration": 35.606,
+        "narration": "At the heart of the Haber-Bosch process lay the catalyst: a carefully formulated mixture of iron oxides promoted with potassium and aluminum oxides that accelerated the reaction without being consumed itself. Without this specific catalytic surface, nitrogen and hydrogen molecules would simply bounce off one another indefinitely. The catalyst lowered the activation energy barrier, allowing continuous streams of ammonia to flow from the reaction towers at Oppau. For this monumental achievement, Fritz Haber would later receive the nineteen hundred and eighteen Nobel Prize in Chemistry.",
+        "emotion": "Fulfilled"
+      },
+      {
+        "title": "Feeding the Planet",
+        "start": 264,
+        "duration": 43.238,
+        "narration": "The consequences for global agriculture were immediate and staggering. Synthetic ammonia converted cheaply into ammonium sulfate and nitrate fertilizers transformed poor, exhausted soils into hyper-productive farmlands. Crop yields across Europe doubled and tripled within a single generation, banishing the specter of widespread famine that had haunted economists for decades. Today, synthetic nitrogen fertilizer sustains nearly half of all human bodies on Earth. Without the Haber-Bosch process, Earth's natural biological nitrogen cycle could only support roughly four billion people, meaning billions owe their very existence to this chemical breakthrough.",
+        "emotion": "Awe"
+      },
+      {
+        "title": "The Shadow Side",
+        "start": 307,
+        "duration": 44.87,
+        "narration": "Yet the invention bore an immediate and darker dual purpose. Fritz Haber was an ardent German patriot, and his laboratory was funded with military application explicitly in mind. Ammonia is easily oxidized into nitric acid, the foundational chemical required for modern high explosives like TNT, cordite, and dynamite. Before nineteen hundred and fourteen, Germany relied entirely on imported Chilean saltpeter for its munitions industry, leaving the German Empire vulnerable to naval blockades. The Haber-Bosch process changed that strategic calculus overnight, granting Germany total chemical independence.",
+        "emotion": "Ominous"
+      },
+      {
+        "title": "The Blockade Broken",
+        "start": 352,
+        "duration": 36.734,
+        "narration": "When the First World War erupted in August nineteen hundred and fourteen, British naval supremacy swiftly severed Germany's maritime supply lines to South American nitrate fields. According to pre-war British military planning, Germany's munitions stockpiles should have run out within weeks, forcing a rapid collapse of the Kaiser's war machine. Instead, the Oppau Haber-Bosch plant pivoted seamlessly to producing thousands of tons of explosives. Synthetic nitrogen sustained German artillery fire across the Western Front for four brutal years, prolonging a conflict that would otherwise have ended swiftly.",
+        "emotion": "Gloomy"
+      },
+      {
+        "title": "Chemical Warfare Pioneer",
+        "start": 388,
+        "duration": 37.91,
+        "narration": "Fritz Haber's patriotism did not stop at supplying explosives. Convinced that toxic gas could break the bloody stalemate of trench warfare, Haber personally spearheaded Germany's chemical weapons program. On April twenty-second, nineteen hundred and fifteen, at Ypres in Belgium, Haber supervised the release of one hundred and sixty tons of compressed chlorine gas across Allied lines. The green-yellow cloud suffocated thousands of French and Algerian soldiers in agonizing pain. Haber viewed his actions as a patriotic duty to shorten the war, regardless of the horrifying human cost.",
+        "emotion": "Horrified"
+      },
+      {
+        "title": "Personal Tragedy",
+        "start": 426,
+        "duration": 40.67,
+        "narration": "Haber's ruthless dedication tore his own family apart. His wife, Clara Immerwahr, herself a brilliant chemist and pacifist, vehemently opposed her husband's work in chemical weapons. Following a celebratory dinner hosted for Haber after the successful chlorine gas deployment at Ypres, Clara took her husband's service revolver and shot herself in the garden. The following morning, Haber coldly left for the Eastern Front to oversee another gas attack, leaving their young son to discover his mother's body. Science had consumed Haber's humanity entirely.",
+        "emotion": "Tragic"
+      },
+      {
+        "title": "Exile and Irony",
+        "start": 467,
+        "duration": 40.838,
+        "narration": "The tragic irony of Fritz Haber's life reached its zenith with the rise of the Nazi regime in nineteen thirty-three. Despite his immense patriotic service to Germany during the First World War, Haber was Jewish by birth. The Nazi government demanded that he dismiss all Jewish colleagues from his research institute. Haber refused, resigned in protest, and fled Germany into exile. Ironically, the very man who had invented chemical weapons for the German army lived to see his extended family murdered in Nazi concentration camps using Zyklon B, a cyanide-based pesticide derived from chemical synthesis principles he had helped pioneer.",
+        "emotion": "Desolate"
+      },
+      {
+        "title": "The Ecological Toll",
+        "start": 508,
+        "duration": 41.246,
+        "narration": "Today, the Haber-Bosch process remains the invisible scaffolding of modern civilization, feeding eight billion people while casting a long ecological shadow. Only a fraction of the synthetic fertilizer applied to global fields is absorbed by crops. The rest washes away into rivers, streams, and oceans, carrying massive surges of reactive nitrogen into aquatic ecosystems. This agricultural runoff triggers colossal algal blooms that suffocate marine life, creating expansive dead zones from the Gulf of Mexico to the Baltic Sea. We have mastered the art of pulling life from thin air, yet we struggle to manage its downstream poison.",
+        "emotion": "Concerned"
+      },
+      {
+        "title": "Fossil Fuel Dependency",
+        "start": 549,
+        "duration": 33.782,
+        "narration": "There is another hidden vulnerability woven into our synthetic foundation: energy. The Haber-Bosch process requires immense heat and pressure, consuming roughly one to two percent of the entire global energy supply annually. Worse still, the hydrogen used in the reaction is typically derived from natural gas through steam methane reforming, tying our daily bread directly to fossil fuel extraction. Every loaf of bread we eat is, in a very real thermodynamic sense, a fossil fuel product baked into existence by natural gas.",
+        "emotion": "Sobriety"
+      },
+      {
+        "title": "The Paradox of Progress",
+        "start": 583,
+        "duration": 35.318,
+        "narration": "Fritz Haber and Carl Bosch achieved what alchemists chased for centuries: they unlocked the sky and remade the living earth. Without their chemical catalyst, billions of human lives would never have existed. Yet that same mastery fueled the deadliest artillery barrages in history and continues to alter our planet's nitrogen cycle in unpredictable ways. We are all children of the air, sustained by a fragile chemical pact that feeds nations while threatening the biosphere. It is perhaps history's most profound paradox, written in the very breath of our atmosphere.",
+        "emotion": "Profound"
+      },
+      {
+        "title": "Outro",
+        "start": 618,
+        "duration": 9.47,
+        "narration": "Thank you for watching this deep dive. If you found this valuable, please like, subscribe, and share your thoughts below.",
+        "emotion": "Warm"
+      }
+    ],
+    "fact_check_changes": [],
+    "swapped": false,
+    "snapshots": {}
+  },
+  "metadata": {
+    "title": "Invisible nitrogen locks up every breath and every loaf of bread on Earth.",
+    "title_b": "Invisible nitrogen locks up every breath and every loaf of bread",
+    "thumb_texts": [
+      "INVISIBLE NITROGEN LOCKS",
+      "DID A CHEMICAL",
+      "INVISIBLE NITROGEN"
+    ],
+    "description": "Invisible nitrogen locks bread away in the sky. This chemical breakthrough pulls bread from thin air to both feed humanity and fuel global warfare.\n\nAt the turn of the 20th century, humanity faced a Malthusian crisis as natural fertilizer supplies like guano islands were depleted. German chemist Fritz Haber solved the inert nitrogen barrier by synthesizing ammonia under extreme pressure, a monumental scientific breakthrough scaled by Carl Bosch.\n\nWhile this invention enabled industrial agriculture to sustain billions of lives, it simultaneously powered explosives for global conflict and birthed modern chemical warfare. Today, our reliance on this process ties human survival directly to fossil fuels and carries a massive ecological toll.\n\nCHAPTERS\n0:00 Invisible Nitrogen\n0:04 The Malthusian Crisis\n0:45 Guano Islands\n1:20 The Inert Barrier\n1:56 Fritz Haber Steps In\n2:36 Scaling the Impossible\n3:15 The Hydrogen Leak\n3:47 The Catalyst Revealed\n4:23 Feeding the Planet\n5:06 The Shadow Side\n5:51 The Blockade Broken\n6:28 Chemical Warfare Pioneer\n7:06 Personal Tragedy\n7:47 Exile and Irony\n8:27 The Ecological Toll\n9:09 Fossil Fuel Dependency\n9:42 The Paradox of Progress\n10:18 Outro\n\nSOURCES\n\n\nFOOTAGE: Visual sources: Pixabay.\nNarration is AI-generated; not search-verified for this run; factual claims need editorial review.",
+    "tags": [
+      "Haber Bosch Process",
+      "Fritz Haber",
+      "Carl Bosch",
+      "synthetic ammonia",
+      "nitrogen fixation",
+      "agricultural history",
+      "Malthusian crisis",
+      "chemical warfare",
+      "industrial agriculture",
+      "guano islands",
+      "fossil fuel dependency",
+      "science documentary"
+    ]
+  },
+  "drive_video_id": "16zNtg9lKgR3m23diS646tpB-6U2q57bI",
+  "thumb_ids": [
+    "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+    "1ClzutfPtbLYzUbfL0_cpTl_pwTPsAyTS",
+    "1rpZjTqS0ESAPglNOux81z4yocFjUk-nz"
+  ],
+  "manifest_drive_id": "1eBvPpz3olpLYKCPtYK5GKFESMlbr0wGO",
+  "shorts_enabled": true,
+  "short_seconds": 50
+}
