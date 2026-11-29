@@ -94,6 +94,45 @@ def gate(final, total, reuse, asset_manifest=None):
     return bad
 
 
+_RENDER_MEDIA_MARKERS = (
+    "long black section", "frozen section", "loudness", "audio/video duration",
+    "output duration", "audio peak", "true peak", "wrong resolution", "wrong frame rate",
+    "full-file ffmpeg decode failed", "missing or undersized output file",
+    "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
+    "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
+    "footage reuse",
+)
+
+
+def _is_render_media_feedback(problems):
+    """Only classify a retry as render-only when every issue is a media-gate issue."""
+    return bool(problems) and all(
+        any(marker in str(problem).casefold() for marker in _RENDER_MEDIA_MARKERS)
+        for problem in problems
+    )
+
+
+def _shots_for_media_feedback(problems, plans):
+    """Map black/frozen timestamps in the rendered timeline to flattened shot indices."""
+    target_times = []
+    for problem in problems or []:
+        if "black section" not in str(problem).casefold() and "frozen section" not in str(problem).casefold():
+            continue
+        match = re.search(r"(?:black|frozen) section at ([0-9.]+)s", str(problem), re.I)
+        if match:
+            target_times.append(float(match.group(1)))
+    shot_index, cursor, targets = 0, 0.0, {}
+    for scene_plan in plans:
+        for duration in scene_plan:
+            end = cursor + float(duration)
+            for moment in target_times:
+                if cursor <= moment < end:
+                    targets.setdefault(shot_index, []).append(moment)
+            cursor = end
+            shot_index += 1
+    return targets
+
+
 def _narration_budget_feedback(script, limits, reported_count=None):
     """Give the retry prompt a corrective instruction that matches the deficit."""
     current = (int(reported_count) if reported_count is not None else
@@ -203,8 +242,14 @@ def build_once(wd, validation_feedback=None):
     if not isinstance(script, dict):
         script = state.get("script_draft")
     previous_script = script if isinstance(script, dict) else None
-    if not isinstance(script, dict) or S.valid(script) or validation_feedback:
-        if validation_feedback:
+    render_only_retry = _is_render_media_feedback(validation_feedback)
+    if render_only_retry:
+        print("QUALITY GATE media-only repair: reusing checkpointed script and voice; no LLM calls")
+    needs_script = not isinstance(script, dict)
+    if not needs_script and not render_only_retry:
+        needs_script = bool(S.valid(script)) or bool(validation_feedback)
+    if needs_script:
+        if validation_feedback and not render_only_retry:
             state.pop("geometry", None)
             state.pop("assets", None)
             for artifact in ("final.mp4", "audio_report.json", "subs.ass"):
@@ -244,9 +289,13 @@ def build_once(wd, validation_feedback=None):
         else:
             raise RuntimeError(f"could not produce a valid script: {problems}")
         script = _fact_check_and_attach(script)
-        if validation_feedback and not _same_scene_narration(previous_script, script):
+        narration_unchanged = _same_scene_narration(previous_script, script)
+        if validation_feedback and not render_only_retry and not narration_unchanged:
             state.pop("voice", None)
             (wd / "voice.wav").unlink(missing_ok=True)
+            print("QUALITY GATE script repair: narration changed; rebuilding voice audio")
+        elif validation_feedback and not render_only_retry and narration_unchanged:
+            print("QUALITY GATE script repair: narration unchanged; reusing voice audio")
         fact_checked_this_run = True
         state.pop("script_draft", None)
         state.pop("script_feedback", None)
@@ -317,7 +366,8 @@ def build_once(wd, validation_feedback=None):
         state["geometry"] = {"plans": plans, "queries": queries, "beats": beats_}
         state["assets"] = []
         _save_state(wd, state)
-    wiki = F.wiki_pool(script.get("wiki_terms", []), wd)
+    media_shots = _shots_for_media_feedback(validation_feedback, plans) if render_only_retry else {}
+    wiki = F.wiki_pool(script.get("wiki_terms", []), wd) if not render_only_retry or media_shots else []
     n_shots = sum(len(p) for p in plans)
     flat = [_asset_from_json(a) for a in state.get("assets", [])]
     used = set()
@@ -339,17 +389,44 @@ def build_once(wd, validation_feedback=None):
         if str(item["path"]) in restored_wiki:
             item["used"] = True
             F._wiki_used[0] += 1
+    rejected_assets = set(str(value) for value in state.get("rejected_assets", []))
     assets, asset_index = [], 0
     for si in range(len(scenes)):
         row = []
         for bi in range(len(plans[si])):
             q, alt = queries[si][bi]
-            if asset_index < len(flat):
-                asset = flat[asset_index]
-            else:
+            is_new_asset = asset_index >= len(flat)
+            replace_failed_shot = asset_index in media_shots
+            if is_new_asset:
                 asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""), used, wd, wiki,
-                                      total_shots=n_shots)
+                                      total_shots=n_shots, rejected=rejected_assets)
                 flat.append(asset)
+            else:
+                asset = flat[asset_index]
+            if replace_failed_shot and not is_new_asset:
+                old_asset = asset
+                rejection_keys = [old_asset.get("asset_id", ""), old_asset.get("path", Path()).stem,
+                                  old_asset.get("content_hash", "")]
+                rejection_keys = [str(key) for key in rejection_keys if key]
+                rejected_assets.update(rejection_keys)
+                used.update(rejection_keys)
+                state["rejected_assets"] = sorted(rejected_assets)
+                asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""),
+                                      used, wd, wiki, total_shots=n_shots,
+                                      rejected=rejected_assets)
+                flat[asset_index] = asset
+                shot_path = wd / f"shot{asset_index:04d}.mp4"
+                shot_path.unlink(missing_ok=True)
+                moments = ", ".join(f"{moment:.1f}s" for moment in media_shots[asset_index])
+                print(f"Replacing failed footage for shot {asset_index} at {moments}: "
+                      f"{old_asset.get('asset_id', old_asset.get('source', 'unknown'))} -> "
+                      f"{asset.get('asset_id', asset.get('source', 'fallback'))}")
+            elif replace_failed_shot:
+                shot_path = wd / f"shot{asset_index:04d}.mp4"
+                shot_path.unlink(missing_ok=True)
+                print(f"Refreshing footage for failed shot {asset_index} at "
+                      f"{', '.join(f'{moment:.1f}s' for moment in media_shots[asset_index])}")
+            if is_new_asset or replace_failed_shot:
                 state["assets"] = [_asset_to_json(a) for a in flat]
                 _save_state(wd, state)
             row.append(asset)
@@ -535,6 +612,23 @@ def main():
     try:
         validation_feedback = []
         for attempt in range(1, 4):
+            if attempt > 1:
+                if _is_render_media_feedback(validation_feedback):
+                    checkpoint = _load_state(wd)
+                    plans = checkpoint.get("geometry", {}).get("plans", [])
+                    bad_shots = sorted(_shots_for_media_feedback(validation_feedback, plans))
+                    shots_text = f"; replacing shot(s) {bad_shots}" if bad_shots else ""
+                    script_reused = isinstance(checkpoint.get("script"), dict)
+                    voice_state = checkpoint.get("voice", {})
+                    voice_reused = ((wd / "voice.wav").is_file()
+                                    and bool(voice_state.get("durations"))
+                                    and bool(voice_state.get("engine")))
+                    llm_call = "NO" if script_reused else "YES (no script checkpoint)"
+                    print(f"QUALITY GATE retry plan: media-only; script={'REUSED' if script_reused else 'MISSING'}, "
+                          f"voice={'REUSED' if voice_reused else 'MISSING'}, LLM={llm_call}{shots_text}")
+                else:
+                    print("QUALITY GATE retry plan: script/story repair; script=REGENERATED, "
+                          "voice=REUSED if narration is unchanged")
             topic, script, scenes, durs, starts, final, total, problems = build_once(
                 wd, validation_feedback=validation_feedback)
             if not problems:
