@@ -7,13 +7,42 @@ import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from src import common, edit, footage, google_auth, pipeline, shorts
 
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        # CI jobs can inherit repository secrets. Keep the full unit suite offline
+        # unless a test explicitly supplies a dummy key and mocks the request.
+        provider_secret_names = (
+            [f"GEMINI_API_KEY{suffix}" for suffix in ("", "_2", "_3", "_4", "_5")]
+            + [f"GROQ_API_KEY{suffix}" for suffix in ("", "_2")]
+            + ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY",
+               "COHERE_API_KEY"]
+        )
+        self._provider_env = patch.dict(
+            os.environ, {name: "" for name in provider_secret_names}, clear=False
+        )
+        self._provider_env.start()
+        self.addCleanup(self._provider_env.stop)
+
+        # Gemini quota/circuit-breaker state is process-wide in production. Reset
+        # it between tests so test order and unrelated failures cannot affect calls.
+        common._MODELS = {}
+        common._MODEL_CATALOG = None
+        common._MODEL_DISCOVERY_FAILED = False
+        common._GEMINI_MODEL_COUNTS = {}
+        common._GEMINI_MODEL_COUNTS_LOGGED = False
+        common._GEMINI_TOTAL_CALLS = 0
+        common._GEMINI_LISTMODEL_CALLS = 0
+        common._GEMINI_DISABLED_MODELS = set()
+        common._GEMINI_DISABLED_PAIRS = set()
+        common._GEMINI_429_KEYS_BY_MODEL = {}
+        common._GEMINI_KEY_COUNT_LOGGED = False
+        common._GEMINI_PAUSED_REASON = ""
+
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.skipTest("FFmpeg and ffprobe are required for media tests")
         self.temp = tempfile.TemporaryDirectory()
