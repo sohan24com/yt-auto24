@@ -1,16 +1,17 @@
-# YT Documentary Bot (free, GitHub Actions)
+# Universal Documentary Automation (GitHub Actions)
 
-2 documentaries/day (8-10 min, English) for 30 days: topic -> script -> fact-check -> voice -> matched footage ->
+2 documentaries/day (9-12 min, English) on a recurring schedule: topic -> script -> fact-check -> voice -> matched footage ->
 mood-aware edit -> quality gate -> distinct thumbnails -> Google Drive -> YouTube (+ story-selected Short) ->
 analytics loop. The pipeline uses open-source FFmpeg/Pillow plus existing free APIs; it keeps safe fallbacks and never
 uploads media that fails the media probes.
 
 বাংলা thumbnail engine architecture, scoring limits এবং QC details: [`docs/THUMBNAIL_INTELLIGENCE_BN.md`](docs/THUMBNAIL_INTELLIGENCE_BN.md)।
 
+Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](docs/SECRET_USAGE_BN.md)।
+
 ## Setup (about 45 minutes, once)
 
-1. **Repo**: create a new **public** GitHub repo, upload all these files. (Public = unlimited free Actions minutes.
-   Never commit keys; they go in Secrets only.)
+1. **Repository**: use this public repository. Never commit keys; credentials belong in Actions Secrets only.
 2. **Gemini keys**: add up to five API keys as GitHub Actions secrets: `GEMINI_API_KEY`,
    `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, `GEMINI_API_KEY_4`, and `GEMINI_API_KEY_5`.
    The code tries configured keys across Gemini requests; Gemini TTS also moves to the next key after a failure.
@@ -25,7 +26,9 @@ uploads media that fails the media probes.
    Groq keys in one organization share quota. Cloudflare also has a daily free allocation.
    Keep all credentials only in Actions secrets. Cohere trial keys are not used by this production workflow:
    Cohere says trial keys are not permitted for production or commercial use; a production key is paid.
-4. **Pexels key**: https://www.pexels.com/api/ -> secret `PEXELS_API_KEY`.
+4. **Optional footage key**: Pexels results are used only if `PEXELS_API_KEY` is already configured. Pixabay is
+   enabled with `PIXABAY_API_KEY`; Wikimedia Commons and Internet Archive are searched without paid access keys.
+   The pipeline skips assets whose reuse rights are unclear and uses an on-topic generated context card instead.
 5. **Google Cloud** (console.cloud.google.com), one project:
    - Enable: YouTube Data API v3, YouTube Analytics API, Google Drive API.
    - OAuth consent screen: External. **Publish it ("In production")**. In "Testing" mode the refresh token
@@ -45,11 +48,14 @@ uploads media that fails the media probes.
    BY commercial-compatible tracks in the resumable work cache; if the network is unavailable, the editor uses the
    existing generated score and any verified local library. Audio credits and hashes are added to the run report and
    audio credits are included in the video description.
-8. Edit `config.yaml` -> `start_date` (day 1). Then Actions tab -> **generate-video -> Run workflow**
+8. Edit `config.yaml` if needed. `days: 0` keeps the schedule running; set a positive number to cap it.
+   Then Actions tab -> **generate-video -> Run workflow**
    with force = 1 for a first test. Check the video before trusting the schedule.
 
 Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.yml` every 12 h,
-`cleanup.yml` daily. The system stops by itself after `days: 30`.
+`cleanup.yml` daily. A failed or incomplete grounded fact-check now holds publication; missing evidence is never
+reported as verified. Set `publishing.require_search_linked_fact_check: false` only if you explicitly accept manual
+fact-checking before every upload.
 
 ## Read this before expecting results
 
@@ -63,10 +69,11 @@ Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.ym
   title/thumbnail testing, learning from analytics. Expect the first 2-4 weeks to have low views.
 - **Quotas**: 2 videos + 2 Shorts = ~6,400 of 10,000 daily API units.
 - **Fact-check** uses Gemini with Google Search grounding. It reduces errors, it does not eliminate them.
-  Review the first videos by hand, especially for the "mystery" category.
+  Publication is held if source-linked evidence is unavailable; review generated claims and references before relying on them.
 - **edge-tts** calls Microsoft's online voices; if they ever block GitHub IPs, swap `voice.py` for another TTS.
-- Footage results are matched to narration terms. Pexels/Pixabay are labeled illustrative; Wikimedia reference
-  images and Internet Archive clips carry source labels. When nothing relevant is available, the video shows a
+- Footage results are matched to each narration shot. Pexels/Pixabay are labeled illustrative; Wikimedia reference
+  images and Internet Archive clips carry source labels. NASA results with unresolved third-party rights are rejected.
+  When nothing relevant is available, the video shows a
   generated context card instead of unrelated stock.
 - Shorts select a curiosity moment before the final scene from across the documentary, use a 9:16 frame, and link
   to the full video in both description and a top-level comment. The YouTube Data API does not expose comment pinning.
@@ -110,9 +117,10 @@ Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.ym
 
 ## Tuning
 
-`config.yaml`: niche/tone, category mix, word counts, voice, privacy, Shorts, retention days, swap threshold.
+`config.yaml`: universal category mix, 9-12-minute duration/word targets, voice, privacy, Shorts, retention days, swap threshold.
 Run offline checks: `python -m unittest discover -v` (requires FFmpeg/ffprobe). To test generation manually,
 `FORCE=1 python -m src.pipeline` still needs API secrets and may upload a video.
 
 See [the post-production coverage audit](docs/POST_PRODUCTION_CAPABILITY_MATRIX.md) for the current A–Z capability
 status and real integration gaps.
+

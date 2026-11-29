@@ -21,6 +21,8 @@ _all = []              # every downloaded asset (for last-resort reuse)
 _content_hashes = {}   # media bytes -> first asset id; catches cross-provider duplicates
 _wiki_used = [0]
 _last_pixabay = [0.0]
+_loc_catalog = None
+_loc_cache = {}
 
 
 def reset():
@@ -210,6 +212,74 @@ def _archive(q):
         pass
     return out
 
+
+def _loc_free_to_use(q):
+    """Search LOC's curated Free to Use and Reuse dataset; omit items without explicit rights text."""
+    global _loc_catalog
+    query_key = str(q or "").casefold().strip()
+    query_words = _words(query_key)
+    if not query_words:
+        return []
+    if query_key in _loc_cache:
+        return _loc_cache[query_key]
+    if _loc_catalog is None:
+        try:
+            response = requests.get(
+                "https://data.labs.loc.gov/free-to-use/metadata.json",
+                headers=UA, timeout=45,
+            )
+            response.raise_for_status()
+            if len(response.content) > 24 << 20:
+                return []
+            records = response.json()
+            catalog = []
+            for row in records if isinstance(records, list) else []:
+                if not isinstance(row, dict) or not row.get("Set"):
+                    continue
+                rights = " ".join(str(row.get("Rights") or "").split())
+                rights_l = rights.casefold()
+                if not rights_l.startswith((
+                    "public domain", "no known restrictions", "no known copyright restrictions",
+                    "cleared by the copyright owner",
+                )):
+                    continue
+                previews = row.get("Preview_url") or []
+                if isinstance(previews, str):
+                    previews = [previews]
+                image_url = next((str(url).split("#", 1)[0] for url in previews
+                                  if str(url).split("#", 1)[0].lower().endswith((".jpg", ".jpeg"))), "")
+                if not image_url:
+                    continue
+                title = str(row.get("Title") or "")[:240]
+                subjects = " ".join(str(value) for value in (row.get("Subjects") or []))
+                location = str(row.get("Location_text") or "")
+                description = str(row.get("Description") or "")[:800]
+                creators = row.get("Creators") or row.get("Contributors") or []
+                creator = ", ".join(str(person.get("Name", "")) for person in creators
+                                     if isinstance(person, dict) and person.get("Name"))[:120]
+                catalog.append({"id": str(row.get("Id") or row.get("Url") or image_url),
+                                "title": title, "text": " ".join((title, subjects, location, description)),
+                                "url": image_url, "page": str(row.get("Url") or ""),
+                                "rights": rights, "creator": creator})
+            _loc_catalog = catalog
+        except Exception:
+            _loc_catalog = []
+    ranked = sorted(
+        ((len(_words(query_key) & _words(row["text"])), row) for row in (_loc_catalog or [])),
+        key=lambda item: item[0], reverse=True,
+    )
+    out = []
+    for score, row in ranked:
+        if score < min(2, len(query_words)) or len(out) >= 8:
+            break
+        out.append(("image", "loc-" + hashlib.sha1(row["id"].encode()).hexdigest()[:16], row["url"],
+                    "Library of Congress", row["text"],
+                    {"asset_page": row["page"], "license": "LOC Free to Use and Reuse; " + row["rights"],
+                     "license_url": "https://www.loc.gov/free-to-use/",
+                     "license_status": "allowed_attribution", "creator": row["creator"]}))
+    _loc_cache[query_key] = out
+    return out
+
 def _stock(q, with_photos):
     key = (q, with_photos)
     if key not in _cache:
@@ -302,6 +372,9 @@ def _try(cands, q, used, wd, min_score):
             _content_hashes[digest] = uid
             credit = f"{match_text} ({source}; {license_name})"
             if license_status == "allowed_attribution":
+                creator = source_meta.get("creator")
+                if creator:
+                    credit += f"; creator: {creator}"
                 attributions.append(f"{credit} - {source_meta.get('asset_page', url)}")
             a = {"path": dest, "kind": kind, "reused": False, "source": source,
                  "asset_id": uid, "source_url": source_meta.get("asset_page", url),
@@ -503,6 +576,11 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
         a = _try(_archive(q or alt), q or alt, used, wd, 1)
         if a:
             return a
+    for query in (q, alt):
+        if query:
+            a = _try(_loc_free_to_use(query), query, used, wd, min(2, len(_words(query))))
+            if a:
+                return a
     # Reuse only an asset whose indexed terms overlap this shot; otherwise show a contextual graphic.
     reusable = [a for a in _all
                 if a.get("asset_id") not in rejected
@@ -524,3 +602,4 @@ def credit_line():
     if attributions:
         line += "\nPhotos: " + "; ".join(dict.fromkeys(attributions))[:1500] + " - via Wikimedia Commons."
     return line
+

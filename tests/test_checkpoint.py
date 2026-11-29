@@ -127,6 +127,11 @@ class CheckpointAndSafetyTests(unittest.TestCase):
         cfg["video"]["voice"] = "B"
         self.assertNotEqual(original, pipeline._state_fingerprint(cfg, today))
 
+    def test_zero_day_limit_keeps_scheduled_run_open(self):
+        date = __import__("datetime").date(2035, 1, 1)
+        self.assertFalse(pipeline.run_window_expired(date, "2026-11-30", 0))
+        self.assertTrue(pipeline.run_window_expired(date, "2026-11-30", 30))
+
     def test_diagnostics_redact_configured_secrets_and_url_keys(self):
         with patch.dict(os.environ, {"EXAMPLE_API_KEY": "super-secret-value"}, clear=False):
             message = common.redact_secrets(
@@ -366,4 +371,5 @@ class CheckpointAndSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

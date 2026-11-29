@@ -12,7 +12,7 @@ def write_script(topic, validation_feedback=None, previous_draft=None):
     feedback = "\n".join("- " + str(p) for p in (validation_feedback or [])) or "- none"
     target_total = (int(v["words_min"]) + int(v["words_max"])) // 2
     progression_budget = max(8, round((target_total - 38) / 16))
-    prompt = f"""Write a rigorous 8-10 minute English documentary narration using one evidence-led story blueprint.
+    prompt = f"""Write an original, rigorous 9-12 minute English documentary narration using one evidence-led story blueprint.
 Channel tone: {c['channel']['tone']}.
 Topic: {topic['topic']}
 Angle: {topic['angle']}
@@ -287,7 +287,7 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
                             if scenes_with_times else title[:24]],
             "description": (f"This documentary examines {topic.get('topic', 'the subject')} and the question "
                             f"{angle}. It follows the evidence and separates established facts from uncertainty."),
-            "tags": [str(topic.get("category", "documentary")), "documentary", "history", "research"],
+            "tags": [str(topic.get("category", "documentary")), "documentary", "research"],
         }
     titles = sorted(m.get("titles", []),
                     key=lambda t: t.get("curiosity", 0) + t.get("clarity", 0) + 2 * t.get("honesty", 0),
@@ -400,5 +400,6 @@ DESCRIPTION: {intro}
 Return JSON: {{"translations":{{"<code>":{{"title":"","description":""}}}}}}"""
     out = gemini(prompt, temperature=0.3).get("translations", {})
     return {k: v for k, v in out.items() if k in languages and v.get("title") and v.get("description")}
+
 
 

@@ -7,13 +7,42 @@ import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from src import common, edit, footage, google_auth, pipeline, shorts
 
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        # CI jobs can inherit repository secrets. Keep the full unit suite offline
+        # unless a test explicitly supplies a dummy key and mocks the request.
+        provider_secret_names = (
+            [f"GEMINI_API_KEY{suffix}" for suffix in ("", "_2", "_3", "_4", "_5")]
+            + [f"GROQ_API_KEY{suffix}" for suffix in ("", "_2")]
+            + ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "OPENROUTER_API_KEY",
+               "COHERE_API_KEY"]
+        )
+        self._provider_env = patch.dict(
+            os.environ, {name: "" for name in provider_secret_names}, clear=False
+        )
+        self._provider_env.start()
+        self.addCleanup(self._provider_env.stop)
+
+        # Gemini quota/circuit-breaker state is process-wide in production. Reset
+        # it between tests so test order and unrelated failures cannot affect calls.
+        common._MODELS = {}
+        common._MODEL_CATALOG = None
+        common._MODEL_DISCOVERY_FAILED = False
+        common._GEMINI_MODEL_COUNTS = {}
+        common._GEMINI_MODEL_COUNTS_LOGGED = False
+        common._GEMINI_TOTAL_CALLS = 0
+        common._GEMINI_LISTMODEL_CALLS = 0
+        common._GEMINI_DISABLED_MODELS = set()
+        common._GEMINI_DISABLED_PAIRS = set()
+        common._GEMINI_429_KEYS_BY_MODEL = {}
+        common._GEMINI_KEY_COUNT_LOGGED = False
+        common._GEMINI_PAUSED_REASON = ""
+
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.skipTest("FFmpeg and ffprobe are required for media tests")
         self.temp = tempfile.TemporaryDirectory()
@@ -184,7 +213,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(2, post.call_count)
         self.assertEqual("test-key-1", post.call_args_list[0].kwargs["params"]["key"])
         self.assertEqual("test-key-2", post.call_args_list[1].kwargs["params"]["key"])
-        self.assertIn("HTTP 429 x2", str(error.exception))
+        self.assertIn("HTTP 429 x2", str(error.exception.__cause__))
 
     def test_gemini_moves_to_next_model_on_capacity_error(self):
         success = {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
@@ -192,13 +221,16 @@ class PipelineTests(unittest.TestCase):
              patch("src.common._model_list", return_value=["model-a", "model-b"]), \
              patch("src.common.requests.post", side_effect=[
                  self._gemini_response(503, text="high demand"),
+                 self._gemini_response(503, text="high demand"),
+                 self._gemini_response(503, text="high demand"),
                  self._gemini_response(200, success),
              ]) as post, \
              patch("src.common.time.sleep"):
             result = common.gemini("test prompt", request_timeout=1, total_timeout=5)
         self.assertTrue(result["ok"])
-        self.assertIn("/model-b:", post.call_args_list[1].args[0])
-        self.assertEqual("test-key-1", post.call_args_list[1].kwargs["params"]["key"])
+        self.assertEqual(4, post.call_count)
+        self.assertIn("/model-b:", post.call_args_list[3].args[0])
+        self.assertEqual("test-key-1", post.call_args_list[3].kwargs["params"]["key"])
 
     def test_gemini_exhaustion_is_bounded_and_descriptive(self):
         with self._gemini_test_env(), \
@@ -207,8 +239,8 @@ class PipelineTests(unittest.TestCase):
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common.gemini("test prompt", request_timeout=1, total_timeout=5)
         self.assertEqual(1, post.call_count)
-        self.assertIn("HTTP 403 x1", str(error.exception))
-        self.assertIn("project permission or free-tier access", str(error.exception))
+        self.assertIn("HTTP 403 x1", str(error.exception.__cause__))
+        self.assertIn("project permission or free-tier access", str(error.exception.__cause__))
 
     def test_footage_candidate_match_metadata_uses_candidate_text(self):
         footage.reset()

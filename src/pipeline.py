@@ -50,6 +50,12 @@ def _state_fingerprint(config, today, job_id=None):
                                     sort_keys=True, default=str).encode()).hexdigest()
 
 
+def run_window_expired(today, start_date, days):
+    """A zero or negative day count means the scheduled production has no end date."""
+    limit = int(days)
+    return limit > 0 and (today - dt.date.fromisoformat(str(start_date))).days + 1 > limit
+
+
 def stamp(t):
     t = int(t)
     return f"{t // 60}:{t % 60:02d}"
@@ -585,9 +591,10 @@ def main():
         _resume_pending_job(pending)
         return
     today = now().date()
-    day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
-    if day > c["days"] and not force:
-        print(f"{c['days']}-day run finished (day {day}). Nothing to do.")
+    run_days = int(c.get("days", 0))
+    if run_window_expired(today, c["start_date"], run_days) and not force:
+        day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
+        print(f"{run_days}-day run finished (day {day}). Nothing to do.")
         return
     made_today = sum(1 for v in load_videos() if v["created"][:10] == today.isoformat())
     if force:
@@ -774,5 +781,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
