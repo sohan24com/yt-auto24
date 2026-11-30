@@ -1442,9 +1442,13 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 3
+  }
+ },
  "short_scene": "Identifying Carl Webb",
  "latest": {
-  "public_views": 2
+  "public_views": 3
  }
 }

@@ -1850,5 +1850,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "CASP and the Blind Test"
+ "short_scene": "CASP and the Blind Test",
+ "latest": {
+  "public_views": 1
+ }
 }
