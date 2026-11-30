@@ -345,10 +345,10 @@ def _try(cands, q, used, wd, min_score):
         if dest.exists() or _download(url, dest):
             if kind == "video":
                 yavg = _video_yavg(dest)
-                if yavg is None or yavg < 30.0:
+                if yavg is None or yavg < 23.0:
                     used.add(uid)
                     dest.unlink(missing_ok=True)
-                    reason = "could not measure" if yavg is None else f"YAVG {yavg:.1f} < 30"
+                    reason = "could not measure" if yavg is None else f"YAVG {yavg:.1f} < 23"
                     print(f"video candidate rejected for low visibility: {uid} ({reason})")
                     continue
             used.add(uid)
