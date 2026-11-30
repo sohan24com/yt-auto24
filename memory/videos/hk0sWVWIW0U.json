@@ -1613,5 +1613,8 @@
  "fact_check_changes": [],
  "swapped": false,
  "snapshots": {},
- "short_scene": "The Inert Barrier"
+ "short_scene": "The Inert Barrier",
+ "latest": {
+  "public_views": 1
+ }
 }

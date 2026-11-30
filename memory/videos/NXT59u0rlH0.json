@@ -83,6 +83,9 @@
  ],
  "short_scene": "The Signal from Sagittarius",
  "latest": {
-  "public_views": 43
+  "views": 15,
+  "averageViewPercentage": 40.99,
+  "averageViewDuration": 226,
+  "public_views": 76
  }
 }

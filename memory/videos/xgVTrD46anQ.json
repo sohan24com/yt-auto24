@@ -87,6 +87,9 @@
  ],
  "short_scene": "The Scorched Wilderness",
  "latest": {
-  "public_views": 117
+  "views": 55,
+  "averageViewPercentage": 36.86,
+  "averageViewDuration": 238,
+  "public_views": 144
  }
 }
