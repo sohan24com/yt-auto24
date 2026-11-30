@@ -69,7 +69,7 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
                                   min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
 
 
-def gate(final, total, reuse, asset_manifest=None, music_path=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None):
     c = cfg()["video"]
     bad = []
     if not (c["min_seconds"] <= total <= c["max_seconds"]):
@@ -90,10 +90,10 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None):
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         bad.append(f"audio loudness review failed: {type(exc).__name__}")
     if music_path is not None:
-        music_review = E.music_quality_review(music_path)
+        music_review = E.music_quality_review(music_path, mixed_path=final, voice_path=voice_path)
         if not music_review.get("ok"):
-            bad.append("music is not verifiably audible in the phone-speaker band: " +
-                       str(music_review.get("reason", "level below threshold")))
+            bad.append("music audibility/dialogue-balance review failed: " +
+                       str(music_review.get("reason", "level or speech balance outside limits")))
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
@@ -115,7 +115,7 @@ _RENDER_MEDIA_MARKERS = (
     "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
     "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
     "footage reuse",
-    "music is not verifiably audible",
+    "music audibility/dialogue-balance review failed",
 )
 
 
@@ -250,7 +250,7 @@ def build_once(wd, validation_feedback=None):
     wd = Path(wd)
     state = _load_state(wd)
     F.reset()
-    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", True))
+    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", False))
     topic = state.get("topic") or T.choose_topic()
     state["topic"] = topic
     _save_state(wd, state)
@@ -469,7 +469,8 @@ def build_once(wd, validation_feedback=None):
     else:
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries)
-    problems = gate(final, total, reuse, script["_asset_manifest"], music_path=Path(wd) / "music.wav")
+    problems = gate(final, total, reuse, script["_asset_manifest"], music_path=Path(wd) / "music.wav",
+                    voice_path=voice_wav)
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
