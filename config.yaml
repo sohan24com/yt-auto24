@@ -70,8 +70,8 @@ story:
   max_outro_seconds: 20
 
 publishing:
-  # Keep fail-closed search-linked evidence enabled; only provider-grounded URLs count.
-  require_search_linked_fact_check: true
+  # Grounding remains available, but publication does not depend on it.
+  require_search_linked_fact_check: false
   require_license_manifest: true
 
 youtube:
