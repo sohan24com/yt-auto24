@@ -459,6 +459,8 @@ def build_once(wd, validation_feedback=None):
 
     final = Path(wd) / "final.mp4"
     audio_ready = (final.is_file() and (wd / "audio_report.json").is_file()
+                   and (wd / "voice_normalized.wav").is_file()
+                   and (wd / "music_normalized.wav").is_file()
                    and not media_problems(final, expected_duration=total, min_bytes=20 << 20,
                                           expected_fps=30, deep=False))
     if audio_ready:
@@ -469,8 +471,9 @@ def build_once(wd, validation_feedback=None):
     else:
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries)
-    problems = gate(final, total, reuse, script["_asset_manifest"], music_path=Path(wd) / "music.wav",
-                    voice_path=voice_wav)
+    problems = gate(final, total, reuse, script["_asset_manifest"],
+                    music_path=Path(wd) / "music_normalized.wav",
+                    voice_path=Path(wd) / "voice_normalized.wav")
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
