@@ -677,7 +677,8 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     mix_report = mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
                           whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav",
                           riser=wd / "riser.wav")
-    audio_report = {"stem_normalization": mix_report.get("stem_normalization", {}),
+    stem_levels = mix_report.get("stem_normalization", {}) if isinstance(mix_report, dict) else {}
+    audio_report = {"stem_normalization": stem_levels,
                     "scene_plan": [{"profile": row["profile"], "key_information": row["key_information"],
                                     "music_asset": row["music"].get("title") if row["music"] else "generated synth",
                                     "ambience_profile": row["ambience_profile"],
