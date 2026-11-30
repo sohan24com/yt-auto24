@@ -272,10 +272,10 @@ def _scene_music_expr(mood):
     freqs = MUSIC_CHORDS.get(mood, MUSIC_CHORDS["cinematic"])
     base = _chord_expr(freqs)
     if mood == "tension":
-        return f"0.7*({base})*(0.72+0.28*sin(2*PI*0.22*t))"
+        return f"2.1*({base})*(0.72+0.28*sin(2*PI*0.22*t))"
     if mood == "suspense":
-        return f"0.65*({base})*(0.82+0.18*sin(2*PI*0.08*t))"
-    return f"0.58*({base})"
+        return f"1.95*({base})*(0.82+0.18*sin(2*PI*0.08*t))"
+    return f"1.74*({base})"
 
 
 def make_music(total, out, wd, scenes=None, durs=None, audio_plan=None):
@@ -299,7 +299,8 @@ def make_music(total, out, wd, scenes=None, durs=None, audio_plan=None):
             cmd += ["-stream_loop", "-1", "-i", str(track)]
         else:
             cmd += ["-f", "lavfi", "-i", f"aevalsrc='{_scene_music_expr(mood)}':s=44100:d={segment:.3f}"]
-        gain = float(row.get("music_gain", 0.24))
+        # Boost original synthesis to clear the phone-band gate; voice-keyed sidechain ducking remains active.
+        gain = 0.35 if not track else float(row.get("music_gain", 0.24))
         filters.append(f"[{i}:a]aresample=44100,atrim=duration={segment:.3f},asetpts=PTS-STARTPTS,volume={gain:.4f},"
                        f"afade=t=in:st=0:d={min(0.35,segment/3):.3f}[s{i}]")
         inputs.append(f"[s{i}]")
@@ -444,24 +445,42 @@ def audio_quality_review(path, total):
     return report
 
 
-def music_quality_review(path, minimum_phone_band_db=None):
-    """Require measurable score energy in a phone-speaker frequency band."""
+def music_quality_review(path, minimum_phone_band_db=None, mixed_path=None, voice_path=None):
+    """Check phone-band audibility and a dialogue-safe score level before mastering."""
     path = Path(path)
     if minimum_phone_band_db is None:
         minimum_phone_band_db = cfg().get("audio", {}).get("min_phone_band_db", -38.0)
     if not path.is_file() or path.stat().st_size < 4096:
         return {"ok": False, "reason": "music track missing or empty"}
-    result = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
-                             "-af", "highpass=f=180,lowpass=f=8000,volumedetect",
-                             "-f", "null", "-"], capture_output=True, text=True, timeout=600)
-    if result.returncode:
-        return {"ok": False, "reason": "music band analysis failed"}
-    match = re.search(r"mean_volume:\s*(-?[0-9.]+) dB", result.stderr)
-    if not match:
-        return {"ok": False, "reason": "music band level unavailable"}
-    level = float(match.group(1))
-    return {"ok": level >= float(minimum_phone_band_db), "phone_band_mean_db": level,
-            "minimum_phone_band_db": float(minimum_phone_band_db)}
+
+    def mean_level(source, filters=""):
+        audio_filter = (filters + "," if filters else "") + "volumedetect"
+        result = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(source),
+                                 "-af", audio_filter, "-f", "null", "-"],
+                                capture_output=True, text=True, timeout=600)
+        if result.returncode:
+            return None
+        match = re.search(r"mean_volume:\s*(-?[0-9.]+) dB", result.stderr)
+        return float(match.group(1)) if match else None
+
+    level = mean_level(path, "highpass=f=180,lowpass=f=8000")
+    if level is None:
+        return {"ok": False, "reason": "music band analysis failed or unavailable"}
+    report = {"ok": level >= float(minimum_phone_band_db), "phone_band_mean_db": level,
+              "minimum_phone_band_db": float(minimum_phone_band_db)}
+    if mixed_path is not None or voice_path is not None:
+        if mixed_path is None or voice_path is None or not Path(mixed_path).is_file() or not Path(voice_path).is_file():
+            return {**report, "ok": False, "reason": "final mix or narration stem missing"}
+        voice_level = mean_level(voice_path)
+        mix_level = mean_level(mixed_path)
+        if voice_level is None or mix_level is None:
+            return {**report, "ok": False, "reason": "final mix dialogue balance unavailable"}
+        relative = level - voice_level
+        balanced = -36.0 <= relative <= -6.0 and mix_level >= voice_level - 8.0
+        report.update({"ok": report["ok"] and balanced, "voice_mean_db": voice_level,
+                       "mix_mean_db": mix_level, "music_to_voice_db": round(relative, 2),
+                       "dialogue_balance_ok": balanced})
+    return report
 
 
 def _normalize_file(source, out, target_lufs=-14.0, true_peak=-1.0, lra=10.0):
