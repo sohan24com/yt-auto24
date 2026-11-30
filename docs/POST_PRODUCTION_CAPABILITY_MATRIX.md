@@ -38,3 +38,15 @@
 ## Editor adapter
 
 শুধু FFmpeg renderer সংযুক্ত। DaVinci Resolve, Adobe After Effects ও Blender ইনস্টল থাকলে inventory-তে দেখা যেতে পারে; তাদের native project/render API integration নেই। Software উপস্থিতি মানেই tested compatibility নয়।
+# Viewer-retention and quality gates
+
+- Cold open: four fast cuts are planned from the opening narration segment; source selection remains per-shot and license-gated. The opening question must have its own linked search claim when publishing evidence is required.
+- Story pace: the 18-scene contract uses measured voice durations and 20-45 second progression intervals; prompts require a reveal, consequence, answer or payoff every 30-60 seconds.
+- Visual search: Wikimedia and documented archive catalogs are checked before stock; multiword searches require two matching terms. Unmatched shots use labeled original cards/timelines rather than unrelated stock. Reuse remains limited by configuration.
+- Voice and captions: the system uses configured Gemini TTS or Edge TTS and stops if both fail; it does not fall back to espeak. Phrase cue placement uses estimated scene speech timing, with per-word karaoke highlighting; it is not forced-alignment transcription.
+- Music: Openverse downloads are accepted only with verified CC0/CC BY metadata and content hash. If no licensed track is available, the editor uses an original generated score. A phone-band audio-level gate is checked before upload.
+- Shorts: a scene-derived, large opening hook and the full-documentary end card are rendered. Captions embedded in the landscape master may remain small after portrait conversion.
+- Evidence: grounded Gemini or Groq search URLs are recorded and validated when available. The publication dependency is disabled in config until a real provider-grounded call succeeds; claims without it are not described as verified.
+
+Automated checks validate files, timing metadata, source records, and audio measurements. They cannot establish that every image's cultural or historical interpretation is correct, fully align captions to phonemes, or replace editorial review. A human should review early uploads and every AI reconstruction label. The current Windows workspace has no FFmpeg/FFprobe executable, so a full-length sample render could not be produced here; FFmpeg-dependent tests are explicitly skipped. The GitHub quality job has FFmpeg installed and will exercise its enabled media tests.
+

@@ -5,6 +5,22 @@ from src import footage
 
 
 class ArchiveSourceTests(unittest.TestCase):
+    def test_specific_query_rejects_category_only_asset(self):
+        candidate = ("video", "only-ocean", "https://example.test/ocean.mp4", "Pexels", "ocean waves")
+        with patch.object(footage, "_download", return_value=True):
+            self.assertIsNone(footage._try([candidate], "octopus deep ocean habitat", set(), ".", 1))
+
+    def test_archive_search_runs_before_stock_search(self):
+        calls = []
+        with patch.object(footage, "_archive", side_effect=lambda q: calls.append("archive") or []), \
+             patch.object(footage, "_loc_free_to_use", side_effect=lambda q: calls.append("loc") or []), \
+             patch.object(footage, "_nasa", return_value=[]), \
+             patch.object(footage, "_stock", side_effect=lambda q, photos: calls.append("stock") or []), \
+             patch.object(footage, "_context_card", return_value={"source": "generated"}):
+            footage.gather_shot("Antikythera mechanism gears", "ancient Greek mechanism", "gear train",
+                                 "Antikythera", set(), ".", [], total_shots=1)
+        self.assertLess(calls.index("archive"), calls.index("stock"))
+
     def test_loc_connector_only_returns_topic_matched_records_with_reuse_rights(self):
         records = [
             {"Id": "loc:octopus", "Title": "Octopus deep sea exploration",

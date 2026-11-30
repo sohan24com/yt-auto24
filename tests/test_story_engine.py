@@ -16,6 +16,14 @@ def sample_blueprint():
 
 
 class StoryBlueprintTests(unittest.TestCase):
+    def test_cold_open_is_four_distinct_fast_visual_beats(self):
+        from src import director
+        planned = director.plan_shots(4.4, {"narration": "A short evidence-based hook."},
+                                     scene_index=0, scene_count=18, cold_open_seconds=8)
+        self.assertEqual(4, len(planned))
+        self.assertAlmostEqual(4.4, sum(planned), places=2)
+        self.assertLess(max(planned), 1.2)
+
     def test_write_script_aligns_title_promise_to_opening_hook(self):
         blueprint = sample_blueprint()
         blueprint["scenes"][0]["narration"] = "No one expected this machine to survive."
@@ -33,6 +41,12 @@ class StoryBlueprintTests(unittest.TestCase):
         self.assertEqual(3, len(blueprint["acts"]))
         self.assertEqual(18, len(blueprint["scenes"]))
         self.assertGreaterEqual(story.quality_score(blueprint, require_evidence=True)["score"], 76)
+
+    def test_required_evidence_must_support_the_opening_hook(self):
+        blueprint = sample_blueprint()
+        blueprint["scenes"][0]["evidence_ids"] = []
+        self.assertTrue(any("opening hook must link" in issue
+                            for issue in story.validate_blueprint(blueprint, require_evidence=True)))
 
     def test_sample_scene_targets_form_a_documentary_length_plan(self):
         blueprint = sample_blueprint()
@@ -318,3 +332,4 @@ class StoryBlueprintTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

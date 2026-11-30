@@ -1,5 +1,8 @@
 import tempfile
 import unittest
+import sys
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from src import common, voice
@@ -57,7 +60,40 @@ class GroundedFallbackTests(unittest.TestCase):
 
 
 class OfflineVoiceFallbackTests(unittest.TestCase):
-    def test_espeak_is_final_whole_video_fallback(self):
+    def test_edge_tts_retries_transient_failures_without_logging_exception_text(self):
+        class Communicate:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def save(self, path):
+                Path(path).write_bytes(b"x" * 3000)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "edge.mp3"
+            config = {"video": {"voice": "en-US-AriaNeural", "rate": "+0"}}
+            attempts = []
+
+            def run_attempt(coro):
+                attempts.append(1)
+                if len(attempts) < 3:
+                    coro.close()
+                    raise RuntimeError("secret-token")
+                try:
+                    coro.send(None)
+                except StopIteration:
+                    return None
+
+            with patch.dict(sys.modules, {"edge_tts": SimpleNamespace(Communicate=Communicate)}), \
+                 patch.object(voice, "cfg", return_value=config), \
+                 patch.object(voice.asyncio, "run", side_effect=run_attempt) as run, \
+                 patch.object(voice.time, "sleep") as sleep, \
+                 patch("builtins.print") as log:
+                voice._edge("A short narration", output, "calm")
+            self.assertEqual(3, run.call_count)
+            self.assertEqual(2, sleep.call_count)
+            self.assertNotIn("secret-token", " ".join(str(call) for call in log.call_args_list))
+
+    def test_natural_voice_unavailable_fails_without_espeak_fallback(self):
         scenes = [{"narration": "A short narration.", "emotion": "calm"}]
         cfg = {"video": {"gemini_tts": True, "rate": "+0"}}
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,12 +105,10 @@ class OfflineVoiceFallbackTests(unittest.TestCase):
                  patch.object(voice, "_to_wav"), \
                  patch.object(voice, "probe", return_value=1.25), \
                  patch.object(voice.subprocess, "run") as ffmpeg:
-                out, durations, engine = voice.build_voice(scenes, tmp)
-        self.assertEqual(engine, "espeak")
-        self.assertEqual(durations, [1.25])
-        self.assertEqual(out.name, "voice.wav")
-        espeak.assert_called_once()
-        ffmpeg.assert_called_once()
+                with self.assertRaisesRegex(RuntimeError, "no voice engine worked"):
+                    voice.build_voice(scenes, tmp)
+        espeak.assert_not_called()
+        ffmpeg.assert_not_called()
 
 
 if __name__ == "__main__":

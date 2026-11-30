@@ -241,5 +241,9 @@ def manifest_rows(assets):
             "license_status": str(asset.get("license_status", "review_required")),
             "credit": str(asset.get("credit", "")),
             "illustrative": bool(asset.get("illustrative", True)),
+            "match_score": int(asset.get("match_score", 0) or 0),
+            "context_fallback": bool(asset.get("is_context_fallback", False)),
+            "reused": bool(asset.get("reused", False)),
         })
     return rows
+

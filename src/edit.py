@@ -128,6 +128,36 @@ def _caption_lines(text, width=40):
     return "\\N".join(rows)
 
 
+def _karaoke_caption(text, duration, width=40):
+    """Highlight each word using ASS karaoke timing within its phrase cue."""
+    words = str(text).split()
+    if not words:
+        return ""
+    rows, current = [], []
+    for word in words:
+        if current and len(" ".join(current + [word])) > width:
+            rows.append(current)
+            current = [word]
+        else:
+            current.append(word)
+    if current:
+        rows.append(current)
+    while len(rows) > 2:
+        rows[-2].extend(rows.pop())
+    flat = [word for row in rows for word in row]
+    weights = [max(1, len(re.sub(r"[^A-Za-z0-9]", "", word))) for word in flat]
+    total = sum(weights)
+    centiseconds = max(len(flat), int(float(duration) * 100))
+    tags, used = [], 0
+    for index, (word, weight) in enumerate(zip(flat, weights)):
+        allot = (centiseconds - used if index == len(flat) - 1
+                 else max(1, round(centiseconds * weight / total)))
+        used += allot
+        tags.append(f"{{\\kf{allot}}}{word}")
+    iterator = iter(tags)
+    return "\\N".join(" ".join(next(iterator) for _ in row) for row in rows)
+
+
 def caption_schedule(narration, duration, start=0.0):
     """Estimate phrase-level cue times inside a scene; this is not forced alignment."""
     chunks = _caption_chunks(narration)
@@ -174,7 +204,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         for text, cue_start, cue_end in caption_schedule(s["narration"], d, t0):
             safe = text.replace("{", "(").replace("}", ")")
             lines.append(f"Dialogue: 0,{ass_time(cue_start)},{ass_time(cue_end)},Main,,0,0,0,,"
-                         + _caption_lines(safe))
+                         + _karaoke_caption(safe, cue_end - cue_start))
         t0 += d
     # kinetic hook title (first seconds) + chapter labels at each scene start
     if hook_text.strip():
@@ -219,6 +249,10 @@ def _chord_expr(freqs):
         a = 0.11 / (1 + i * 0.25)
         t.append(f"{a:.3f}*sin(2*PI*{f}*t)*(0.65+0.35*sin(2*PI*{0.05 + 0.013 * i:.3f}*t+{i}))")
         t.append(f"{a * 0.6:.3f}*sin(2*PI*{f * 1.004:.3f}*t)")          # slight detune = warmth
+        # Add audible upper partials so bass-led moods survive phone-speaker filtering.
+        t.append(f"{a * 1.1:.3f}*sin(2*PI*{f * 2:.3f}*t)")
+        t.append(f"{a * 0.9:.3f}*sin(2*PI*{f * 3:.3f}*t)")
+        t.append(f"{a * 0.7:.3f}*sin(2*PI*{f * 4:.3f}*t)")
     return "+".join(t)
 
 
@@ -242,10 +276,10 @@ def _scene_music_expr(mood):
     freqs = MUSIC_CHORDS.get(mood, MUSIC_CHORDS["cinematic"])
     base = _chord_expr(freqs)
     if mood == "tension":
-        return f"0.7*({base})*(0.72+0.28*sin(2*PI*0.22*t))"
+        return f"2.1*({base})*(0.72+0.28*sin(2*PI*0.22*t))"
     if mood == "suspense":
-        return f"0.65*({base})*(0.82+0.18*sin(2*PI*0.08*t))"
-    return f"0.58*({base})"
+        return f"1.95*({base})*(0.82+0.18*sin(2*PI*0.08*t))"
+    return f"1.74*({base})"
 
 
 def make_music(total, out, wd, scenes=None, durs=None, audio_plan=None):
@@ -323,6 +357,13 @@ def make_impact(out):
                             "aformat=channel_layouts=stereo[o]", "-map", "[o]", str(out)])
 
 
+def make_riser(out):
+    """Create a restrained four-second opening lift from original filtered noise."""
+    run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anoisesrc=d=4:c=pink:r=44100:a=0.28",
+         "-af", "highpass=f=220,lowpass=f=9000,afade=t=in:d=2.8,afade=t=out:st=3.2:d=0.8,"
+               "aformat=channel_layouts=stereo", str(out)])
+
+
 def _mix_filter(starts, total):
     """Dialogue-first mix: gentle voice control, key-driven score/ambience ducking and final limiter."""
     audio = cfg().get("audio", {})
@@ -335,8 +376,9 @@ def _mix_filter(starts, total):
          "[music_pre][voice_sc_music]sidechaincompress=threshold=0.035:ratio=6:attack=45:release=700[music]",
          "[4:a]aresample=48000,volume=0.90[ambience_pre]",
          "[ambience_pre][voice_sc_amb]sidechaincompress=threshold=0.03:ratio=5:attack=60:release=500[ambience]",
-         "[3:a]aresample=48000,volume=0.20,adelay=80|80[impact]"]
-    labels = ["[voice_main]", "[music]", "[ambience]", "[impact]"]
+         "[3:a]aresample=48000,volume=0.20,adelay=80|80[impact]",
+         "[5:a]aresample=48000,volume=0.16,afade=t=in:d=2.8,afade=t=out:st=3.2:d=0.8[opening_riser]"]
+    labels = ["[voice_main]", "[music]", "[ambience]", "[impact]", "[opening_riser]"]
     if starts:
         f.append(f"[2:a]asplit={len(starts)}" + "".join(f"[w{i}]" for i in range(len(starts))))
         for i, start in enumerate(starts):
@@ -403,6 +445,47 @@ def audio_quality_review(path, total):
     report.update({"silence_events": silence_events, "rms_jump_events": jumps,
                    "rms_window_count": len(levels),
                    "voice_clarity_protection": "high-pass, gentle compression, limiter and voice-keyed score/ambience ducking"})
+    return report
+
+
+def music_quality_review(path, minimum_phone_band_db=None, mixed_path=None, voice_path=None):
+    """Check phone-band audibility and a dialogue-safe score level before mastering."""
+    path = Path(path)
+    if minimum_phone_band_db is None:
+        minimum_phone_band_db = cfg().get("audio", {}).get("min_phone_band_db", -38.0)
+    if not path.is_file() or path.stat().st_size < 4096:
+        return {"ok": False, "reason": "music track missing or empty"}
+
+    def mean_level(source, filters=""):
+        audio_filter = (filters + "," if filters else "") + "volumedetect"
+        result = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(source),
+                                 "-af", audio_filter, "-f", "null", "-"],
+                                capture_output=True, text=True, timeout=600)
+        if result.returncode:
+            return None
+        match = re.search(r"mean_volume:\s*(-?[0-9.]+) dB", result.stderr)
+        return float(match.group(1)) if match else None
+
+    level = mean_level(path, "highpass=f=180,lowpass=f=8000")
+    if level is None:
+        return {"ok": False, "reason": "music band analysis failed or unavailable"}
+    report = {"ok": level >= float(minimum_phone_band_db), "phone_band_mean_db": level,
+              "minimum_phone_band_db": float(minimum_phone_band_db)}
+    if mixed_path is not None or voice_path is not None:
+        if mixed_path is None or voice_path is None or not Path(mixed_path).is_file() or not Path(voice_path).is_file():
+            return {**report, "ok": False, "reason": "final mix or normalized narration stem missing"}
+        voice_level = mean_level(voice_path)
+        mix_level = mean_level(mixed_path)
+        if voice_level is None or mix_level is None:
+            return {**report, "ok": False, "reason": "normalized stem or final mix balance unavailable"}
+        relative = level - voice_level
+        voice_target = float(cfg().get("audio", {}).get("voice_stem_lufs", -18.0))
+        music_target = voice_target - float(cfg().get("audio", {}).get("music_voice_offset_db", 12.0))
+        balanced = -36.0 <= relative <= -6.0 and mix_level >= voice_level - 8.0
+        report.update({"ok": report["ok"] and balanced, "voice_mean_db": voice_level,
+                       "voice_target_lufs": voice_target, "music_target_lufs": music_target,
+                       "mix_mean_db": mix_level, "music_to_voice_db": round(relative, 2),
+                       "dialogue_balance_ok": balanced})
     return report
 
 
@@ -499,16 +582,41 @@ def visual_review(path, sample_interval=5):
             "mean_luma_0_255": round(sum(means) / len(means), 2) if means else None}
 
 
-def mix_audio(voice, music, whoosh, impact, starts, total, out, ambience=None):
-    """Mix speech once with ducked score, then apply measured two-pass loudness normalization."""
-    raw = Path(out).with_name(Path(out).stem + "_premix.wav")
+def normalize_mix_stems(voice, music, wd):
+    """Normalize dialogue and score to fixed integrated loudness before mixing."""
+    wd = Path(wd)
+    wd.mkdir(parents=True, exist_ok=True)
+    audio = cfg().get("audio", {})
+    voice_target = float(audio.get("voice_stem_lufs", -18.0))
+    music_offset = float(audio.get("music_voice_offset_db", 12.0))
+    music_target = voice_target - music_offset
+    true_peak = float(audio.get("true_peak_dbtp", -1.0))
+    lra = float(audio.get("lra", 10.0))
+    voice_out, music_out = wd / "voice_normalized.wav", wd / "music_normalized.wav"
+    voice_report = _normalize_file(voice, voice_out, voice_target, true_peak, lra)
+    music_report = _normalize_file(music, music_out, music_target, true_peak, lra)
+    levels = {"voice_target_lufs": voice_target, "music_target_lufs": music_target,
+              "music_below_voice_db": music_offset,
+              "voice_measured_lufs": float(voice_report["input_i"]),
+              "music_measured_lufs": float(music_report["input_i"])}
+    return voice_out, music_out, levels
+
+
+def mix_audio(voice, music, whoosh, impact, starts, total, out, ambience=None, riser=None):
+    """Normalize dialogue and score, then mix with voice-keyed ducking and mastering."""
+    out = Path(out)
+    voice_norm, music_norm, stem_levels = normalize_mix_stems(voice, music, out.parent)
+    raw = out.with_name(out.stem + "_premix.wav")
     graph = _mix_filter(starts, total)
-    ambience = ambience or Path(out).with_name("ambience.wav")
-    run(["ffmpeg", "-y", "-i", str(voice), "-i", str(music), "-i", str(whoosh), "-i", str(impact), "-i", str(ambience),
+    ambience = ambience or out.with_name("ambience.wav")
+    riser = riser or out.with_name("riser.wav")
+    run(["ffmpeg", "-y", "-i", str(voice_norm), "-i", str(music_norm), "-i", str(whoosh),
+         "-i", str(impact), "-i", str(ambience), "-i", str(riser),
          "-filter_complex", graph, "-map", "[mix]", "-t", f"{total:.2f}", "-ar", "48000", str(raw)])
     audio = cfg().get("audio", {})
     report = _normalize_file(raw, out, audio.get("target_lufs", -14.0),
                              audio.get("true_peak_dbtp", -1.0), audio.get("lra", 10.0))
+    report["stem_normalization"] = stem_levels
     return report
 
 
@@ -567,10 +675,14 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     make_ambience(total, wd / "ambience.wav", wd, scenes, durs, starts, audio_plan)
     make_whoosh(wd / "whoosh.wav")
     make_impact(wd / "impact.wav")
+    make_riser(wd / "riser.wav")
     whoosh_cues = director.sound_cues(scenes, starts, audio_cfg.get("scene_whoosh_max", 3))
-    mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
-              whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav")
-    audio_report = {"scene_plan": [{"profile": row["profile"], "key_information": row["key_information"],
+    mix_report = mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
+                          whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav",
+                          riser=wd / "riser.wav")
+    stem_levels = mix_report.get("stem_normalization", {}) if isinstance(mix_report, dict) else {}
+    audio_report = {"stem_normalization": stem_levels,
+                    "scene_plan": [{"profile": row["profile"], "key_information": row["key_information"],
                                     "music_asset": row["music"].get("title") if row["music"] else "generated synth",
                                     "ambience_profile": row["ambience_profile"],
                                     "ambience_asset": row["ambience"].get("title") if row["ambience"] else None}
@@ -583,3 +695,4 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)], cwd=wd)
     return starts
+

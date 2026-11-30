@@ -333,6 +333,9 @@ def wiki_pool(terms, wd):
 
 # ---------------- one asset per shot ----------------
 def _try(cands, q, used, wd, min_score):
+    # Require entity-level overlap for specific multi-word searches; one shared
+    # category word is insufficient to justify a visual-to-narration match.
+    min_score = max(int(min_score), min(2, max(1, len(_words(q)))))
     ranked = sorted((c for c in cands if c[1] not in used and _score(q, c[4]) >= min_score),
                     key=lambda c: (-_score(q, c[4]), c[0] != "video", random.random()))
     for candidate in ranked[:4]:
@@ -559,7 +562,22 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                         "match_words": w["words"], "match_score": len(w["words"] & target)}
     setting_q = " ".join((setting or "").split()[:5])
     queries = list(dict.fromkeys(x for x in (q, alt, setting_q) if x))
-    # First prefer direct text/tag matches, then lower-confidence matches that still share a term.
+    # Query rights-annotated archives before provider-term stock. The helpers
+    # use documented catalog/API endpoints; they do not scrape pages.
+    for query in (q, alt):
+        if query:
+            a = _try(_archive(query), query, used, wd, 1)
+            if a:
+                return a
+            a = _try(_loc_free_to_use(query), query, used, wd, 1)
+            if a:
+                return a
+    for query in (q, alt):
+        if query and any(w in query.lower() for w in SPACE_WORDS):
+            a = _try(_nasa(query), query, used, wd, 1)
+            if a:
+                return a
+    # Licensed stock is a later fallback under the same semantic match floor.
     for query in queries:
         a = _try(_stock(query, False), query, used, wd, 1)
         if a:
@@ -567,26 +585,12 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
         a = _try(_stock(query, True), query, used, wd, 1)
         if a:
             return a
-    for query in (q, alt):
-        if query and any(w in query.lower() for w in SPACE_WORDS):
-            a = _try(_nasa(query), query, used, wd, 1)
-            if a:
-                return a
-    if q or alt:
-        a = _try(_archive(q or alt), q or alt, used, wd, 1)
-        if a:
-            return a
-    for query in (q, alt):
-        if query:
-            a = _try(_loc_free_to_use(query), query, used, wd, min(2, len(_words(query))))
-            if a:
-                return a
     # Reuse only an asset whose indexed terms overlap this shot; otherwise show a contextual graphic.
     reusable = [a for a in _all
                 if a.get("asset_id") not in rejected
                 and Path(a.get("path", "")).stem not in rejected
                 and a.get("content_hash") not in rejected
-                and a.get("match_words", set()) & target]
+                and len(a.get("match_words", set()) & target) >= min(2, max(1, len(target)))]
     if reusable:
         a = dict(max(reusable, key=lambda item: len(item.get("match_words", set()) & target)))
         a["reused"] = True

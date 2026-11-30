@@ -220,7 +220,7 @@ class CheckpointAndSafetyTests(unittest.TestCase):
     def test_audio_mix_uses_one_program_voice_and_sidechain_copy(self):
         graph = edit._mix_filter([8.0], 30.0)
         self.assertIn("asplit=3[voice_main][voice_sc_music][voice_sc_amb]", graph)
-        self.assertIn("[voice_main][music][ambience][impact][s0]amix=inputs=5", graph)
+        self.assertIn("[voice_main][music][ambience][impact][opening_riser][s0]amix=inputs=6", graph)
         self.assertEqual(2, graph.count("[voice_main]"))  # split output plus one program-mix input
         self.assertIn("acompressor=threshold=0.12", graph)
         self.assertIn("sidechaincompress=threshold=0.035:ratio=6", graph)
@@ -424,4 +424,5 @@ class CheckpointAndSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

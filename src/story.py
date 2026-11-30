@@ -367,6 +367,8 @@ def validate_blueprint(blueprint, require_evidence=False):
     if require_evidence:
         if not dossier_ids:
             issues.append("evidence: research dossier is empty")
+        if not scene_map.get(1, {}).get("evidence_ids"):
+            issues.append("evidence: the opening hook must link to a search-backed claim")
         if len(evidence_scenes) < min(len(scenes), 8):
             issues.append("evidence: source-linked claims must cover at least eight scenes")
         if not any(scene_map[n].get("evidence_ids") for n in scene_map if scene_map[n].get("act") == 1):
@@ -497,3 +499,4 @@ def quality_score(blueprint, require_evidence=False):
         components[name] = {"earned": 0 if failed else weight, "possible": weight}
     score = sum(item["earned"] for item in components.values())
     return {"score": score, "label": "story_structure_score", "components": components, "issues": issues}
+

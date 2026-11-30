@@ -48,9 +48,12 @@ def _edge(text, out, emotion):
             asyncio.run(edge_tts.Communicate(_clean(text), v["voice"], rate=rate, pitch=pitch, volume=vol).save(str(out)))
             if Path(out).stat().st_size > 2000:
                 return
+            print(f"edge-tts attempt {i + 1}/4 returned an empty audio file")
         except Exception as e:
-            print("edge-tts retry", i, e)
-        time.sleep(5 * (i + 1))
+            print(f"edge-tts attempt {i + 1}/4 failed ({type(e).__name__})")
+        Path(out).unlink(missing_ok=True)
+        if i < 3:
+            time.sleep(min(2 ** i, 8))
     raise RuntimeError("edge-tts failed")
 
 
@@ -165,7 +168,8 @@ def build_voice(scenes, wd):
         env("GEMINI_API_KEY_3", False), env("GEMINI_API_KEY_4", False),
         env("GEMINI_API_KEY_5", False),
     ) if k and k.strip()]
-    engines = (["gemini"] if cfg()["video"].get("gemini_tts") and keys else []) + ["edge", "espeak"]
+    # Fail before publication if free natural-voice providers are unavailable.
+    engines = (["gemini"] if cfg()["video"].get("gemini_tts") and keys else []) + ["edge"]
     for engine in engines:
         try:
             wavs, durs = [], []
@@ -176,8 +180,6 @@ def build_voice(scenes, wd):
                         raise RuntimeError("gemini tts failed")
                 elif engine == "edge":
                     _edge(s["narration"], src, s.get("emotion"))
-                else:
-                    _espeak(s["narration"], src, s.get("emotion"))
                 _to_wav(src, wav)
                 wavs.append(wav)
                 durs.append(probe(wav))
@@ -191,4 +193,5 @@ def build_voice(scenes, wd):
         except Exception as e:
             print(f"voice engine '{engine}' failed ({e}); trying next")
     raise RuntimeError("no voice engine worked")
+
 

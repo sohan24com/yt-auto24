@@ -59,8 +59,13 @@ def plan_shots(duration, scene, scene_index=0, scene_count=10, cold_open_seconds
     words = str(scene.get("narration", "")).split()
     density = len(words) / max(duration, 0.1)
     urgency = _urgency(scene)
-    if scene_index == 0 and cold_open_seconds > 0:
-        targets = (2.2, 2.8, 3.4, 4.6)
+    fast_hook = scene_index == 0 and cold_open_seconds > 0
+    if fast_hook:
+        # Four narration-matched cuts establish the hook immediately. Keep these
+        # cuts even when the spoken hook is short; do not merge them into stock pacing.
+        if duration <= float(cold_open_seconds):
+            return [round(duration / 4, 3)] * 3 + [round(duration - 3 * round(duration / 4, 3), 3)]
+        targets = (2.0, 2.0, 2.0, 2.0)
         fast = min(float(cold_open_seconds), duration)
     elif urgency >= 2 or density > 2.8:
         targets, fast = (3.2, 3.8, 4.3, 3.5), 0.0
@@ -79,7 +84,7 @@ def plan_shots(duration, scene, scene_index=0, scene_count=10, cold_open_seconds
         length = min(target, remaining)
         if 0 < remaining - length < 2.4 and length + remaining - length <= 6.6:
             length = remaining
-        if length < 2.4 and shots:
+        if length < 2.4 and shots and not fast_hook:
             shots[-1] = round(shots[-1] + length, 3)
             break
         shots.append(round(length, 3))
@@ -148,3 +153,4 @@ def sound_cues(scenes, starts, maximum=3):
         if len(selected) >= max(0, int(maximum)):
             break
     return sorted(selected)
+
