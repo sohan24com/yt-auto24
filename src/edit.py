@@ -636,7 +636,7 @@ def _source_label(asset):
 
 
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None):
-    """Render every shot, label sources, burn captions, and mix sound design."""
+    """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
     shots, n, clock = [], 0, 0.0
     shot_labels = []
@@ -691,7 +691,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                     "diagnostics": audio_director_instance.diagnostics}
     (wd / "audio_report.json").write_text(json.dumps(audio_report, ensure_ascii=False, indent=2), encoding="utf-8")
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav",
-         "-vf", "subtitles=subs.ass", "-map", "0:v", "-map", "1:a",      # no fade-in: the video starts on a hit
+         "-map", "0:v", "-map", "1:a",      # no burned-in text; the video starts on a hit
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)], cwd=wd)
     return starts
