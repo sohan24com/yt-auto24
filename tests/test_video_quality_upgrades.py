@@ -63,29 +63,64 @@ class VideoQualityUpgradeTests(unittest.TestCase):
             self.assertGreater(output.stat().st_size, 20_000)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "real FFmpeg binary is required")
-    def test_generated_music_clears_phone_gate_and_final_graph_ducks_under_voice(self):
+    def test_normalized_voice_and_music_gate_across_level_extremes(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(edit, "cfg", return_value={
                 "audio": {"min_phone_band_db": -38.0, "target_lufs": -14.0,
+                          "voice_stem_lufs": -18.0, "music_voice_offset_db": 12.0,
                           "true_peak_dbtp": -1.0, "lra": 10.0}}):
             root = Path(tmp)
-            music, voice, silence, mix = (root / name for name in
-                                          ("music.wav", "voice.wav", "silence.wav", "mix.wav"))
-            edit.make_music(6, music, root, scenes=[{"emotion": "wonder"}], durs=[6],
+            duration = 8
+            raw_voices, normalized_voices = {}, {}
+            for level in (-32, -26, -20, -14):
+                raw = root / f"voice-{level}.wav"
+                # aevalsrc 0.8 sine has a mean close to -5 dBFS; offset for the requested test level.
+                subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                                f"aevalsrc=0.8*sin(2*PI*440*t):s=44100:d={duration}",
+                                "-af", f"volume={level + 5}dB", str(raw)],
+                               check=True, capture_output=True, text=True)
+                raw_voices[level] = raw
+
+            synth = root / "synth.wav"
+            edit.make_music(duration, synth, root, scenes=[{"emotion": "wonder"}], durs=[duration],
                             audio_plan=[{"profile": "wonder", "music": None}])
-            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
-                            "-af", "volume=0.8", str(voice)], check=True, capture_output=True, text=True)
+            quiet, loud = root / "quiet-music.wav", root / "loud-music.wav"
+            for target, gain in ((quiet, "-30dB"), (loud, "6dB")):
+                subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                                f"aevalsrc='0.2*sin(2*PI*220*t)+0.12*sin(2*PI*277*t)+0.08*sin(2*PI*330*t)':s=44100:d={duration}",
+                                "-af", f"volume={gain}", str(target)],
+                               check=True, capture_output=True, text=True)
+            silence = root / "silence.wav"
             subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-                            "-t", "6", str(silence)], check=True, capture_output=True, text=True)
-            for name in ("whoosh.wav", "impact.wav", "ambience.wav", "riser.wav"):
-                (root / name).write_bytes(silence.read_bytes())
-            edit.mix_audio(voice, music, silence, silence, [], 6, mix,
-                           ambience=silence, riser=silence)
-            result = edit.music_quality_review(music, mixed_path=mix, voice_path=voice)
-            self.assertTrue(result["ok"], result)
-            self.assertTrue(result["dialogue_balance_ok"])
-            self.assertGreaterEqual(result["phone_band_mean_db"], -38.0)
-            graph = edit._mix_filter([], 6)
+                            "-t", str(duration), str(silence)], check=True, capture_output=True, text=True)
+            graph = edit._mix_filter([], duration)
             self.assertIn("sidechaincompress=threshold=0.035:ratio=6", graph)
+
+            normalized_musics = {}
+            for level, raw in raw_voices.items():
+                work = root / f"normalized-voice-{level}"
+                normalized_voice, normalized_music, _ = edit.normalize_mix_stems(raw, synth, work)
+                self.assertAlmostEqual(-18.0, float(edit._loudnorm_report(normalized_voice)["input_i"]),
+                                       delta=1.5)
+                normalized_voices[level] = normalized_voice
+                normalized_musics.setdefault("synth", normalized_music)
+            for music_name, source in (("quiet", quiet), ("loud", loud)):
+                work = root / f"normalized-{music_name}"
+                _, normalized_music, _ = edit.normalize_mix_stems(raw_voices[-32], source, work)
+                normalized_musics[music_name] = normalized_music
+            for music_name, normalized_music in normalized_musics.items():
+                self.assertAlmostEqual(-30.0, float(edit._loudnorm_report(normalized_music)["input_i"]),
+                                       delta=1.5)
+                for level, normalized_voice in normalized_voices.items():
+                    mix = root / f"mix-{music_name}-{level}.wav"
+                    subprocess.run(["ffmpeg", "-y", "-i", str(normalized_voice), "-i",
+                                    str(normalized_music), "-i", str(silence), "-i", str(silence),
+                                    "-i", str(silence), "-i", str(silence), "-filter_complex", graph,
+                                    "-map", "[mix]", "-t", str(duration), "-ar", "48000", str(mix)],
+                                   check=True, capture_output=True, text=True)
+                    result = edit.music_quality_review(normalized_music, mixed_path=mix,
+                                                       voice_path=normalized_voice)
+                    self.assertTrue(result["ok"], (music_name, level, result))
+                    self.assertGreaterEqual(result["phone_band_mean_db"], -38.0)
 
     def test_mix_includes_opening_riser_as_a_separate_audio_layer(self):
         with patch.object(edit, "cfg", return_value={"audio": {}}):
