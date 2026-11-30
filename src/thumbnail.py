@@ -1,12 +1,19 @@
 """Free-first, evidence-grounded thumbnail concepts for the documentary pipeline.
 
-This module designs from real rendered frames. It does not generate or fabricate
-documentary imagery and its rubric is a design heuristic, never a CTR forecast.
+The first option is a clearly labelled AI illustration from Cloudflare Workers AI
+when credentials are configured; otherwise (and for the alternatives) real rendered
+frames are used. The rubric is a design heuristic, never a CTR forecast.
 """
+import base64
+import io
 import json
 import math
+import os
 import re
+import time
 from pathlib import Path
+
+import requests
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps, ImageStat
 
@@ -244,6 +251,83 @@ def _evaluate(path, context, text, title, concept):
             "issues": reasons}, "title_overlap": round(overlap, 2)}
 
 
+AI_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
+
+
+def _ai_prompt(topic, title):
+    subject = " ".join(str(topic.get("topic", "") or title).split())[:300]
+    angle = " ".join(str(topic.get("angle", "")).split())[:300]
+    return ("Striking documentary thumbnail illustration, digital painting. "
+            f"Subject: {subject}. {angle} "
+            "One large clear focal subject slightly right of center, dramatic cinematic lighting, "
+            "strong contrast, rich colors, simple dark background on the left, subject kept in the "
+            "middle band of the picture. Accurate to the subject. No text, no letters, no logos, "
+            "no watermark, no recognizable real people, no gore.")[:2000]
+
+
+def _ai_image(topic, title):
+    """Return an AI illustration from Cloudflare's free daily allocation, or None."""
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if not token or not account:
+        print("AI thumbnail skipped: Cloudflare credentials are not configured")
+        return None
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{AI_IMAGE_MODEL}"
+    for attempt in range(3):
+        try:
+            response = requests.post(url, headers={"Authorization": f"Bearer {token}"},
+                                     json={"prompt": _ai_prompt(topic, title), "steps": 6},
+                                     timeout=60)
+            if response.status_code == 200:
+                data = base64.b64decode(response.json()["result"]["image"])
+                image = Image.open(io.BytesIO(data)).convert("RGB")
+                if min(image.size) < 512 or ImageStat.Stat(image.convert("L")).stddev[0] < 8:
+                    raise ValueError("blank or undersized image")
+                return image
+            print(f"AI thumbnail attempt {attempt + 1}/3 failed: HTTP {response.status_code}")
+            if response.status_code < 500 and response.status_code != 429:
+                break
+        except Exception as exc:
+            # Never print response bodies or request headers.
+            print(f"AI thumbnail attempt {attempt + 1}/3 failed ({type(exc).__name__})")
+        if attempt < 2:
+            time.sleep(2 ** (attempt + 1))
+    return None
+
+
+def _ai_compose(image, text):
+    """Crop to 16:9, add large readable text and an honest illustration label."""
+    base = _fill(image).convert("RGBA")
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pen = ImageDraw.Draw(shade)
+    for x in range(0, 900):
+        pen.line((x, 0, x, H), fill=(0, 0, 0, round(190 * (1 - x / 900))))
+    base = Image.alpha_composite(base, shade)
+    draw = ImageDraw.Draw(base)
+    words = str(text or "").upper().split()
+    if words:
+        size = 150
+        while True:
+            font = _font(size)
+            lines = _wrap(draw, " ".join(words), font, 720, max_lines=len(words))
+            widest = max(draw.textbbox((0, 0), s, font=font, stroke_width=8)[2] for s in lines)
+            if (len(lines) <= 4 and widest <= 760) or size <= 56:
+                break
+            size -= 6
+        lines = lines[:4]
+        step = size + 14
+        top = (H - step * len(lines)) // 2
+        for i, line in enumerate(lines):
+            color = (255, 221, 40, 255) if i == len(lines) - 1 else (255, 255, 255, 255)
+            draw.text((56, top + i * step), line, font=font, fill=color,
+                      stroke_width=8, stroke_fill=(0, 0, 0, 255))
+    label_font = _font(24)
+    label_width = draw.textbbox((0, 0), "ILLUSTRATION", font=label_font)[2]
+    draw.rectangle((W - label_width - 42, H - 60, W - 18, H - 18), fill=(0, 0, 0, 180))
+    draw.text((W - label_width - 30, H - 54), "ILLUSTRATION", font=label_font, fill=(235, 235, 235, 255))
+    return base.convert("RGB")
+
+
 def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir):
     """Create 8–10 distinct local concepts, rank with a heuristic, QC, and export top 3."""
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
@@ -297,13 +381,24 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir):
     for row in eligible:
         if len(chosen) >= 3: break
         if row not in chosen: chosen.append(row)
+    ai = _ai_image(topic, title)
+    if ai is not None:
+        path = out / "thumb_candidate_ai.jpg"
+        _ai_compose(ai, text).save(path, "JPEG", quality=92, optimize=True)
+        row = {"id": len(records) + 1, "concept": "ai_illustration", "concept_bn": "AI illustration",
+               "frame_index": None, "text_placement": "বাঁ পাশ", "text": text, "path": str(path),
+               **_evaluate(path, ctx, text, title, "ai_illustration")}
+        records.append(row)
+        chosen = [row] + chosen[:2]
     exports = []
     for letter, row in zip("abc", chosen):
         dest = out / f"thumb_{letter}.jpg"
         Image.open(row["path"]).convert("RGB").save(dest, "JPEG", quality=94, optimize=True, subsampling=0)
         row["export"] = str(dest); exports.append(dest)
     report = {"version": VERSION, "language": "বাংলা", "score_notice": "স্কোর নকশাগত heuristic; CTR পূর্বাভাস নয়।",
-              "image_generation": "স্থানীয় rendered footage frame ব্যবহার করা হয়েছে; generative image model ব্যবহার করা হয়নি।",
+              "image_generation": (f"প্রথম বিকল্প AI illustration ({AI_IMAGE_MODEL}); বাকিগুলো rendered footage frame।"
+                                   if ai is not None else
+                                   "স্থানীয় rendered footage frame ব্যবহার করা হয়েছে; generative image model ব্যবহার করা হয়নি।"),
               "candidate_count": len(records), "duplicate_source_frames": duplicate_frames,
               "selected": [x["id"] for x in chosen],
               "candidates": records, "exports": [str(x) for x in exports]}

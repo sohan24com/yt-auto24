@@ -732,13 +732,19 @@ def main():
             raise RuntimeError("publish held by story packaging checks: " + "; ".join(packaging_issues))
         shots = sorted(Path(wd).glob("shot*.mp4"))          # clean shots have no burned subtitles
         frame_paths = []
-        for n, idx in enumerate(sorted({0, len(shots) // 2, len(shots) - 1})):
+        # Thumbnails should show real footage, not generated text cards.
+        manifest = script.get("_asset_manifest", [])
+        real = [i for i in range(len(shots))
+                if i >= len(manifest) or not str(manifest[i].get("source", "")).startswith("Generated")]
+        pool = real or list(range(len(shots)))
+        picks = sorted({pool[0], pool[len(pool) // 2], pool[-1]})
+        for n, idx in enumerate(picks):
             frame = Path(wd) / f"frame_{n}.jpg"
             TH.grab_frame(shots[idx], 0.8, frame)
             frame_paths.append(frame)
         shot_scenes = [scene for scene, plan in zip(scenes, plans) for _ in plan]
         frame_info = []
-        for frame, index in zip(frame_paths, sorted({0, len(shots) // 2, len(shots) - 1})):
+        for frame, index in zip(frame_paths, picks):
             frame_info.append({"path": frame, "scene": shot_scenes[index]})
         thumbnail_package = TH.generate_thumbnail_package(
             frame_info, scenes, {**topic, "topic": topic.get("topic", "")}, meta, wd)

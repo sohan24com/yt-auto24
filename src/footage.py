@@ -332,10 +332,11 @@ def wiki_pool(terms, wd):
 
 
 # ---------------- one asset per shot ----------------
-def _try(cands, q, used, wd, min_score):
-    # Require entity-level overlap for specific multi-word searches; one shared
-    # category word is insufficient to justify a visual-to-narration match.
-    min_score = max(int(min_score), min(2, max(1, len(_words(q)))))
+def _try(cands, q, used, wd, min_score, strict=True):
+    # Strict searches require two shared words for specific multi-word queries.
+    # The later non-strict pass accepts one, only to avoid a text card.
+    if strict:
+        min_score = max(int(min_score), min(2, max(1, len(_words(q)))))
     ranked = sorted((c for c in cands if c[1] not in used and _score(q, c[4]) >= min_score),
                     key=lambda c: (-_score(q, c[4]), c[0] != "video", random.random()))
     for candidate in ranked[:4]:
@@ -585,6 +586,13 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
         a = _try(_stock(query, True), query, used, wd, 1)
         if a:
             return a
+    # Before reuse or a text card, accept licensed stock sharing one query word.
+    for query in (q, alt):
+        if query:
+            for with_photos in (False, True):
+                a = _try(_stock(query, with_photos), query, used, wd, 1, strict=False)
+                if a:
+                    return a
     # Reuse only an asset whose indexed terms overlap this shot; otherwise show a contextual graphic.
     reusable = [a for a in _all
                 if a.get("asset_id") not in rejected
