@@ -122,6 +122,82 @@ class VideoQualityUpgradeTests(unittest.TestCase):
                     self.assertTrue(result["ok"], (music_name, level, result))
                     self.assertGreaterEqual(result["phone_band_mean_db"], -38.0)
 
+    @unittest.skipUnless(shutil.which("ffmpeg"), "real FFmpeg binary is required")
+    def test_every_synth_mood_clears_phone_band_after_normalization(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(edit, "cfg", return_value={
+                "audio": {"min_phone_band_db": -38.0, "voice_stem_lufs": -18.0,
+                          "music_voice_offset_db": 12.0, "true_peak_dbtp": -1.0, "lra": 10.0}}):
+            root = Path(tmp)
+            for mood in edit.MUSIC_CHORDS:
+                raw, normalized = root / f"{mood}.wav", root / f"{mood}-normalized.wav"
+                edit.make_music(8, raw, root, scenes=[{"emotion": mood}], durs=[8],
+                                audio_plan=[{"profile": mood, "music": None}])
+                edit._normalize_file(raw, normalized, -30.0, -1.0, 10.0)
+                review = edit.music_quality_review(normalized, minimum_phone_band_db=-38.0)
+                self.assertTrue(review["ok"], (mood, review))
+                self.assertGreaterEqual(review["phone_band_mean_db"], -38.0)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "real FFmpeg binary is required")
+    def test_bass_heavy_music_warning_never_blocks_publish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = {"video": {"min_seconds": 1, "max_seconds": 20, "max_footage_reuse": 1},
+                      "audio": {"min_phone_band_db": -38.0, "voice_stem_lufs": -18.0,
+                                "music_voice_offset_db": 12.0, "target_lufs": -14.0,
+                                "true_peak_dbtp": -1.0, "lra": 10.0}}
+            duration = 8
+            voice_raw, voice_norm = root / "voice.wav", root / "voice_normalized.wav"
+            bass_raw, bass_norm = root / "bass.wav", root / "bass_normalized.wav"
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            f"sine=frequency=70:sample_rate=44100:duration={duration}",
+                            str(voice_raw)], check=True, capture_output=True, text=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            f"sine=frequency=55:sample_rate=44100:duration={duration}",
+                            str(bass_raw)], check=True, capture_output=True, text=True)
+            edit._normalize_file(voice_raw, voice_norm, -18.0, -1.0, 10.0)
+            edit._normalize_file(bass_raw, bass_norm, -30.0, -1.0, 10.0)
+            silence = root / "silence.wav"
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                            "-t", str(duration), str(silence)], check=True, capture_output=True, text=True)
+            final = root / "mix.wav"
+            graph = edit._mix_filter([], duration)
+            subprocess.run(["ffmpeg", "-y", "-i", str(voice_norm), "-i", str(bass_norm),
+                            "-i", str(silence), "-i", str(silence), "-i", str(silence), "-i", str(silence),
+                            "-filter_complex", graph, "-map", "[mix]", "-t", str(duration),
+                            "-ar", "48000", str(final)], check=True, capture_output=True, text=True)
+            with patch.object(pipeline, "cfg", return_value=config), \
+                 patch.object(edit, "cfg", return_value=config), \
+                 patch.object(pipeline, "media_problems", return_value=[]), \
+                 patch.object(pipeline.quality, "validate_ass", return_value=[]), \
+                 patch.object(edit, "audio_quality_review", return_value={"input_i": -14.0, "input_tp": -1.0}), \
+                 patch.object(pipeline, "notify") as notify:
+                problems = pipeline.gate(final, duration, 0, asset_manifest=[],
+                                         music_path=bass_norm, voice_path=voice_norm)
+            review = edit.music_quality_review(bass_norm, mixed_path=final, voice_path=voice_norm)
+            self.assertFalse(review["ok"])
+            self.assertEqual([], problems)
+            notify.assert_called_once()
+            self.assertIn("warning", notify.call_args.args[0].lower())
+
+    def test_license_failures_remain_publish_blocking_when_music_is_advisory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            final = Path(tmp) / "final.mp4"
+            final.write_bytes(b"test")
+            config = {"video": {"min_seconds": 1, "max_seconds": 20, "max_footage_reuse": 1},
+                      "audio": {"target_lufs": -14.0, "true_peak_dbtp": -1.0}}
+            assets = [{"asset_id": "unlicensed", "license_status": "review_required",
+                       "source_url": "https://example.test/source", "license": "unknown",
+                       "match_score": 2, "license_url": ""}]
+            with patch.object(pipeline, "cfg", return_value=config), \
+                 patch.object(pipeline, "media_problems", return_value=[]), \
+                 patch.object(pipeline.quality, "validate_ass", return_value=[]), \
+                 patch.object(edit, "audio_quality_review", return_value={"input_i": -14.0, "input_tp": -1.0}), \
+                 patch.object(edit, "music_quality_review", return_value={"ok": False, "reason": "quiet"}), \
+                 patch.object(pipeline, "notify"):
+                problems = pipeline.gate(final, 8, 0, asset_manifest=assets, music_path=final, voice_path=final)
+            self.assertIn("asset license needs review: unlicensed", problems)
+            self.assertNotIn("music audibility/dialogue-balance review failed", " ".join(problems))
+
     def test_mix_includes_opening_riser_as_a_separate_audio_layer(self):
         with patch.object(edit, "cfg", return_value={"audio": {}}):
             graph = edit._mix_filter([], 600)
