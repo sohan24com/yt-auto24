@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -32,11 +34,58 @@ class VideoQualityUpgradeTests(unittest.TestCase):
 
     def test_short_render_gets_large_scene_derived_hook(self):
         result = SimpleNamespace(returncode=0, stderr="")
-        with patch.object(shorts.subprocess, "run", return_value=result) as run:
-            shorts.make_short("master.mp4", 12, 45, "short.mp4", hook_text="THE GEAR SURVIVED")
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(shorts.subprocess, "run", return_value=result) as run:
+                shorts.make_short("master.mp4", 12, 45, Path(tmp) / "short.mp4",
+                                  hook_text="THE GEAR SURVIVED")
         args = run.call_args.args[0]
-        self.assertIn("THE GEAR SURVIVED", args[args.index("-filter_complex") + 1])
-        self.assertIn("fontsize=78", args[args.index("-filter_complex") + 1])
+        filter_graph = args[args.index("-filter_complex") + 1]
+        self.assertIn("textfile=", filter_graph)
+        self.assertIn("fontsize=64", filter_graph)
+        self.assertIn("expansion=none", filter_graph)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),
+                         "real FFmpeg/FFprobe binaries are required")
+    def test_real_ffmpeg_short_render_handles_apostrophe_and_wrapped_hook(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / "source.mp4", Path(tmp) / "short.mp4"
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            "color=c=navy:s=320x180:r=24:d=2.4", "-f", "lavfi", "-i",
+                            "sine=frequency=440:duration=2.4", "-shortest", "-c:v", "libx264",
+                            "-pix_fmt", "yuv420p", "-c:a", "aac", str(source)],
+                           check=True, capture_output=True, text=True)
+            shorts.make_short(source, 0, 2.2, output,
+                              hook_text="EARTH'S ANCIENT MACHINE SURVIVED BENEATH THE DEEP BLUE SEA")
+            probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                    "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0",
+                                    str(output)], check=True, capture_output=True, text=True)
+            self.assertEqual("1080x1920", probe.stdout.strip())
+            self.assertGreater(output.stat().st_size, 20_000)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "real FFmpeg binary is required")
+    def test_generated_music_clears_phone_gate_and_final_graph_ducks_under_voice(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(edit, "cfg", return_value={
+                "audio": {"min_phone_band_db": -38.0, "target_lufs": -14.0,
+                          "true_peak_dbtp": -1.0, "lra": 10.0}}):
+            root = Path(tmp)
+            music, voice, silence, mix = (root / name for name in
+                                          ("music.wav", "voice.wav", "silence.wav", "mix.wav"))
+            edit.make_music(6, music, root, scenes=[{"emotion": "wonder"}], durs=[6],
+                            audio_plan=[{"profile": "wonder", "music": None}])
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+                            "-af", "volume=0.25", str(voice)], check=True, capture_output=True, text=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                            "-t", "6", str(silence)], check=True, capture_output=True, text=True)
+            for name in ("whoosh.wav", "impact.wav", "ambience.wav", "riser.wav"):
+                (root / name).write_bytes(silence.read_bytes())
+            edit.mix_audio(voice, music, silence, silence, [], 6, mix,
+                           ambience=silence, riser=silence)
+            result = edit.music_quality_review(music, mixed_path=mix, voice_path=voice)
+            self.assertTrue(result["ok"], result)
+            self.assertTrue(result["dialogue_balance_ok"])
+            self.assertGreaterEqual(result["phone_band_mean_db"], -38.0)
+            graph = edit._mix_filter([], 6)
+            self.assertIn("sidechaincompress=threshold=0.035:ratio=6", graph)
 
     def test_mix_includes_opening_riser_as_a_separate_audio_layer(self):
         with patch.object(edit, "cfg", return_value={"audio": {}}):
