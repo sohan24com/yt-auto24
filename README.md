@@ -54,8 +54,9 @@ Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](do
 
 Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.yml` every 12 h,
 `cleanup.yml` daily. A failed or incomplete grounded fact-check now holds publication; missing evidence is never
-reported as verified. Set `publishing.require_search_linked_fact_check: false` only if you explicitly accept manual
-fact-checking before every upload.
+reported as verified. Search-linked verification is currently optional because grounding availability has not
+been confirmed against the configured providers. Keep editorial review in place; re-enable the publication gate
+only after a real provider-grounded request succeeds and its returned URLs are validated.
 
 ## Read this before expecting results
 
