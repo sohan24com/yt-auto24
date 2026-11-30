@@ -48,9 +48,12 @@ def _edge(text, out, emotion):
             asyncio.run(edge_tts.Communicate(_clean(text), v["voice"], rate=rate, pitch=pitch, volume=vol).save(str(out)))
             if Path(out).stat().st_size > 2000:
                 return
+            print(f"edge-tts attempt {i + 1}/4 returned an empty audio file")
         except Exception as e:
-            print("edge-tts retry", i, e)
-        time.sleep(5 * (i + 1))
+            print(f"edge-tts attempt {i + 1}/4 failed ({type(e).__name__})")
+        Path(out).unlink(missing_ok=True)
+        if i < 3:
+            time.sleep(min(2 ** i, 8))
     raise RuntimeError("edge-tts failed")
 
 
