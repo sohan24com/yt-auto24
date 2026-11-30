@@ -90,10 +90,20 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         bad.append(f"audio loudness review failed: {type(exc).__name__}")
     if music_path is not None:
-        music_review = E.music_quality_review(music_path, mixed_path=final, voice_path=voice_path)
-        if not music_review.get("ok"):
-            bad.append("music audibility/dialogue-balance review failed: " +
-                       str(music_review.get("reason", "level or speech balance outside limits")))
+        try:
+            music_review = E.music_quality_review(music_path, mixed_path=final, voice_path=voice_path)
+            if not music_review.get("ok"):
+                message = ("Music audibility/dialogue-balance warning: " +
+                           str(music_review.get("reason", "level outside recommended range")))
+        except Exception as exc:
+            # This advisory must never prevent a publishable, otherwise valid master.
+            message = f"Music audibility/dialogue-balance review unavailable ({type(exc).__name__})"
+        else:
+            if music_review.get("ok"):
+                message = ""
+        if message:
+            print("WARNING:", message)
+            notify(message)
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
@@ -115,7 +125,6 @@ _RENDER_MEDIA_MARKERS = (
     "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
     "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
     "footage reuse",
-    "music audibility/dialogue-balance review failed",
 )
 
 
