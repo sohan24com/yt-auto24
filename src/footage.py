@@ -453,7 +453,7 @@ def _context_card(query, beat, setting, wd, variant=0):
             "asset_id": key, "source_url": f"urn:yt-auto24:context:{key}",
             "license": "Original generated graphic", "license_url": "",
             "license_status": "original_generated", "illustrative": True,
-            "match_words": _words(query + " " + beat + " " + setting), "match_score": 0,
+            "match_words": _words(" ".join(str(x) for x in (query, beat, setting) if x)), "match_score": 0,
             "is_context_fallback": True}
 
 
