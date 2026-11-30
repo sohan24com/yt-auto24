@@ -73,7 +73,7 @@ class VideoQualityUpgradeTests(unittest.TestCase):
             edit.make_music(6, music, root, scenes=[{"emotion": "wonder"}], durs=[6],
                             audio_plan=[{"profile": "wonder", "music": None}])
             subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
-                            "-af", "volume=0.25", str(voice)], check=True, capture_output=True, text=True)
+                            "-af", "volume=0.8", str(voice)], check=True, capture_output=True, text=True)
             subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
                             "-t", "6", str(silence)], check=True, capture_output=True, text=True)
             for name in ("whoosh.wav", "impact.wav", "ambience.wav", "riser.wav"):
