@@ -470,14 +470,17 @@ def music_quality_review(path, minimum_phone_band_db=None, mixed_path=None, voic
               "minimum_phone_band_db": float(minimum_phone_band_db)}
     if mixed_path is not None or voice_path is not None:
         if mixed_path is None or voice_path is None or not Path(mixed_path).is_file() or not Path(voice_path).is_file():
-            return {**report, "ok": False, "reason": "final mix or narration stem missing"}
+            return {**report, "ok": False, "reason": "final mix or normalized narration stem missing"}
         voice_level = mean_level(voice_path)
         mix_level = mean_level(mixed_path)
         if voice_level is None or mix_level is None:
-            return {**report, "ok": False, "reason": "final mix dialogue balance unavailable"}
+            return {**report, "ok": False, "reason": "normalized stem or final mix balance unavailable"}
         relative = level - voice_level
+        voice_target = float(cfg().get("audio", {}).get("voice_stem_lufs", -18.0))
+        music_target = voice_target - float(cfg().get("audio", {}).get("music_voice_offset_db", 12.0))
         balanced = -36.0 <= relative <= -6.0 and mix_level >= voice_level - 8.0
         report.update({"ok": report["ok"] and balanced, "voice_mean_db": voice_level,
+                       "voice_target_lufs": voice_target, "music_target_lufs": music_target,
                        "mix_mean_db": mix_level, "music_to_voice_db": round(relative, 2),
                        "dialogue_balance_ok": balanced})
     return report
@@ -576,17 +579,41 @@ def visual_review(path, sample_interval=5):
             "mean_luma_0_255": round(sum(means) / len(means), 2) if means else None}
 
 
+def normalize_mix_stems(voice, music, wd):
+    """Normalize dialogue and score to fixed integrated loudness before mixing."""
+    wd = Path(wd)
+    wd.mkdir(parents=True, exist_ok=True)
+    audio = cfg().get("audio", {})
+    voice_target = float(audio.get("voice_stem_lufs", -18.0))
+    music_offset = float(audio.get("music_voice_offset_db", 12.0))
+    music_target = voice_target - music_offset
+    true_peak = float(audio.get("true_peak_dbtp", -1.0))
+    lra = float(audio.get("lra", 10.0))
+    voice_out, music_out = wd / "voice_normalized.wav", wd / "music_normalized.wav"
+    voice_report = _normalize_file(voice, voice_out, voice_target, true_peak, lra)
+    music_report = _normalize_file(music, music_out, music_target, true_peak, lra)
+    levels = {"voice_target_lufs": voice_target, "music_target_lufs": music_target,
+              "music_below_voice_db": music_offset,
+              "voice_measured_lufs": float(voice_report["input_i"]),
+              "music_measured_lufs": float(music_report["input_i"])}
+    return voice_out, music_out, levels
+
+
 def mix_audio(voice, music, whoosh, impact, starts, total, out, ambience=None, riser=None):
-    """Mix speech once with ducked score, then apply measured two-pass loudness normalization."""
-    raw = Path(out).with_name(Path(out).stem + "_premix.wav")
+    """Normalize dialogue and score, then mix with voice-keyed ducking and mastering."""
+    out = Path(out)
+    voice_norm, music_norm, stem_levels = normalize_mix_stems(voice, music, out.parent)
+    raw = out.with_name(out.stem + "_premix.wav")
     graph = _mix_filter(starts, total)
-    ambience = ambience or Path(out).with_name("ambience.wav")
-    riser = riser or Path(out).with_name("riser.wav")
-    run(["ffmpeg", "-y", "-i", str(voice), "-i", str(music), "-i", str(whoosh), "-i", str(impact), "-i", str(ambience), "-i", str(riser),
+    ambience = ambience or out.with_name("ambience.wav")
+    riser = riser or out.with_name("riser.wav")
+    run(["ffmpeg", "-y", "-i", str(voice_norm), "-i", str(music_norm), "-i", str(whoosh),
+         "-i", str(impact), "-i", str(ambience), "-i", str(riser),
          "-filter_complex", graph, "-map", "[mix]", "-t", f"{total:.2f}", "-ar", "48000", str(raw)])
     audio = cfg().get("audio", {})
     report = _normalize_file(raw, out, audio.get("target_lufs", -14.0),
                              audio.get("true_peak_dbtp", -1.0), audio.get("lra", 10.0))
+    report["stem_normalization"] = stem_levels
     return report
 
 
@@ -647,10 +674,11 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     make_impact(wd / "impact.wav")
     make_riser(wd / "riser.wav")
     whoosh_cues = director.sound_cues(scenes, starts, audio_cfg.get("scene_whoosh_max", 3))
-    mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
-              whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav",
-              riser=wd / "riser.wav")
-    audio_report = {"scene_plan": [{"profile": row["profile"], "key_information": row["key_information"],
+    mix_report = mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
+                          whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav",
+                          riser=wd / "riser.wav")
+    audio_report = {"stem_normalization": mix_report.get("stem_normalization", {}),
+                    "scene_plan": [{"profile": row["profile"], "key_information": row["key_information"],
                                     "music_asset": row["music"].get("title") if row["music"] else "generated synth",
                                     "ambience_profile": row["ambience_profile"],
                                     "ambience_asset": row["ambience"].get("title") if row["ambience"] else None}
