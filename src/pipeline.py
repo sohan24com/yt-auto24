@@ -193,7 +193,7 @@ def _fact_check_and_attach(script, enabled=True):
     checked = STORY.align_visual_anchors(checked)
     checked = STORY.reconcile_loop_references(checked)
     for key in ("setting", "wiki_terms", "hook_text"):
-        checked[key] = script.get(key, checked.get(key))
+        checked[key] = script.get(key) or checked.get(key) or ([] if key == "wiki_terms" else "")
     return STORY.attach_evidence(checked, checked.get("_fact_check", {}))
 
 
@@ -383,7 +383,7 @@ def build_once(wd, validation_feedback=None):
     for i, scene in enumerate(scenes):
         scene["role"] = DR.scene_role(i, len(scenes))
         scene["category"] = topic.get("category", "") if isinstance(topic, dict) else ""
-        scene["setting"] = script.get("setting", "")
+        scene["setting"] = script.get("setting") or ""
     geometry = state.get("geometry")
     if geometry:
         plans, queries, beats_ = geometry["plans"], geometry["queries"], geometry["beats"]
