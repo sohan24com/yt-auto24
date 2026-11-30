@@ -249,6 +249,10 @@ def _chord_expr(freqs):
         a = 0.11 / (1 + i * 0.25)
         t.append(f"{a:.3f}*sin(2*PI*{f}*t)*(0.65+0.35*sin(2*PI*{0.05 + 0.013 * i:.3f}*t+{i}))")
         t.append(f"{a * 0.6:.3f}*sin(2*PI*{f * 1.004:.3f}*t)")          # slight detune = warmth
+        # Add audible upper partials so bass-led moods survive phone-speaker filtering.
+        t.append(f"{a * 1.1:.3f}*sin(2*PI*{f * 2:.3f}*t)")
+        t.append(f"{a * 0.9:.3f}*sin(2*PI*{f * 3:.3f}*t)")
+        t.append(f"{a * 0.7:.3f}*sin(2*PI*{f * 4:.3f}*t)")
     return "+".join(t)
 
 
@@ -299,8 +303,7 @@ def make_music(total, out, wd, scenes=None, durs=None, audio_plan=None):
             cmd += ["-stream_loop", "-1", "-i", str(track)]
         else:
             cmd += ["-f", "lavfi", "-i", f"aevalsrc='{_scene_music_expr(mood)}':s=44100:d={segment:.3f}"]
-        # Boost original synthesis to clear the phone-band gate; voice-keyed sidechain ducking remains active.
-        gain = 0.35 if not track else float(row.get("music_gain", 0.24))
+        gain = float(row.get("music_gain", 0.24))
         filters.append(f"[{i}:a]aresample=44100,atrim=duration={segment:.3f},asetpts=PTS-STARTPTS,volume={gain:.4f},"
                        f"afade=t=in:st=0:d={min(0.35,segment/3):.3f}[s{i}]")
         inputs.append(f"[s{i}]")
