@@ -10,6 +10,26 @@ from src import common, edit, footage, pipeline
 
 
 class CheckpointAndSafetyTests(unittest.TestCase):
+    def test_none_setting_in_saved_checkpoint_is_safe_for_context_card_and_attach(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            saved_script = {"scenes": [], "setting": None, "wiki_terms": None, "hook_text": None}
+            pipeline._save_state(root, {"version": pipeline.CHECKPOINT_VERSION,
+                                        "script": saved_script})
+            resumed = pipeline._load_state(root)["script"]
+
+            # Exercise the crash path directly with the unmodified checkpoint value.
+            direct_card = footage._context_card("ancient device", "A gear turns.", resumed["setting"], root)
+            self.assertTrue(direct_card["path"].is_file())
+
+            checked = pipeline._fact_check_and_attach(resumed, enabled=False)
+            self.assertEqual("", checked["setting"])
+            self.assertEqual([], checked["wiki_terms"])
+            self.assertEqual("", checked["hook_text"])
+            attached_card = footage._context_card("ancient device", "A gear turns.",
+                                                  checked["setting"], root)
+            self.assertTrue(attached_card["path"].is_file())
+
     def test_render_media_feedback_is_classified_without_script_repair(self):
         self.assertTrue(pipeline._is_render_media_feedback([
             "long black section at 402.5s (5.1s)",
