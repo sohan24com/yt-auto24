@@ -77,6 +77,12 @@
    "averageViewPercentage": 6.12,
    "averageViewDuration": 38,
    "public_views": 3
+  },
+  "7d": {
+   "views": 3,
+   "averageViewPercentage": 6.12,
+   "averageViewDuration": 38,
+   "public_views": 3
   }
  },
  "latest": {
@@ -84,5 +90,6 @@
   "averageViewPercentage": 6.12,
   "averageViewDuration": 38,
   "public_views": 3
- }
+ },
+ "drop": null
 }

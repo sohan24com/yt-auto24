@@ -1,4 +1,25 @@
 {
- "weights": null,
+ "weights": {
+  "history": 0.078,
+  "ancient_civilization": 0.049,
+  "war": 0.049,
+  "science": 0.049,
+  "space": 0.049,
+  "technology": 0.049,
+  "ai": 0.049,
+  "nature": 0.049,
+  "wildlife": 0.049,
+  "ocean": 0.049,
+  "biography": 0.049,
+  "geography": 0.049,
+  "travel": 0.049,
+  "inventions": 0.049,
+  "engineering": 0.049,
+  "architecture": 0.049,
+  "environment": 0.049,
+  "education": 0.049,
+  "culture": 0.049,
+  "health_science": 0.049
+ },
  "lessons": []
 }
