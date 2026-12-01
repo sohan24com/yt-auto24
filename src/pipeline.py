@@ -178,6 +178,30 @@ def _narration_budget_feedback(script, limits, reported_count=None):
     )
 
 
+def _expand_short_script(topic, script, issues, limits, passes=3):
+    """When a draft is only too short, add to it instead of regenerating everything."""
+    minimum = int(limits["words_min"] * 0.9)
+    for _ in range(passes):
+        scenes = script.get("scenes") if isinstance(script, dict) else None
+        if not scenes or not any(str(issue).startswith("word count ") for issue in issues):
+            break
+        try:
+            before = S.words(scenes)
+            if before >= minimum:
+                break
+            longer = S.expand_script(topic, script)
+            after = S.words(longer.get("scenes", []))
+        except Exception as exc:
+            print("script expansion unavailable:", type(exc).__name__)
+            break
+        if after <= before:
+            break
+        print(f"script expanded: {before} -> {after} words (minimum {minimum})")
+        script = longer
+        issues = list(S.valid(script))
+    return script, issues
+
+
 def _fact_check_and_attach(script, enabled=True):
     """Run live claim checks when enabled and preserve the generated story plan."""
     if not enabled:
@@ -292,7 +316,8 @@ def build_once(wd, validation_feedback=None):
         for attempt in range(1, max_attempts + 1):
             script = S.write_script(topic, validation_feedback=repair_guidance,
                                     previous_draft=previous_draft)
-            validation_issues = list(S.valid(script))
+            script, validation_issues = _expand_short_script(
+                topic, script, list(S.valid(script)), cfg()["video"])
             problems = _script_repair_feedback(validation_issues)
             if not validation_issues:
                 if isinstance(script, dict):
@@ -311,6 +336,9 @@ def build_once(wd, validation_feedback=None):
                 except (IndexError, ValueError):
                     reported_count = None
                 problems.append(_narration_budget_feedback(script, limits, reported_count))
+            # Word counts from older drafts would contradict the newest one.
+            repair_guidance = [item for item in repair_guidance
+                               if not str(item).startswith(("word count ", "Narration budget is "))]
             repair_guidance = list(dict.fromkeys(repair_guidance + problems))
             if isinstance(script, dict):
                 state["script_draft"] = script

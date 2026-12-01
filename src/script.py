@@ -5,6 +5,84 @@ def words(scenes):
     return sum(len(s["narration"].split()) for s in scenes)
 
 
+# About 44 seconds of speech: stays inside the 45-second per-scene timing gate.
+SCENE_WORD_CAP = 92
+SCENE_WORD_SLACK = 6  # lets a slightly long sentence through instead of losing it
+
+
+def _whole_sentences(text, room):
+    """Keep only complete sentences that fit inside the remaining scene budget."""
+    import re
+    kept, used = [], 0
+    for sentence in re.split(r"(?<=[.!?])\s+", " ".join(str(text).split())):
+        size = len(sentence.split())
+        if not size or not sentence.endswith((".", "?", "!")) or used + size > room:
+            break
+        kept.append(sentence)
+        used += size
+    return " ".join(kept)
+
+
+def expand_script(topic, script):
+    """Lengthen the short scenes of a draft without rewriting the rest of it.
+
+    Existing sentences stay untouched, so hooks, loops, visual anchors and the
+    outro survive. Returns a new script, or the original if nothing usable came back.
+    """
+    import copy, json, math, re
+    scenes = script.get("scenes", []) if isinstance(script, dict) else []
+    if len(scenes) < 3:
+        return script
+    need = int(cfg()["video"]["words_min"]) - words(scenes)
+    # Scene 1 (hook) and the last scene (outro) keep their short form.
+    rooms = {}
+    for index in range(1, len(scenes) - 1):
+        room = SCENE_WORD_CAP - len(scenes[index]["narration"].split())
+        if room >= 12:
+            rooms[index] = room
+    if need <= 0 or not rooms:
+        return script
+    share = min(1.0, need * 1.2 / sum(rooms.values()))
+    payload = [{"number": index + 1, "title": scenes[index].get("title", ""),
+                "add_words": min(room, max(12, math.ceil(room * share))), "max_words": room,
+                "narration": scenes[index]["narration"]}
+               for index, room in rooms.items()]
+    prompt = f"""A documentary narration is too short. Write extra sentences for the listed scenes only.
+Topic: {topic['topic']}
+Angle: {topic['angle']}
+Rules:
+- For every listed scene write about add_words NEW words, never more than max_words,
+  as one to three short complete sentences.
+- Your text is inserted immediately before that scene's final sentence, so it must read naturally there.
+- Add context, cause and effect, consequences, or what the evidence cannot establish about that same scene.
+- Do not repeat or rewrite existing sentences. Do not introduce new names, quotations, dates or numbers
+  unless you are certain they are documented. Never invent facts.
+Return ONLY JSON: {{"additions":[{{"number":2,"text":""}}]}}
+SCENES:
+{json.dumps(payload, ensure_ascii=False)}"""
+    result = gemini(prompt, temperature=0.4, max_output_tokens=8192, max_completion_tokens=4096)
+    rows = result.get("additions") if isinstance(result, dict) else None
+    expanded = copy.deepcopy(script)
+    done = set()
+    for row in rows if isinstance(rows, list) else []:
+        try:
+            index = int(row["number"]) - 1
+            text = row["text"]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if index not in rooms or index in done or not isinstance(text, str):
+            continue
+        addition = _whole_sentences(text, rooms[index] + SCENE_WORD_SLACK)
+        narration = expanded["scenes"][index]["narration"].strip()
+        if not addition or addition in narration:
+            continue
+        parts = re.split(r"(?<=[.!?])\s+", narration)
+        parts.insert(len(parts) - 1 if len(parts) > 1 else len(parts), addition)
+        expanded["scenes"][index]["narration"] = " ".join(parts)
+        done.add(index)
+    return expanded if done else script
+
+
 def write_script(topic, validation_feedback=None, previous_draft=None):
     c = cfg()
     v = c["video"]
