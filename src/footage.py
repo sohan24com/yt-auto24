@@ -291,44 +291,80 @@ def _stock(q, with_photos):
 
 
 # ---------------- Wikimedia Commons: real photos of real places/objects ----------------
+def _commons_photos(term, wd, limit=3):
+    """Download up to ``limit`` licence-safe Commons photos for one search term (CC0 / PD / CC BY only)."""
+    wd = Path(wd)
+    pool = []
+    d = _get("https://commons.wikimedia.org/w/api.php", UA,
+             params={"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": term,
+                     "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
+                     "iiurlwidth": 1920, "format": "json"})
+    for pg in (d.get("query") or {}).get("pages", {}).values():
+        ii = (pg.get("imageinfo") or [{}])[0]
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 1200:
+            continue
+        md = ii.get("extmetadata", {})
+        lic = md.get("LicenseShortName", {}).get("value", "")
+        if not re.match(r"(?i)^(cc0|public domain|pd\b|cc by \d)", lic):
+            continue
+        artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60] or "unknown"
+        title = pg.get("title", "").replace("File:", "")[:70]
+        url = ii.get("thumburl") or ii.get("url")
+        dest = wd / f"wiki-{pg['pageid']}.jpg"
+        if url and (dest.exists() or _download(url, dest, UA)):
+            pool.append({"path": dest, "kind": "image", "reused": False, "source": "Wikimedia Commons",
+                         "words": _words(term + " " + title), "title_words": _words(title), "used": False,
+                         "credit": f"{title} - {artist} ({lic})",
+                         "asset_id": f"commons-{pg['pageid']}",
+                         "source_url": f"https://commons.wikimedia.org/wiki/{quote(title.replace(' ', '_'))}",
+                         "license": lic,
+                         "license_url": md.get("LicenseUrl", {}).get("value", ""),
+                         "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
+                         "illustrative": False})
+        if len(pool) >= limit:
+            break
+    return pool
+
+
 def wiki_pool(terms, wd):
     """Download a few licence-safe photos per named term. Only CC0 / public domain / CC BY (not BY-SA, NC, ND)."""
-    wd = Path(wd)
     pool = []
     _wiki_used[0] = 0
     for term in list(terms or [])[:6]:
-        d = _get("https://commons.wikimedia.org/w/api.php", UA,
-                 params={"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": term,
-                         "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
-                         "iiurlwidth": 1920, "format": "json"})
-        n = 0
-        for pg in (d.get("query") or {}).get("pages", {}).values():
-            ii = (pg.get("imageinfo") or [{}])[0]
-            if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 1200:
-                continue
-            md = ii.get("extmetadata", {})
-            lic = md.get("LicenseShortName", {}).get("value", "")
-            if not re.match(r"(?i)^(cc0|public domain|pd\b|cc by \d)", lic):
-                continue
-            artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60] or "unknown"
-            title = pg.get("title", "").replace("File:", "")[:70]
-            url = ii.get("thumburl") or ii.get("url")
-            dest = wd / f"wiki-{pg['pageid']}.jpg"
-            if url and (dest.exists() or _download(url, dest, UA)):
-                pool.append({"path": dest, "kind": "image", "reused": False, "source": "Wikimedia Commons",
-                             "words": _words(term + " " + title), "used": False,
-                             "credit": f"{title} - {artist} ({lic})",
-                             "asset_id": f"commons-{pg['pageid']}",
-                             "source_url": f"https://commons.wikimedia.org/wiki/{quote(title.replace(' ', '_'))}",
-                             "license": lic,
-                             "license_url": md.get("LicenseUrl", {}).get("value", ""),
-                             "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
-                             "illustrative": False})
-                n += 1
-            if n >= 3:
-                break
+        pool.extend(_commons_photos(term, wd))
     print(f"wiki photos: {len(pool)}")
     return pool
+
+
+def _real_subject(real, used, rejected, wd):
+    """A Commons photo of the specific person/place/event named for this shot, or None.
+
+    The photo's own title must contain the key words of the name, so a search hit that merely
+    sounds related is never used.
+    """
+    key = _words(real)
+    if not key:
+        return None
+    need = min(2, len(key))
+    for w in _commons_photos(real, wd, limit=4):
+        if w["asset_id"] in used or w["asset_id"] in rejected or w["path"].stem in rejected:
+            continue
+        overlap = len(w["title_words"] & key)
+        if overlap < need:
+            continue
+        digest = hashlib.sha256(w["path"].read_bytes()).hexdigest()
+        if digest in _content_hashes:
+            continue
+        _content_hashes[digest] = w["asset_id"]
+        used.add(w["asset_id"])
+        attributions.append(w["credit"])
+        credits.add("Wikimedia Commons")
+        return {"path": w["path"], "kind": "image", "reused": False, "source": "Wikimedia Commons",
+                "asset_id": w["asset_id"], "source_url": w["source_url"], "license": w["license"],
+                "license_url": w["license_url"], "license_status": w["license_status"],
+                "illustrative": False, "credit": w["credit"], "content_hash": digest,
+                "match_words": w["words"], "match_score": max(2, overlap)}
+    return None
 
 
 # ---------------- one asset per shot ----------------
@@ -535,7 +571,7 @@ def _timeline_card(beat, setting, wd):
 
 
 def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots=100,
-                rejected=None):
+                rejected=None, real=""):
     """Find a semantically related asset or create a labeled context graphic."""
     rejected = {str(value) for value in (rejected or [])}
     used.update(rejected)
@@ -561,11 +597,20 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                         "license_status": w["license_status"], "illustrative": False,
                         "credit": w["credit"],
                         "match_words": w["words"], "match_score": len(w["words"] & target)}
+    if real:
+        # The narrator names a specific person, place or event: look for that exact subject first.
+        try:
+            hit = _real_subject(real, used, rejected, wd)
+        except Exception as exc:
+            print(f"named-subject search failed ({type(exc).__name__})")
+            hit = None
+        if hit:
+            return hit
     setting_q = " ".join((setting or "").split()[:5])
     queries = list(dict.fromkeys(x for x in (q, alt, setting_q) if x))
     # Query rights-annotated archives before provider-term stock. The helpers
     # use documented catalog/API endpoints; they do not scrape pages.
-    for query in (q, alt):
+    for query in (real, q, alt):
         if query:
             a = _try(_archive(query), query, used, wd, 1)
             if a:
@@ -611,6 +656,9 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
 def credit_line():
     src = ", ".join(sorted(credits)) or "no external footage"
     line = f"Visual sources: {src}."
+    if "Generated illustrations" in credits:
+        line += ("\nSome scenes use AI-generated illustrations (not real photographs or footage) "
+                 "where no suitable real footage was available.")
     if attributions:
         line += "\nPhotos: " + "; ".join(dict.fromkeys(attributions))[:1500] + " - via Wikimedia Commons."
     return line

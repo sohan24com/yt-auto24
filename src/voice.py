@@ -2,7 +2,7 @@
 Engine 1: Gemini TTS - style is steered by a plain-English direction ("Say in a hushed, suspenseful tone: ...").
 Engine 2 (fallback, free, always works): edge-tts with rate/pitch/volume changed per scene emotion.
 All scenes of one video use ONE engine so the voice never changes mid-video."""
-import asyncio, base64, re, subprocess, time, wave
+import asyncio, base64, json, re, subprocess, time, wave
 from pathlib import Path
 import requests
 from .common import cfg, env
@@ -39,14 +39,44 @@ def prosody(emotion, base_rate):
     return f"{rate:+d}%", f"{pitch:+d}Hz", f"{vol:+d}%"
 
 
-def _edge(text, out, emotion):
+async def _edge_stream(text, voice, rate, pitch, vol, out, timings=True):
+    """Save the audio and return the word timings [(start_s, end_s, text)] edge-tts reports."""
     import edge_tts
+    if not timings:
+        await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=vol).save(str(out))
+        return []
+    try:
+        comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=vol, boundary="WordBoundary")
+    except TypeError:                       # older edge-tts: word boundaries are the default
+        comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=vol)
+    if not hasattr(comm, "stream"):
+        await comm.save(str(out))
+        return []
+    words = []
+    with open(out, "wb") as fh:
+        async for chunk in comm.stream():
+            if chunk.get("type") == "audio":
+                fh.write(chunk["data"])
+            elif chunk.get("type") == "WordBoundary":
+                start = float(chunk.get("offset", 0)) / 1e7
+                words.append((start, start + float(chunk.get("duration", 0)) / 1e7, str(chunk.get("text", ""))))
+    return words
+
+
+def _edge(text, out, emotion):
     v = cfg()["video"]
     rate, pitch, vol = prosody(emotion, v["rate"])
+    words_file = Path(str(out) + ".words.json")
+    words_file.unlink(missing_ok=True)
     for i in range(4):
         try:
-            asyncio.run(edge_tts.Communicate(_clean(text), v["voice"], rate=rate, pitch=pitch, volume=vol).save(str(out)))
+            words = asyncio.run(_edge_stream(_clean(text), v["voice"], rate, pitch, vol, str(out),
+                                            timings=i < 3))   # last try: plain save, no word timings
             if Path(out).stat().st_size > 2000:
+                try:
+                    words_file.write_text(json.dumps(words))
+                except OSError:
+                    pass
                 return
             print(f"edge-tts attempt {i + 1}/4 returned an empty audio file")
         except Exception as e:
@@ -173,6 +203,67 @@ def _join(wd, wavs):
 MIN_TEMPO, MAX_TEMPO = 0.88, 1.15
 
 
+def _rescale_words(wd, index, factor):
+    """After a tempo change, stretch one scene's saved word timings by ``factor``."""
+    f = Path(wd) / f"v{index:02d}.src.words.json"
+    try:
+        rows = json.loads(f.read_text())
+        f.write_text(json.dumps([[a * factor, b * factor, t] for a, b, t in rows]))
+    except (OSError, ValueError):
+        f.unlink(missing_ok=True)
+
+
+def _norm(word):
+    return re.sub(r"[^a-z0-9]", "", str(word).lower())
+
+
+def word_times(wd, scenes):
+    """Per scene: [(start, end)] for every word of ``narration.split()``, or None if unknown.
+
+    edge-tts reports the spoken words; they are matched to the script's words in order
+    (punctuation ignored). A scene that cannot be matched cleanly returns None, and the
+    caller falls back to proportional timing for it.
+    """
+    out = []
+    for i, scene in enumerate(scenes):
+        f = Path(wd) / f"v{i:02d}.src.words.json"
+        try:
+            spoken = json.loads(f.read_text())
+        except (OSError, ValueError):
+            out.append(None)
+            continue
+        words = scene["narration"].split()
+        times, j = [], 0
+        for w in words:
+            key = _norm(w)
+            if not key:                      # a lone dash or symbol is not spoken
+                times.append(None)
+                continue
+            hit = None
+            for k in range(j, min(j + 4, len(spoken))):
+                if _norm(spoken[k][2]) == key:
+                    hit = k
+                    break
+            if hit is None:                  # numbers, hyphens etc. may be split or spoken differently
+                times.append(None)
+                continue
+            times.append((float(spoken[hit][0]), float(spoken[hit][1])))
+            j = hit + 1
+        known = sum(t is not None for t in times)
+        if known < 0.8 * max(1, len(words)):
+            out.append(None)
+            continue
+        # fill unmatched words by interpolating between their matched neighbours
+        for k, t in enumerate(times):
+            if t is None:
+                prev = next((times[m] for m in range(k - 1, -1, -1) if times[m]), (0.0, 0.0))
+                nxt = next((times[m] for m in range(k + 1, len(times)) if times[m]), prev)
+                mid = (prev[1] + nxt[0]) / 2
+                times[k] = (mid, mid)
+        out.append(times)
+    return out
+
+
 def fit_timing(wd, durations):
     """Nudge the speed (not the pitch) of scenes that narrowly miss the timing gate.
 
@@ -208,6 +299,7 @@ def fit_timing(wd, durations):
         subprocess.run(["ffmpeg", "-y", "-i", str(wavs[i]), "-af", f"atempo={tempo:.4f}",
                         "-ar", "44100", "-ac", "2", str(fitted)], check=True, capture_output=True)
         fitted.replace(wavs[i])
+        _rescale_words(wd, i, 1.0 / tempo)
         durs[i] = probe(wavs[i])
         changed = True
         print(f"voice fit: scene {i + 1} {dur:.2f}s -> {durs[i]:.2f}s (speed x{tempo:.2f})")

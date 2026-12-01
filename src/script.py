@@ -466,6 +466,62 @@ def beats(scenes, durs, plans):
     return out
 
 
+def snap_plans(scenes, durs, plans, times, min_shot=1.6, lead=0.08, window=1.3):
+    """Move each planned cut to the nearest natural pause in the narration.
+
+    ``times[i]`` holds (start, end) seconds for every word of scene i (voice.word_times), or None.
+    Returns (plans, beats): new shot lengths and the exact words spoken during each shot, so a
+    picture changes when the narrator moves to the next phrase. Scenes without timings keep the
+    proportional split.
+    """
+    new_plans, new_beats = [], []
+    old_beats = beats(scenes, durs, plans)
+    for i, (scene, plan) in enumerate(zip(scenes, plans)):
+        wt = times[i] if i < len(times) else None
+        words = scene["narration"].split()
+        if not wt or len(wt) != len(words) or len(plan) < 2:
+            new_plans.append(plan)
+            new_beats.append(old_beats[i])
+            continue
+        dur = float(durs[i])
+        floor = 1.1 if i == 0 else min_shot
+        cuts, acc = [], 0.0
+        for length in plan[:-1]:
+            acc += length
+            cuts.append(acc)
+        chosen, last_k, last_t = [], 0, 0.0
+        for c in cuts:
+            best, best_score = None, None
+            for k in range(last_k + 1, len(words)):
+                t = max(0.0, wt[k][0] - lead)
+                if t - c > window:
+                    break
+                if abs(t - c) > window or t - last_t < floor or dur - t < floor:
+                    continue
+                prev_end = wt[k - 1][1]
+                score = -0.8 * abs(t - c)
+                if words[k - 1].rstrip("\"')").endswith((",", ".", ";", ":", "?", "!", "—", "–")):
+                    score += 2.0
+                if wt[k][0] - prev_end > 0.15:
+                    score += 1.0
+                if best_score is None or score > best_score:
+                    best, best_score = (k, t), score
+            if best:
+                chosen.append(best)
+                last_k, last_t = best
+        if not chosen:
+            new_plans.append(plan)
+            new_beats.append(old_beats[i])
+            continue
+        edges = [0.0] + [t for _, t in chosen] + [dur]
+        lens = [round(b - a, 3) for a, b in zip(edges, edges[1:])]
+        lens[-1] = round(lens[-1] + dur - sum(lens), 3)
+        idx = [0] + [k for k, _ in chosen] + [len(words)]
+        new_plans.append(lens)
+        new_beats.append([" ".join(words[a:b]) for a, b in zip(idx, idx[1:])])
+    return new_plans, new_beats
+
+
 def shot_queries(topic, script, scenes, beats_):
     """One literal stock-footage query per shot, written from what the narrator says in that shot."""
     flat = [(si, t) for si, bs in enumerate(beats_) for t in bs]
@@ -480,20 +536,29 @@ def shot_queries(topic, script, scenes, beats_):
             keywords = plan.get("footage_keywords", []) if isinstance(plan, dict) else []
             visual_hint = (f"visual={plan.get('description', '')}; camera={plan.get('camera_movement', '')}; "
                            f"keywords={', '.join(keywords[:4])}" if isinstance(plan, dict) else "")
-            beat_lines.append(f"{start + k}. [{scene.get('title', '')}] narration={text[:240]}; {visual_hint}")
+            before = chunk[k - 1][1] if k and chunk[k - 1][0] == si else ""
+            ctx = f" (just before: ...{' '.join(before.split()[-10:])})" if before else ""
+            beat_lines.append(f"{start + k}. [{scene.get('title', '')}] narration={text[:240]}{ctx}; {visual_hint}")
         lines = "\n".join(beat_lines)
         prompt = f"""You choose stock-footage search queries for a documentary about: {topic['topic']}.
 Real setting: {setting}
 Below are numbered beats: what the narrator says during one ~5 second shot. For EACH beat give:
  "q": 2-4 words describing what the viewer should SEE while hearing it - literal, concrete, searchable on stock sites,
       faithful to the beat's meaning AND the real place/era. Abstract beat -> matching atmosphere (e.g. "stormy sea waves").
- "alt": a more generic backup, 2-3 words. Never use people's names. No words like "footage" or "video".
+ "alt": a more generic backup, 2-3 words. Never use people's names in q or alt. No words like "footage" or "video".
+ "real": ONLY when the narrator names or clearly means one specific real person, place, battle, building, object or
+         event (e.g. "Battle of Stalingrad", "Winston Churchill", "Pearl Harbor"): its proper name, 1-4 words, as it
+         would be titled in an archive. Otherwise "".
+ "draw": one plain sentence describing exactly what an illustrator should paint to show THIS beat's meaning (who or
+         what, where, what is happening). No real person's face, no text, no names.
 BEATS:
 {lines}
-Return JSON: {{"shots":[{{"i":0,"q":"","alt":""}}]}}"""
+Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":""}}]}}"""
         try:
             for it in gemini(prompt, temperature=0.4).get("shots", []):
-                found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip())
+                found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip(),
+                                       str(it.get("real", "") or "").strip()[:60],
+                                       str(it.get("draw", "") or "").strip()[:400])
         except Exception as e:
             print("shot_queries chunk failed, using scene visuals:", e)
     out, n = [], 0
@@ -501,8 +566,8 @@ Return JSON: {{"shots":[{{"i":0,"q":"","alt":""}}]}}"""
         vis = scenes[si].get("visuals") or ["dark cinematic landscape"]
         row = []
         for bi in range(len(bs)):
-            q, alt = found.get(n, ("", ""))
-            row.append((q or vis[bi % len(vis)], alt or vis[(bi + 1) % len(vis)]))
+            q, alt, real, draw = found.get(n, ("", "", "", ""))
+            row.append((q or vis[bi % len(vis)], alt or vis[(bi + 1) % len(vis)], real, draw))
             n += 1
         out.append(row)
     return out

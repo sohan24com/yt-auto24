@@ -10,6 +10,7 @@ from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
 from . import portrait as PT
+from . import illustrate as ILL
 
 CHECKPOINT_VERSION = 3
 SHORT_RETRY_LIMIT = 3
@@ -35,6 +36,12 @@ def _save_state(wd, state):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def _query_fields(row):
+    """(q, alt, real, draw) from a stored shot query; older saved rows only have (q, alt)."""
+    row = list(row) + ["", ""]
+    return row[0], row[1], row[2], row[3]
 
 
 def _asset_to_json(asset):
@@ -430,6 +437,18 @@ def build_once(wd, validation_feedback=None):
         plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
                               scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
         beats_ = S.beats(scenes, durs, plans)
+        try:
+            spoken = V.word_times(wd, scenes)
+            if any(spoken):
+                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken)
+                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken if t)}/{len(scenes)} scenes")
+            else:
+                print("word timings unavailable; shots use proportional timing")
+        except Exception as exc:
+            print(f"phrase alignment skipped ({type(exc).__name__})")
+            plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
+                                  scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
+            beats_ = S.beats(scenes, durs, plans)
         queries = S.shot_queries(topic, script, scenes, beats_)
         state["geometry"] = {"plans": plans, "queries": queries, "beats": beats_}
         state["assets"] = []
@@ -462,12 +481,12 @@ def build_once(wd, validation_feedback=None):
     for si in range(len(scenes)):
         row = []
         for bi in range(len(plans[si])):
-            q, alt = queries[si][bi]
+            q, alt, real, _draw = _query_fields(queries[si][bi])
             is_new_asset = asset_index >= len(flat)
             replace_failed_shot = asset_index in media_shots
             if is_new_asset:
                 asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""), used, wd, wiki,
-                                      total_shots=n_shots, rejected=rejected_assets)
+                                      total_shots=n_shots, rejected=rejected_assets, real=real)
                 flat.append(asset)
             else:
                 asset = flat[asset_index]
@@ -481,7 +500,7 @@ def build_once(wd, validation_feedback=None):
                 state["rejected_assets"] = sorted(rejected_assets)
                 asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""),
                                       used, wd, wiki, total_shots=n_shots,
-                                      rejected=rejected_assets)
+                                      rejected=rejected_assets, real=real)
                 flat[asset_index] = asset
                 shot_path = wd / f"shot{asset_index:04d}.mp4"
                 shot_path.unlink(missing_ok=True)
@@ -512,9 +531,9 @@ def build_once(wd, validation_feedback=None):
             rejected_assets.update(keys)
             used.update(keys)
         before = set(F.credits)
-        q, alt = queries[si][bi]
+        q, alt, real, _draw = _query_fields(queries[si][bi])
         new = F.gather_shot(q, alt, beats_[si][bi], script.get("setting") or "", used, wd, wiki,
-                            total_shots=n_shots, rejected=rejected_assets)
+                            total_shots=n_shots, rejected=rejected_assets, real=real)
         if str(new.get("source", "")).startswith("Generated"):
             F.credits.intersection_update(before)   # an unused card must not be credited
         return new
@@ -528,6 +547,19 @@ def build_once(wd, validation_feedback=None):
                               topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
     except Exception as exc:
         print(f"vision check skipped after an internal error ({type(exc).__name__})")
+    try:
+        fcfg = cfg().get("footage", {})
+        if fcfg.get("illustrations", True):
+            vf = VISION.Verifier(topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic),
+                                 max_calls=40)
+            ILL.fill_weak(flat, [beats_[si][bi] for si, bi in positions],
+                          [_query_fields(queries[si][bi])[3] for si, bi in positions], wd,
+                          script.get("setting") or "", replaced, verifier=vf,
+                          cap=int(fcfg.get("illustration_cap", 60)))
+    except Exception as exc:
+        print(f"illustrations skipped after an internal error ({type(exc).__name__})")
+    if any(a.get("is_illustration") for a in flat):
+        F.credits.add("Generated illustrations")
     cursor = iter(flat)
     assets = [[next(cursor) for _ in plan] for plan in plans]
     state["assets"] = [_asset_to_json(a) for a in flat]

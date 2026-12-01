@@ -244,6 +244,8 @@ def manifest_rows(assets):
             "match_score": int(asset.get("match_score", 0) or 0),
             "context_fallback": bool(asset.get("is_context_fallback", False)),
             "reused": bool(asset.get("reused", False)),
+            "vision_score": asset.get("vision_score"),
+            "ai_illustration": bool(asset.get("is_illustration", False)),
         })
     return rows
 
