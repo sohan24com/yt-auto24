@@ -98,3 +98,7 @@ localization:                  # translated titles/descriptions shown to viewers
   languages: [es, pt, hi, bn, ar, fr, de, id, ru, ja]
 
 
+
+footage:
+  illustrations: true        # AI illustration only for shots with no matching real footage (disclosed in description)
+  illustration_cap: 60       # max image requests per video (free Cloudflare allocation ~170/day)
