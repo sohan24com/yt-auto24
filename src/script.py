@@ -340,6 +340,32 @@ def _fact_check_note(record):
     return "not search-verified for this run; factual claims need editorial review."
 
 
+def _title_matches(story_blueprint, title):
+    """Same promise-overlap rule as story.validate_packaging, for ranking candidates."""
+    if not story_blueprint:
+        return True
+    from .story import _tokens
+    terms = _tokens(story_blueprint.get("title_promise", ""))
+    return len(terms & _tokens(title)) >= min(2, len(terms))
+
+
+def _title_shaped(title):
+    """'Subject: hook' or 'Question? (Truth)', short enough to show in full."""
+    title = str(title).strip()
+    return len(title) <= 80 and (": " in title or title.endswith(")"))
+
+
+def _fallback_title(topic, story_blueprint):
+    """Literal 'Topic: question' title from the researched story, else the promise itself."""
+    subject = str(topic.get("topic", "")).strip().rstrip(".:")
+    promise = str(story_blueprint.get("title_promise", "") or subject or "Documentary").strip()
+    for hook in (story_blueprint.get("central_question", ""), promise):
+        title = f"{subject}: {str(hook).strip().rstrip('.')}"
+        if subject and str(hook).strip() and len(title) <= 100 and _title_matches(story_blueprint, title):
+            return title
+    return promise[:100]
+
+
 def make_metadata(topic, scenes_with_times, sources, credits, fact_check=None, story_blueprint=None):
     chapters = "\n".join(f"{t} {s['title']}" for t, s in scenes_with_times)
     outline = "; ".join(s["title"] for _, s in scenes_with_times)
@@ -352,7 +378,11 @@ def make_metadata(topic, scenes_with_times, sources, credits, fact_check=None, s
 Topic: {topic['topic']} | Angle: {topic['angle']} | Chapters: {outline}
 {story_context}
 The title and at least one thumbnail text must match the supported title promise and opening hook.
-1) Write 10 truthful title candidates (max 65 chars). Claims must be supported by the topic and chapter facts.
+1) Write 10 truthful title candidates in Title Case (max 80 chars), each in one of these shapes:
+   "Main Subject Explained: A Curious Question?" / "The Mystery of Subject: Short Intriguing Hook" /
+   "What Happens ...? (The Surprising Truth)". Claims must be supported by the topic and chapter facts.
+   Dramatic words are fine only when the story really delivers them; never promise secrets, terror or
+   revelations that the chapters do not contain. Reuse at least two key words of the supported title promise.
 2) Give 3 distinct thumbnail texts (2-4 words), each traceable to the topic, angle, or chapter names. No invented claim.
 3) Write a description: 2 punchy opening lines, then 2 short accurate paragraphs. Do NOT include chapters or sources.
 4) Give 12 relevant tags.
@@ -376,7 +406,9 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
             "tags": [str(topic.get("category", "documentary")), "documentary", "research"],
         }
     titles = sorted(m.get("titles", []),
-                    key=lambda t: t.get("curiosity", 0) + t.get("clarity", 0) + 2 * t.get("honesty", 0),
+                    key=lambda t: (_title_matches(story_blueprint, t.get("title", "")),
+                                   _title_shaped(t.get("title", "")),
+                                   t.get("curiosity", 0) + t.get("clarity", 0) + 2 * t.get("honesty", 0)),
                     reverse=True)
     if not titles:
         titles = [{"title": str(topic.get("topic") or "Documentary"), "honesty": 10}]
@@ -412,7 +444,7 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
         if validate_packaging(story_blueprint, packaged):
             # Safe, literal fallback uses the script's own evidence-bounded promise.
             promise_words = _fallback_terms(story_blueprint.get("title_promise", ""), 4)
-            packaged["title"] = str(story_blueprint.get("title_promise", topic.get("topic", "Documentary")))[:100]
+            packaged["title"] = _fallback_title(topic, story_blueprint)
             promise_text = " ".join(promise_words[:3]).upper()
             packaged["thumb_texts"][0] = promise_text or str(topic.get("topic", "DOCUMENTARY"))[:24].upper()
             if validate_packaging(story_blueprint, packaged):

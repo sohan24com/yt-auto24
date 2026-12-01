@@ -9,6 +9,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -254,18 +255,24 @@ def _evaluate(path, context, text, title, concept):
 AI_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
 
-def _ai_prompt(topic, title):
+def _ai_prompt(topic, title, no_people=False):
     subject = " ".join(str(topic.get("topic", "") or title).split())[:300]
+    style = ("Epic documentary thumbnail artwork, hyper-detailed cinematic digital painting, "
+             "vivid saturated colors, glowing light, high contrast, sharp focus, great sense of "
+             "mystery and scale. ")
+    ending = (" Keep the main subject in the lower middle of the picture. Show nothing that is not "
+              "part of this story. No text, no letters, no logos, no watermark, no gore.")
+    if no_people:
+        # An invented face next to a real person's story would look like that person.
+        return (style + f"Subject: {subject}. One huge dramatic object or place from the story with "
+                "two or three related details around it. Absolutely no people, no faces, no human "
+                "figures." + ending)[:2000]
     angle = " ".join(str(topic.get("angle", "")).split())[:300]
-    return ("Striking documentary thumbnail illustration, digital painting. "
-            f"Subject: {subject}. {angle} "
-            "One large clear focal subject slightly right of center, dramatic cinematic lighting, "
-            "strong contrast, rich colors, simple dark background on the left, subject kept in the "
-            "middle band of the picture. Accurate to the subject. No text, no letters, no logos, "
-            "no watermark, no recognizable real people, no gore.")[:2000]
+    return (style + f"Subject: {subject}. {angle} One huge dramatic focal subject with two or three "
+            "related details around it. No recognizable real people." + ending)[:2000]
 
 
-def _ai_image(topic, title):
+def _ai_image(topic, title, no_people=False):
     """Return an AI illustration from Cloudflare's free daily allocation, or None."""
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
@@ -276,7 +283,7 @@ def _ai_image(topic, title):
     for attempt in range(3):
         try:
             response = requests.post(url, headers={"Authorization": f"Bearer {token}"},
-                                     json={"prompt": _ai_prompt(topic, title), "steps": 6},
+                                     json={"prompt": _ai_prompt(topic, title, no_people), "steps": 6},
                                      timeout=60)
             if response.status_code == 200:
                 data = base64.b64decode(response.json()["result"]["image"])
@@ -295,40 +302,217 @@ def _ai_image(topic, title):
     return None
 
 
-def _ai_compose(image, text):
-    """Crop to 16:9, add large readable text and an honest illustration label."""
-    base = _fill(image).convert("RGBA")
-    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    pen = ImageDraw.Draw(shade)
-    for x in range(0, 900):
-        pen.line((x, 0, x, H), fill=(0, 0, 0, round(190 * (1 - x / 900))))
-    base = Image.alpha_composite(base, shade)
+YELLOW, WHITE = (255, 214, 10, 255), (255, 255, 255, 255)
+BANNER_DARK, BANNER_RED = (6, 8, 14, 232), (205, 14, 26, 245)
+SQUEEZE, SLANT = 0.82, 0.12  # condensed, forward-leaning headline from the standard bold font
+DEFAULT_BADGE = "THE FULL STORY"
+
+
+def split_title(title):
+    """Split a video title into (headline, subtitle, badge) without inventing words."""
+    text, badge = " ".join(str(title or "").split()), ""
+    match = re.search(r"\s*[(\[]([^()\[\]]{3,32})[)\]]\s*$", text)
+    if match and match.start():
+        badge, text = match.group(1), text[:match.start()]
+    parts = re.split(r"\s*:\s+|\s+[-\u2013\u2014|]\s+", text, maxsplit=1)
+    if len(parts) == 1 and len(text.split()) >= 6:
+        parts = re.split(r"(?<=[,?])\s+", text, maxsplit=1)
+    head = parts[0].strip(" ,.;")
+    subtitle = parts[1].strip(" ,.;") if len(parts) > 1 else ""
+    return head, subtitle, badge
+
+
+def _text_width(text, font):
+    box = font.getbbox(text, stroke_width=_stroke(font))
+    return round((box[2] - box[0]) * SQUEEZE)
+
+
+def _stroke(font):
+    return max(3, getattr(font, "size", 40) // 13)
+
+
+def _greedy_lines(words, font, max_width):
+    lines = []
+    for word in words:
+        joined = f"{lines[-1]} {word}" if lines else word
+        if lines and _text_width(joined, font) <= max_width:
+            lines[-1] = joined
+        else:
+            lines.append(word)
+    return lines
+
+
+def _fit_lines(text, max_width, max_lines, largest, smallest):
+    """Largest font whose wrapped lines fit; every word is always kept."""
+    words = str(text).split()
+    for size in range(largest, smallest - 1, -4):
+        font = _font(size)
+        lines = _greedy_lines(words, font, max_width)
+        if len(lines) <= max_lines and all(_text_width(s, font) <= max_width for s in lines):
+            break
+    # Even out line lengths so a single word is not left alone on the last line.
+    for narrower in range(max_width - 20, max_width // 2, -20):
+        tighter = _greedy_lines(words, font, narrower)
+        if len(tighter) != len(lines) or any(_text_width(s, font) > narrower for s in tighter):
+            break
+        lines, max_width = tighter, narrower
+    return font, lines
+
+
+def _brush(draw, box, color, seed):
+    """A rough hand-painted strip behind the text."""
+    rng = random.Random(seed)
+    left, top, right, bottom = box
+    points = [(x, top + rng.randint(-5, 5)) for x in range(left, right, 46)]
+    points += [(right + rng.randint(-14, 16), y) for y in range(top, bottom, 13)]
+    points += [(x, bottom + rng.randint(-5, 5)) for x in range(right, left, -46)]
+    points += [(left + rng.randint(-16, 14), y) for y in range(bottom, top, -13)]
+    draw.polygon(points, fill=color)
+
+
+def _banner(text, max_width, max_lines, largest, smallest, fill, highlight):
+    """Render one text block on a brush strip. highlight: 'last' line or the 'longest' word."""
+    font, lines = _fit_lines(text, max_width - 90, max_lines, largest, smallest)
+    stroke, step = _stroke(font), round(font.size * 1.14)
+    words = str(text).split()
+    longest = max(words, key=lambda w: len(w.strip("?!.,:'\"")))
+    rows = []
+    for number, line in enumerate(lines):
+        whole = highlight == "last" and len(lines) > 1 and number == len(lines) - 1
+        raw_width = font.getbbox(line, stroke_width=stroke)[2] + stroke * 2
+        row = Image.new("RGBA", (max(1, raw_width), step + stroke * 2), (0, 0, 0, 0))
+        pen, x = ImageDraw.Draw(row), stroke
+        for word in line.split():
+            marked = whole or (word == longest and not (highlight == "last" and len(lines) > 1))
+            pen.text((x, stroke), word, font=font, fill=YELLOW if marked else WHITE,
+                     stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
+            x += pen.textlength(word + " ", font=font)
+        rows.append(row.resize((max(1, round(row.width * SQUEEZE)), row.height),
+                               Image.Resampling.LANCZOS))
+    width = max(r.width for r in rows) + 60
+    height = step * len(rows) + 34
+    layer = Image.new("RGBA", (width + 40, height + 20), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    _brush(draw, (20, 12, width + 20, height + 4), fill, str(text))
+    for number, row in enumerate(rows):
+        layer.alpha_composite(row, (20 + (width - row.width) // 2, 14 + step * number))
+    lean = round(SLANT * layer.height)
+    return layer.transform((layer.width + lean, layer.height), Image.Transform.AFFINE,
+                           (1, SLANT, -lean, 0, 1, 0), Image.Resampling.BICUBIC)
+
+
+def _badge(base, text):
+    font = _font(38)
+    lines = _fit_lines(str(text).upper(), 330, 2, 38, 24)
+    font, rows = lines
+    step = font.size + 8
+    width = max(_text_width(r, font) for r in rows) + 44
+    stamp = Image.new("RGBA", (round(width / SQUEEZE), step * len(rows) + 28), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(stamp)
+    draw.rounded_rectangle((0, 0, stamp.width - 1, stamp.height - 1), radius=10,
+                           fill=BANNER_RED, outline=WHITE, width=5)
+    for number, row in enumerate(rows):
+        x = (stamp.width - draw.textlength(row, font=font)) / 2
+        draw.text((x, 12 + step * number), row, font=font,
+                  fill=YELLOW if number == len(rows) - 1 else WHITE,
+                  stroke_width=2, stroke_fill=(0, 0, 0, 255))
+    stamp = stamp.resize((width, stamp.height), Image.Resampling.LANCZOS)
+    stamp = stamp.rotate(4, Image.Resampling.BICUBIC, expand=True)
+    base.alpha_composite(stamp, (28, H - stamp.height - 24))
+
+
+def _arrow(base, start_y):
+    """Curved arrow from under the headline toward the central subject."""
+    if start_y > 470:
+        return
+    p0, p1, p2 = (1180, start_y + 20), (1175, start_y + 170), (975, start_y + 165)
+    curve = [tuple((1 - s) ** 2 * p0[i] + 2 * (1 - s) * s * p1[i] + s * s * p2[i] for i in (0, 1))
+             for s in (n / 30 for n in range(31))]
+    tip = (p2[0] - 52, p2[1] - 8)
+    head = [tip, (p2[0] + 8, p2[1] - 36), (p2[0] + 18, p2[1] + 32)]
     draw = ImageDraw.Draw(base)
-    words = str(text or "").upper().split()
-    if words:
-        size = 150
-        while True:
-            font = _font(size)
-            lines = _wrap(draw, " ".join(words), font, 720, max_lines=len(words))
-            widest = max(draw.textbbox((0, 0), s, font=font, stroke_width=8)[2] for s in lines)
-            if (len(lines) <= 4 and widest <= 760) or size <= 56:
-                break
-            size -= 6
-        lines = lines[:4]
-        step = size + 14
-        top = (H - step * len(lines)) // 2
-        for i, line in enumerate(lines):
-            color = (255, 221, 40, 255) if i == len(lines) - 1 else (255, 255, 255, 255)
-            draw.text((56, top + i * step), line, font=font, fill=color,
-                      stroke_width=8, stroke_fill=(0, 0, 0, 255))
-    label_font = _font(24)
-    label_width = draw.textbbox((0, 0), "ILLUSTRATION", font=label_font)[2]
-    draw.rectangle((W - label_width - 42, H - 60, W - 18, H - 18), fill=(0, 0, 0, 180))
-    draw.text((W - label_width - 30, H - 54), "ILLUSTRATION", font=label_font, fill=(235, 235, 235, 255))
+    draw.line(curve, fill=WHITE, width=30, joint="curve")
+    draw.polygon(head, fill=WHITE, outline=WHITE, width=9)
+    draw.line(curve, fill=BANNER_RED, width=18, joint="curve")
+    draw.polygon(head, fill=BANNER_RED)
+
+
+def _name_label(draw, name, left, right, top):
+    size = 34
+    font = _font(size)
+    text = str(name).upper()
+    while draw.textbbox((0, 0), text, font=font)[2] > right - left - 24 and size > 18:
+        size -= 2
+        font = _font(size)
+    width = draw.textbbox((0, 0), text, font=font)[2]
+    draw.rectangle((left, top, left + width + 24, top + size + 20), fill=(0, 0, 0, 215))
+    draw.text((left + 12, top + 7), text, font=font, fill=(255, 255, 255, 255))
+
+
+def _portrait_compose(portraits, title):
+    """Title banners on the left, named real photo(s) on the right. Photos are only cropped."""
+    first = portraits[0]["image"]
+    base = _fill(first, (0.5, 0.3)).filter(ImageFilter.GaussianBlur(22))
+    base = ImageEnhance.Brightness(base).enhance(0.38).convert("RGBA")
+    if len(portraits) == 1:
+        width = min(660, max(500, round(H * first.width / first.height)))
+        photo = ImageOps.fit(first, (width, H), Image.Resampling.LANCZOS, centering=(0.5, 0.2))
+        fade = Image.new("L", (width, H), 255)
+        pen = ImageDraw.Draw(fade)
+        for x in range(120):
+            pen.line((x, 0, x, H), fill=round(255 * x / 120))
+        base.paste(photo, (W - width, 0), fade)
+        _name_label(ImageDraw.Draw(base), portraits[0]["name"], W - width + 130, W - 200, H - 90)
+        column = W - width + 40
+    else:
+        draw = ImageDraw.Draw(base)
+        for n, person in enumerate(portraits[:2]):
+            x = 570 + n * 350
+            photo = ImageOps.fit(person["image"], (330, 540), Image.Resampling.LANCZOS,
+                                 centering=(0.5, 0.2))
+            draw.rectangle((x - 5, 65, x + 334, 614), fill=(255, 255, 255, 255))
+            base.paste(photo, (x, 70))
+            _name_label(draw, person["name"], x, x + 330, 556)
+        column = 550
+    head, subtitle, badge = split_title(title)
+    blocks = [_banner(head.upper(), column - 40, 3, 104, 48, BANNER_DARK, "last")] if head else []
+    if subtitle:
+        blocks.append(_banner(subtitle, column - 40, 3, 54, 30, BANNER_RED, "longest"))
+    y = max(8, (H - 90 - sum(b.height for b in blocks)) // 2)
+    for block in blocks:
+        base.alpha_composite(block, (max(0, (column - block.width) // 2), y))
+        y += block.height
+    _badge(base, badge or DEFAULT_BADGE)
     return base.convert("RGB")
 
 
-def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir):
+def _ai_compose(image, title):
+    """Illustration with the title on brush banners, an arrow, a badge and an honest label."""
+    base = _fill(image, (0.5, 0.36))
+    base = ImageEnhance.Color(base).enhance(1.25)
+    base = ImageEnhance.Contrast(base).enhance(1.1).convert("RGBA")
+    head, subtitle, badge = split_title(title)
+    y = 6
+    for text, args in ((head, (1170, 2, 118, 56, BANNER_DARK, "last")),
+                       (subtitle, (1040, 2, 66, 36, BANNER_RED, "longest"))):
+        if text:
+            block = _banner(text, *args)
+            base.alpha_composite(block, (max(0, (W - block.width) // 2), y))
+            y += block.height - 10
+    _arrow(base, y)
+    _badge(base, badge or DEFAULT_BADGE)
+    draw = ImageDraw.Draw(base)
+    label_font = _font(24)
+    label_width = draw.textbbox((0, 0), "ILLUSTRATION", font=label_font)[2]
+    # Left of the bottom-right corner, which YouTube covers with the video duration.
+    left = W - label_width - 230
+    draw.rectangle((left - 12, H - 52, left + label_width + 12, H - 12), fill=(0, 0, 0, 190))
+    draw.text((left, H - 46), "ILLUSTRATION", font=label_font, fill=(235, 235, 235, 255))
+    return base.convert("RGB")
+
+
+def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portraits=None,
+                               real_people=False):
     """Create 8–10 distinct local concepts, rank with a heuristic, QC, and export top 3."""
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     loaded = _open_frames(frames)
@@ -381,10 +565,24 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir):
     for row in eligible:
         if len(chosen) >= 3: break
         if row not in chosen: chosen.append(row)
-    ai = _ai_image(topic, title)
+    credits = []
+    if portraits:
+        try:
+            path = out / "thumb_candidate_portrait.jpg"
+            _portrait_compose(portraits[:2], title or text).save(path, "JPEG", quality=92, optimize=True)
+            row = {"id": len(records) + 1, "concept": "real_portrait", "concept_bn": "আসল মানুষের ছবি",
+                   "frame_index": None, "text_placement": "বাঁ পাশ", "text": text, "path": str(path),
+                   **_evaluate(path, ctx, text, title, "real_portrait")}
+            records.append(row)
+            chosen = [row] + chosen[:2]
+            credits = [p["credit"] for p in portraits[:2]]
+        except Exception as exc:
+            print(f"portrait thumbnail unavailable ({type(exc).__name__})")
+    # With a real photo available, no invented picture may replace it in a later thumbnail swap.
+    ai = None if credits else _ai_image(topic, title, no_people=real_people)
     if ai is not None:
         path = out / "thumb_candidate_ai.jpg"
-        _ai_compose(ai, text).save(path, "JPEG", quality=92, optimize=True)
+        _ai_compose(ai, title or text).save(path, "JPEG", quality=92, optimize=True)
         row = {"id": len(records) + 1, "concept": "ai_illustration", "concept_bn": "AI illustration",
                "frame_index": None, "text_placement": "বাঁ পাশ", "text": text, "path": str(path),
                **_evaluate(path, ctx, text, title, "ai_illustration")}
@@ -401,7 +599,7 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir):
                                    "স্থানীয় rendered footage frame ব্যবহার করা হয়েছে; generative image model ব্যবহার করা হয়নি।"),
               "candidate_count": len(records), "duplicate_source_frames": duplicate_frames,
               "selected": [x["id"] for x in chosen],
-              "candidates": records, "exports": [str(x) for x in exports]}
+              "candidates": records, "exports": [str(x) for x in exports], "credits": credits}
     (out / "thumbnail_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"exports": exports, "report": report}
 

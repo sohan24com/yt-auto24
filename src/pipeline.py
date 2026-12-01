@@ -9,6 +9,7 @@ from . import quality, story as STORY
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
+from . import portrait as PT
 
 CHECKPOINT_VERSION = 3
 SHORT_RETRY_LIMIT = 3
@@ -816,10 +817,19 @@ def main():
         frame_info = []
         for frame, index in zip(frame_paths, picks):
             frame_info.append({"path": frame, "scene": shot_scenes[index]})
+        try:
+            portraits, real_people = PT.find_portraits(topic, scenes)
+        except Exception as exc:
+            print("thumbnail portraits unavailable:", type(exc).__name__)
+            portraits, real_people = [], True
         thumbnail_package = TH.generate_thumbnail_package(
-            frame_info, scenes, {**topic, "topic": topic.get("topic", "")}, meta, wd)
+            frame_info, scenes, {**topic, "topic": topic.get("topic", "")}, meta, wd,
+            portraits=portraits, real_people=real_people)
         thumbs = thumbnail_package["exports"]
         thumb_report = thumbnail_package["report"]
+        if thumb_report.get("credits"):
+            block = ("\n\nTHUMBNAIL PHOTOS:\n" + "\n".join(thumb_report["credits"]))[:1200]
+            meta["description"] = meta["description"][:4900 - len(block)] + block
         thumb_candidates = {item["id"]: item for item in thumb_report.get("candidates", [])}
         selected_thumbs = [thumb_candidates[i] for i in thumb_report.get("selected", [])
                            if i in thumb_candidates]
