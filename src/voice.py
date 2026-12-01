@@ -160,6 +160,62 @@ def _to_wav(src, wav):
                     "-af", f"apad=pad_dur={PAUSE}", str(wav)], check=True, capture_output=True)
 
 
+def _join(wd, wavs):
+    lst = wd / "voices.txt"
+    lst.write_text("".join(f"file '{w.name}'\n" for w in wavs))
+    out = wd / "voice.wav"
+    subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)],
+                   check=True, capture_output=True)
+    return out
+
+
+# Largest tempo changes that still sound natural.
+MIN_TEMPO, MAX_TEMPO = 0.88, 1.15
+
+
+def fit_timing(wd, durations):
+    """Nudge the speed (not the pitch) of scenes that narrowly miss the timing gate.
+
+    Uses the same per-scene windows as story.validate_timing. Scenes that would need
+    a larger change are left alone, so the gate still rejects them.
+    Returns (durations, changed).
+    """
+    wd = Path(wd)
+    t = cfg().get("story", {})
+    durs = [float(value) for value in durations]
+    count, changed = len(durs), False
+    wavs = [wd / f"v{i:02d}.wav" for i in range(count)]
+    if not all(w.is_file() for w in wavs):
+        return durs, False
+    for i, dur in enumerate(durs):
+        if i == 0:
+            low, high = 0.0, float(t.get("hook_max_seconds", 5))
+        elif i == count - 1:
+            low, high = float(t.get("min_outro_seconds", 5)), float(t.get("max_outro_seconds", 20))
+        else:
+            low = float(t.get("scene_17_min_seconds", 10) if i == 16
+                        else t.get("min_progression_seconds", 20))
+            high = float(t.get("max_progression_seconds", 45))
+        if dur <= 0 or low <= dur <= high:
+            continue
+        margin = min(0.5, high * 0.04)
+        target = high - margin if dur > high else low + margin
+        tempo = min(max(dur / target, MIN_TEMPO), MAX_TEMPO)
+        if not low <= dur / tempo <= high - 0.05:
+            print(f"voice fit: scene {i + 1} is {dur:.2f}s, too far from {low:.0f}-{high:.0f}s to adjust")
+            continue
+        fitted = wd / f"v{i:02d}.fit.wav"
+        subprocess.run(["ffmpeg", "-y", "-i", str(wavs[i]), "-af", f"atempo={tempo:.4f}",
+                        "-ar", "44100", "-ac", "2", str(fitted)], check=True, capture_output=True)
+        fitted.replace(wavs[i])
+        durs[i] = probe(wavs[i])
+        changed = True
+        print(f"voice fit: scene {i + 1} {dur:.2f}s -> {durs[i]:.2f}s (speed x{tempo:.2f})")
+    if changed:
+        _join(wd, wavs)
+    return durs, changed
+
+
 def build_voice(scenes, wd):
     """Returns (voice.wav, [scene durations incl. pause], engine name)."""
     wd = Path(wd)
@@ -183,11 +239,7 @@ def build_voice(scenes, wd):
                 _to_wav(src, wav)
                 wavs.append(wav)
                 durs.append(probe(wav))
-            lst = wd / "voices.txt"
-            lst.write_text("".join(f"file '{w.name}'\n" for w in wavs))
-            out = wd / "voice.wav"
-            subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)],
-                           check=True, capture_output=True)
+            out = _join(wd, wavs)
             print(f"voice engine: {engine}")
             return out, durs, engine
         except Exception as e:

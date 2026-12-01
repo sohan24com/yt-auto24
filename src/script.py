@@ -5,8 +5,8 @@ def words(scenes):
     return sum(len(s["narration"].split()) for s in scenes)
 
 
-# About 44 seconds of speech: stays inside the 45-second per-scene timing gate.
-SCENE_WORD_CAP = 92
+# Slow, somber narration runs near two words per second; keep scenes close to 45 seconds.
+SCENE_WORD_CAP = 88
 SCENE_WORD_SLACK = 6  # lets a slightly long sentence through instead of losing it
 
 
@@ -38,7 +38,7 @@ def expand_script(topic, script):
     rooms = {}
     for index in range(1, len(scenes) - 1):
         room = SCENE_WORD_CAP - len(scenes[index]["narration"].split())
-        if room >= 12:
+        if room >= 8:
             rooms[index] = room
     if need <= 0 or not rooms:
         return script

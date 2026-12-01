@@ -387,6 +387,15 @@ def build_once(wd, validation_feedback=None):
         voice_wav, durs, engine = V.build_voice(scenes, wd)
         state["voice"] = {"durations": durs, "engine": engine}
         _save_state(wd, state)
+    durs, refitted = V.fit_timing(wd, durs)
+    if refitted:
+        voice_wav = wd / "voice.wav"
+        state["voice"] = {"durations": durs, "engine": engine}
+        state.pop("geometry", None)
+        state.pop("assets", None)
+        for artifact in ("final.mp4", "audio_report.json", "subs.ass"):
+            (wd / artifact).unlink(missing_ok=True)
+        _save_state(wd, state)
     total = sum(durs)
     print(f"voice {total:.0f}s ({engine})")
     limits = cfg()["video"]
