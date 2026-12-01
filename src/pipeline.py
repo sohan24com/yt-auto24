@@ -8,6 +8,7 @@ from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
+from . import vision as VISION
 
 CHECKPOINT_VERSION = 3
 SHORT_RETRY_LIMIT = 3
@@ -462,6 +463,38 @@ def build_once(wd, validation_feedback=None):
             asset_index += 1
         assets.append(row)
         print(f"scene {si + 1}/{len(scenes)} footage ready", flush=True)
+    # Optional picture-versus-narration check; any failure keeps the footage above.
+    positions = [(si, bi) for si, plan in enumerate(plans) for bi in range(len(plan))]
+
+    def regather(index, bad_assets):
+        si, bi = positions[index]
+        for bad in bad_assets:
+            keys = [bad.get("asset_id", ""), Path(bad.get("path", "")).stem, bad.get("content_hash", "")]
+            keys = [str(key) for key in keys if key]
+            rejected_assets.update(keys)
+            used.update(keys)
+        before = set(F.credits)
+        q, alt = queries[si][bi]
+        new = F.gather_shot(q, alt, beats_[si][bi], script.get("setting") or "", used, wd, wiki,
+                            total_shots=n_shots, rejected=rejected_assets)
+        if str(new.get("source", "")).startswith("Generated"):
+            F.credits.intersection_update(before)   # an unused card must not be credited
+        return new
+
+    def replaced(index):
+        (wd / f"shot{index:04d}.mp4").unlink(missing_ok=True)
+        (wd / "final.mp4").unlink(missing_ok=True)
+
+    try:
+        VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+                              topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+    except Exception as exc:
+        print(f"vision check skipped after an internal error ({type(exc).__name__})")
+    cursor = iter(flat)
+    assets = [[next(cursor) for _ in plan] for plan in plans]
+    state["assets"] = [_asset_to_json(a) for a in flat]
+    state["rejected_assets"] = sorted(rejected_assets)
+    _save_state(wd, state)
     all_assets = [a for sc in assets for a in sc]
     reuse = sum(a["reused"] for a in all_assets) / len(all_assets)
     script["_asset_manifest"] = manifest_rows(all_assets)
