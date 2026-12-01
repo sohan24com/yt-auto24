@@ -1,0 +1,182 @@
+import asyncio, json, sys, tempfile, unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PIL import Image
+
+from src import footage, illustrate, script as S, voice
+
+
+def _scene(text):
+    return {"narration": text, "title": "t"}
+
+
+def _times(words, step=0.4, gap_after=()):
+    out, t = [], 0.0
+    for i, _ in enumerate(words):
+        out.append((t, t + step - 0.05))
+        t += step + (0.3 if i in gap_after else 0.0)
+    return out
+
+
+class WordTimingTests(unittest.TestCase):
+    def test_edge_stream_collects_word_boundaries(self):
+        class Comm:
+            def __init__(self, *a, **k):
+                assert k.get("boundary") == "WordBoundary"
+
+            async def stream(self):
+                yield {"type": "audio", "data": b"abc"}
+                yield {"type": "WordBoundary", "offset": 5_000_000, "duration": 2_000_000, "text": "Hello"}
+                yield {"type": "WordBoundary", "offset": 9_000_000, "duration": 3_000_000, "text": "world"}
+
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(sys.modules, {"edge_tts": SimpleNamespace(Communicate=Comm)}):
+            out = Path(tmp) / "a.src"
+            words = asyncio.run(voice._edge_stream("Hello world", "v", "+0%", "+0Hz", "+0%", str(out)))
+            self.assertEqual(out.read_bytes(), b"abc")
+            self.assertEqual([w[2] for w in words], ["Hello", "world"])
+            self.assertAlmostEqual(words[1][0], 0.9)
+
+    def test_word_times_match_script_words_ignoring_punctuation(self):
+        scene = _scene("In 1939, Germany invaded Poland. Britain declared war.")
+        spoken = [[0.1 * i, 0.1 * i + 0.08, w] for i, w in
+                  enumerate(["In", "1939", "Germany", "invaded", "Poland", "Britain", "declared", "war"])]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "v00.src.words.json").write_text(json.dumps(spoken))
+            got = voice.word_times(tmp, [scene])[0]
+        self.assertEqual(len(got), 8)
+        self.assertAlmostEqual(got[4][0], 0.4)
+
+    def test_word_times_none_when_unmatched_or_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(voice.word_times(tmp, [_scene("a b c")]), [None])
+            Path(tmp, "v00.src.words.json").write_text(json.dumps([[0, 1, "zzz"]]))
+            self.assertEqual(voice.word_times(tmp, [_scene("a b c d e")]), [None])
+
+    def test_rescale_words(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp, "v00.src.words.json")
+            f.write_text(json.dumps([[1.0, 2.0, "a"]]))
+            voice._rescale_words(tmp, 0, 0.5)
+            self.assertEqual(json.loads(f.read_text()), [[0.5, 1.0, "a"]])
+
+
+class SnapPlanTests(unittest.TestCase):
+    def test_cut_moves_to_sentence_end_and_beats_are_exact(self):
+        text = "The army marched north. Winter came early. Soldiers froze in the snow. Supplies ran out."
+        words = text.split()
+        wt = _times(words, 0.5, gap_after=(3, 6))     # pauses after 'north.' and 'early.'
+        dur = wt[-1][1] + 0.4
+        plan = [4.1, round(dur - 4.1, 3)]
+        plans, beats = S.snap_plans([_scene(text)], [dur], [plan], [wt])
+        self.assertEqual(len(plans[0]), 2)
+        self.assertAlmostEqual(sum(plans[0]), dur, places=2)
+        self.assertEqual(" ".join(beats[0]), text)
+        self.assertTrue(beats[0][0].endswith((".", ",")))
+        self.assertGreaterEqual(min(plans[0]), 1.6)
+
+    def test_scene_without_timings_keeps_proportional_split(self):
+        text = "one two three four five six seven eight nine ten"
+        plans, beats = S.snap_plans([_scene(text)], [10.0], [[5.0, 5.0]], [None])
+        self.assertEqual(plans, [[5.0, 5.0]])
+        self.assertEqual(" ".join(beats[0]), text)
+
+
+class IllustrationTests(unittest.TestCase):
+    def _asset(self, **kw):
+        base = {"source": "Pexels", "match_score": 1, "reused": False}
+        base.update(kw)
+        return base
+
+    def test_is_weak(self):
+        self.assertTrue(illustrate.is_weak(self._asset(is_context_fallback=True, source="Generated context card")))
+        self.assertTrue(illustrate.is_weak(self._asset(reused=True)))
+        self.assertTrue(illustrate.is_weak(self._asset(vision_score=1)))
+        self.assertFalse(illustrate.is_weak(self._asset(vision_score=3)))
+        self.assertFalse(illustrate.is_weak(self._asset(match_score=3)))
+        self.assertFalse(illustrate.is_weak(self._asset(source="Generated timeline graphics")))
+        self.assertFalse(illustrate.is_weak(self._asset(is_illustration=True, vision_score=0)))
+
+    def test_prompt_forbids_text_and_real_faces(self):
+        p = illustrate.build_prompt("tanks crossing a frozen river", "Eastern Front 1941")
+        self.assertIn("No text", p)
+        self.assertIn("No recognizable real person", p)
+        self.assertIn("Eastern Front 1941", p)
+
+    def _fake_generate(self, prompt, dest, state, **kw):
+        state.calls += 1
+        Image.new("RGB", (64, 64), (90, 40, 20)).save(dest)
+        return True
+
+    def test_fill_weak_replaces_cards_and_respects_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            flat = [self._asset(is_context_fallback=True, source="Generated context card") for _ in range(5)]
+            flat.append(self._asset(match_score=3))
+            done = []
+            with patch.object(illustrate, "generate", self._fake_generate):
+                n = illustrate.fill_weak(flat, ["b"] * 6, ["d%d" % i for i in range(6)], tmp, "set",
+                                         done.append, verifier=None, cap=3)
+            self.assertEqual(n, 3)
+            self.assertEqual(done, [0, 1, 2])
+            self.assertTrue(flat[0]["is_illustration"])
+            self.assertEqual(flat[0]["license_status"], "original_generated")
+            self.assertFalse(flat[5].get("is_illustration"))
+
+    def test_fill_weak_keeps_real_clip_when_illustration_scores_no_better(self):
+        class V:
+            enabled = True
+
+            def check(self, items):
+                return {items[0][0]: 2}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            flat = [self._asset(vision_score=1)]
+            with patch.object(illustrate, "generate", self._fake_generate):
+                n = illustrate.fill_weak(flat, ["b"], ["d"], tmp, "s", lambda i: None, verifier=V(), cap=5)
+            self.assertEqual(n, 1)          # 2 > 1 and passes
+            flat = [self._asset(vision_score=2)]
+            flat[0]["vision_score"] = 1
+            class V2(V):
+                def check(self, items):
+                    return {items[0][0]: 1}
+            with patch.object(illustrate, "generate", self._fake_generate):
+                n = illustrate.fill_weak(flat, ["b"], ["d"], tmp + "/", "s", lambda i: None, verifier=V2(), cap=5)
+            self.assertEqual(n, 0)
+            self.assertFalse(flat[0].get("is_illustration"))
+
+    def test_quota_error_stops_the_pass(self):
+        class R:
+            status_code = 429
+
+        state = illustrate.State(10)
+        with patch.object(illustrate.requests, "post", return_value=R()) as post:
+            ok = illustrate.generate("p", "/tmp/x.jpg", state, token="t", account="a")
+            self.assertFalse(ok)
+            self.assertTrue(state.stopped)
+            self.assertFalse(illustrate.generate("p", "/tmp/x.jpg", state, token="t", account="a"))
+            self.assertEqual(post.call_count, 1)
+
+
+class NamedSubjectTests(unittest.TestCase):
+    def test_real_subject_needs_title_to_contain_the_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "w.jpg")
+            Image.new("RGB", (64, 64), (50, 60, 70)).save(p)
+            good = {"path": p, "asset_id": "commons-1", "title_words": footage._words("Battle of Stalingrad 1942 ruins"),
+                    "words": footage._words("Battle Stalingrad ruins"), "credit": "c", "source_url": "u",
+                    "license": "Public domain", "license_url": "", "license_status": "allowed_public_domain"}
+            bad = dict(good, asset_id="commons-2", title_words=footage._words("Volga river sunset"))
+            footage.reset()
+            with patch.object(footage, "_commons_photos", return_value=[bad]):
+                self.assertIsNone(footage._real_subject("Battle of Stalingrad", set(), set(), tmp))
+            with patch.object(footage, "_commons_photos", return_value=[bad, good]):
+                hit = footage._real_subject("Battle of Stalingrad", set(), set(), tmp)
+            self.assertEqual(hit["asset_id"], "commons-1")
+            self.assertGreaterEqual(hit["match_score"], 2)
+            self.assertEqual(hit["license_status"], "allowed_public_domain")
+
+
+if __name__ == "__main__":
+    unittest.main()
