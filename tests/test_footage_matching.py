@@ -513,3 +513,19 @@ class DamagedImageTests(unittest.TestCase):
             with patch.object(edit, "run", side_effect=lambda cmd: calls.append(cmd)):
                 edit.render_shot({"path": bad, "kind": "image"}, 1.0, out, 0, punch=False)
             self.assertTrue(calls and calls[0][3].endswith(".fallback.png"))
+
+
+class OpenRouterKeysTests(unittest.TestCase):
+    def test_second_key_used_when_first_fails(self):
+        from src import common
+        seen = []
+
+        def fake_one(key, *a, **k):
+            seen.append(key)
+            if key == "k1":
+                raise common.OpenRouterUnavailableError("429")
+            return {"ok": True}
+        with patch.dict(os.environ, {"OPENROUTER_API_KEY": "k1", "OPENROUTER_API_KEY_2": "k2"}), \
+                patch.object(common, "_openrouter_one", fake_one):
+            self.assertEqual(common._openrouter("p"), {"ok": True})
+        self.assertEqual(seen, ["k1", "k2"])
