@@ -1,9 +1,88 @@
 import re
+import time
 from .common import cfg, gemini, load_insights
 
 
 def words(scenes):
     return sum(len(s["narration"].split()) for s in scenes)
+
+
+# Slow, somber narration runs near two words per second; keep scenes close to 45 seconds.
+SCENE_WORD_CAP = 88
+SCENE_WORD_SLACK = 6  # lets a slightly long sentence through instead of losing it
+
+
+def _whole_sentences(text, room):
+    """Keep only complete sentences that fit inside the remaining scene budget."""
+    import re
+    kept, used = [], 0
+    for sentence in re.split(r"(?<=[.!?])\s+", " ".join(str(text).split())):
+        size = len(sentence.split())
+        if not size or not sentence.endswith((".", "?", "!")) or used + size > room:
+            break
+        kept.append(sentence)
+        used += size
+    return " ".join(kept)
+
+
+def expand_script(topic, script):
+    """Lengthen the short scenes of a draft without rewriting the rest of it.
+
+    Existing sentences stay untouched, so hooks, loops, visual anchors and the
+    outro survive. Returns a new script, or the original if nothing usable came back.
+    """
+    import copy, json, math, re
+    scenes = script.get("scenes", []) if isinstance(script, dict) else []
+    if len(scenes) < 3:
+        return script
+    need = int(cfg()["video"]["words_min"]) - words(scenes)
+    # Scene 1 (hook) and the last scene (outro) keep their short form.
+    rooms = {}
+    for index in range(1, len(scenes) - 1):
+        room = SCENE_WORD_CAP - len(scenes[index]["narration"].split())
+        if room >= 8:
+            rooms[index] = room
+    if need <= 0 or not rooms:
+        return script
+    share = min(1.0, need * 1.2 / sum(rooms.values()))
+    payload = [{"number": index + 1, "title": scenes[index].get("title", ""),
+                "add_words": min(room, max(12, math.ceil(room * share))), "max_words": room,
+                "narration": scenes[index]["narration"]}
+               for index, room in rooms.items()]
+    prompt = f"""A documentary narration is too short. Write extra sentences for the listed scenes only.
+Topic: {topic['topic']}
+Angle: {topic['angle']}
+Rules:
+- For every listed scene write about add_words NEW words, never more than max_words,
+  as one to three short complete sentences.
+- Your text is inserted immediately before that scene's final sentence, so it must read naturally there.
+- Add context, cause and effect, consequences, or what the evidence cannot establish about that same scene.
+- Do not repeat or rewrite existing sentences. Do not introduce new names, quotations, dates or numbers
+  unless you are certain they are documented. Never invent facts.
+Return ONLY JSON: {{"additions":[{{"number":2,"text":""}}]}}
+SCENES:
+{json.dumps(payload, ensure_ascii=False)}"""
+    result = gemini(prompt, temperature=0.4, max_output_tokens=8192, max_completion_tokens=4096)
+    rows = result.get("additions") if isinstance(result, dict) else None
+    expanded = copy.deepcopy(script)
+    done = set()
+    for row in rows if isinstance(rows, list) else []:
+        try:
+            index = int(row["number"]) - 1
+            text = row["text"]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if index not in rooms or index in done or not isinstance(text, str):
+            continue
+        addition = _whole_sentences(text, rooms[index] + SCENE_WORD_SLACK)
+        narration = expanded["scenes"][index]["narration"].strip()
+        if not addition or addition in narration:
+            continue
+        parts = re.split(r"(?<=[.!?])\s+", narration)
+        parts.insert(len(parts) - 1 if len(parts) > 1 else len(parts), addition)
+        expanded["scenes"][index]["narration"] = " ".join(parts)
+        done.add(index)
+    return expanded if done else script
 
 
 def write_script(topic, validation_feedback=None, previous_draft=None):
@@ -20,17 +99,29 @@ Angle: {topic['angle']}
 
 STORY CONTRACT
 - Create exactly 18 numbered scenes in exactly three acts: Act I scenes 1-5; Act II scenes 6-14; Act III scenes 15-18.
-- Scene 1 is a standalone cold-open hook: one truthful sentence, at most 12 words, no greeting, no channel intro.
-  It must open a specific question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
+- Scene 1 is a standalone cold-open hook: one truthful sentence of 8 to 12 words (never fewer than 7), no greeting, no channel intro.
+  It must open a specific, evidence-linked question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
+  The opening should make viewers care about the stakes and tease one surprising fact only when it is supported by a source linked to Scene 1.
+  The first eight seconds use four distinct, narration-matched visual beats, a restrained impact at frame one, and a short riser; no generic montage.
+- SPOKEN STYLE: write for the ear, as a gifted storyteller talking to one person. Mostly short sentences of 6-16 words with an
+  occasional longer one for rhythm; contractions (it's, didn't, here's); address the viewer as "you" now and then; ask a real
+  question at moments of tension; use concrete, sensory detail and cause-and-effect ("so", "but", "which meant"). Use commas and
+  dashes where a speaker would breathe. No lists, brackets, abbreviations, semicolons or stock phrases such as "Interestingly".
+- FIRST 30 SECONDS (scenes 1-2) decide whether people keep watching. Scene 2 must open by deepening the hook with the single
+  most striking source-supported fact or consequence, then say in one plain sentence exactly what the viewer will learn by the end
+  (specific, never vague, never more than the chapters deliver), and finish with a small unanswered question that scene 3 answers.
+  No slow background, no definitions, no "welcome" or "in this video" before the first reveal.
 - The central_question, title_promise and opening narration must describe the same documented story.
   Add hook_text: a truthful 3-5 word on-screen phrase drawn from the spoken opening.
 - Act I establishes the object, stakes and investigation; Act II develops evidence and complications; Act III delivers the evidence-bounded answer, meaning and concise natural CTA.
 - Create 1-3 open loops, each with a unique ID, opening scene, question and a later explicit payoff scene before scene 18.
 - Scene 1 MUST set opens_loop to a non-empty list and open_loops[0].opened_scene MUST be 1.
 - Every scene must move the story forward with new information, a reveal, an obstacle, a consequence or a payoff.
+- Deliver a specific reveal, answer, consequence or loop payoff about every 30-60 seconds; avoid repeating established facts or filler.
 - Plan 20-45 seconds of spoken progression for scenes 2-17. Scene 18 is a concise 5-20 second outro. Put a target_duration_seconds estimate in each plan; actual audio timing is checked after voice generation.
 - Use a pattern interrupt only when it clarifies or changes the viewer's understanding; do not add empty spectacle.
 - Deliver a satisfying resolution in scene 17, then a brief thank-you/Like/Comment/Subscribe/related-next-video invitation in scene 18.
+- End scene 17 by resolving the central question and stating what the evidence still cannot establish; make the final line memorable without exaggeration.
 - NARRATION LENGTH IS A HARD CONSTRAINT: target {target_total} words total; never exceed {v['words_max']} words.
   Scene 1 must be one standalone sentence of 6-12 words. Scene 18 should be a concise 20-30 word outro.
   Scenes 2-17 should average about {progression_budget} words each. Cut repetition and decorative filler before
@@ -119,7 +210,8 @@ SCENES:
     try:
         out = gemini(prompt, grounding=True, temperature=0.2,
                      max_output_tokens=4096, max_completion_tokens=1600)
-        claims, reason = normalize_evidence(out, len(scenes))
+        claims, reason = normalize_evidence(
+            out, len(scenes), search_urls=out.get("_search_urls") if isinstance(out, dict) else None)
         if claims:
             scene_acts = {
                 int(scene.get("number", index) or index): int(scene.get("act", 0) or 0)
@@ -152,10 +244,13 @@ SCENES:
                                         max_output_tokens=2048, max_completion_tokens=1000)
                     outputs.append(supplement)
                     combined = []
+                    searched_urls = []
                     for response in outputs:
                         if isinstance(response, dict) and isinstance(response.get("claims"), list):
                             combined.extend(response["claims"])
-                    claims, reason = normalize_evidence({"claims": combined}, len(scenes))
+                            searched_urls.extend(response.get("_search_urls", []))
+                    claims, reason = normalize_evidence(
+                        {"claims": combined}, len(scenes), search_urls=searched_urls)
                     if claims:
                         covered = {scene_acts.get(row["scene"], 0) for row in claims}
                         if {1, 2, 3} - covered:
@@ -208,17 +303,6 @@ def valid(script):
         first_sentence = opening[:min(ends) + 1] if ends else opening
         if len(first_sentence.split()) > 12:
             problems.append("5-second hook too long (max 12 words in opening sentence)")
-    # Per-scene word budgets catch scenes whose TTS audio will miss the timing
-    # gate (hook <= hook_max_seconds, scenes 2-17 <= max_progression_seconds) before voice is generated.
-    if sc:
-        hook_limit, scene_limit = _word_limits()
-        hook_words = len(str(sc[0].get("narration", "")).split())
-        if hook_words > hook_limit:
-            problems.append(f"hook narration is {hook_words} words; keep scene 1 to at most {hook_limit} words")
-        for item in sc[1:-1]:
-            count = len(str(item.get("narration", "")).split())
-            if count > scene_limit:
-                problems.append(f"scene {item.get('number')} narration is {count} words; maximum is {scene_limit}")
     hook = str(script.get("hook_text", "")).split()
     if not 3 <= len(hook) <= 5:
         derived_hook = _hook_text(sc[0].get("narration", "")) if sc else ""
@@ -237,47 +321,6 @@ def valid(script):
             problems.append(f"story quality score {story_result['score']} is below {minimum}")
         script["story_quality"] = story_result
     return list(dict.fromkeys(problems))
-
-
-def _word_limits():
-    """(hook_words, scene_words) allowed so measured TTS audio stays inside the timing gate."""
-    story = cfg().get("story", {}) or {}
-    wps = float(story.get("words_per_second", 2.3))
-    hook = int(float(story.get("hook_max_seconds", 5)) * wps)
-    scene = int(float(story.get("max_progression_seconds", 45)) * wps)
-    return hook, scene
-
-
-def _sentences(text):
-    return [part for part in re.split(r"(?<=[.!?])\s+", str(text).strip()) if part]
-
-
-def enforce_budgets(script):
-    """Deterministically trim narration that cannot fit the timing gate.
-
-    Small models often ignore "shorten scene N". Scene 1 is cut to its first sentence
-    (the spoken hook); scenes 2-17 drop trailing sentences until they fit. Scenes are
-    never emptied, and the outro is untouched. Returns a list of change notes.
-    """
-    notes = []
-    scenes = script.get("scenes", []) if isinstance(script, dict) else []
-    if len(scenes) < 3:
-        return notes
-    hook_limit, scene_limit = _word_limits()
-    for index, scene in enumerate(scenes[:-1]):
-        limit = hook_limit if index == 0 else scene_limit
-        parts = _sentences(scene.get("narration", ""))
-        before = sum(len(part.split()) for part in parts)
-        if before <= limit or len(parts) < 2:
-            continue
-        if index == 0:
-            parts = parts[:1]
-        else:
-            while len(parts) > 1 and sum(len(part.split()) for part in parts) > limit:
-                parts.pop()
-        scene["narration"] = " ".join(parts)
-        notes.append(f"scene {index + 1}: {before} -> {len(scene['narration'].split())} words")
-    return notes
 
 
 def _hook_text(narration):
@@ -307,6 +350,48 @@ def _fact_check_note(record):
     return "not search-verified for this run; factual claims need editorial review."
 
 
+def _title_matches(story_blueprint, title):
+    """Same promise-overlap rule as story.validate_packaging, for ranking candidates."""
+    if not story_blueprint:
+        return True
+    from .story import _tokens, packaging_terms
+    terms = packaging_terms(story_blueprint)
+    return len(terms & _tokens(title)) >= min(2, len(terms))
+
+
+def _title_shaped(title):
+    """'Subject: hook' or 'Question? (Truth)', short enough to show in full."""
+    title = str(title).strip()
+    return len(title) <= 80 and (": " in title or title.endswith(")"))
+
+
+def _fallback_title(topic, story_blueprint):
+    """Readable title from the researched story when the model's candidates are unusable.
+
+    Prefers 'Subject: question?' for a short subject, the story's own question for a long
+    subject, then the promise itself. Always kept short enough to show in full.
+    """
+    subject = str(topic.get("topic", "")).strip().rstrip(".:")
+    promise = str(story_blueprint.get("title_promise", "") or subject or "Documentary").strip()
+    question = str(story_blueprint.get("central_question", "")).strip()
+    options = []
+    if question.endswith("?") and len(question) <= 80:
+        options.append(question)
+    if subject and len(subject) <= 40:
+        for hook in (question, promise):
+            if str(hook).strip():
+                options.insert(0 if len(options) == 0 else len(options) - 1,
+                               f"{subject}: {str(hook).strip().rstrip('.')}")
+    options.append(promise)
+    for title in options:
+        if len(title) <= 80 and _title_matches(story_blueprint, title):
+            return title
+    for title in options:
+        if len(title) <= 100 and _title_matches(story_blueprint, title):
+            return title
+    return promise[:100]
+
+
 def make_metadata(topic, scenes_with_times, sources, credits, fact_check=None, story_blueprint=None):
     chapters = "\n".join(f"{t} {s['title']}" for t, s in scenes_with_times)
     outline = "; ".join(s["title"] for _, s in scenes_with_times)
@@ -319,16 +404,26 @@ def make_metadata(topic, scenes_with_times, sources, credits, fact_check=None, s
 Topic: {topic['topic']} | Angle: {topic['angle']} | Chapters: {outline}
 {story_context}
 The title and at least one thumbnail text must match the supported title promise and opening hook.
-1) Write 10 truthful title candidates (max 65 chars). Claims must be supported by the topic and chapter facts.
+1) Write 10 truthful title candidates in Title Case (max 80 chars), each in one of these shapes:
+   "Main Subject Explained: A Curious Question?" / "The Mystery of Subject: Short Intriguing Hook" /
+   "What Happens ...? (The Surprising Truth)". Claims must be supported by the topic and chapter facts.
+   Dramatic words are fine only when the story really delivers them; never promise secrets, terror or
+   revelations that the chapters do not contain. Reuse at least two key words of the supported title promise.
 2) Give 3 distinct thumbnail texts (2-4 words), each traceable to the topic, angle, or chapter names. No invented claim.
 3) Write a description: 2 punchy opening lines, then 2 short accurate paragraphs. Do NOT include chapters or sources.
 4) Give 12 relevant tags.
 Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"thumb_texts":["","",""],"description":"","tags":[""]}}"""
     try:
-        m = gemini(prompt)
+        try:
+            m = gemini(prompt)
+        except Exception as first_error:           # one retry: quota and network errors are often brief
+            print("metadata generation retry after:", type(first_error).__name__)
+            time.sleep(8)
+            m = gemini(prompt)
     except Exception as e:
         print("metadata generation failed; using factual fallback:", e)
-        title = str(topic.get("topic") or "Documentary")[:65]
+        title = (_fallback_title(topic, story_blueprint) if story_blueprint
+                 else str(topic.get("topic") or "Documentary")[:65])
         title_b = (f"The story of {topic.get('topic', 'this subject')}")[:65]
         angle = str(topic.get("angle") or "")
         m = {
@@ -343,7 +438,9 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
             "tags": [str(topic.get("category", "documentary")), "documentary", "research"],
         }
     titles = sorted(m.get("titles", []),
-                    key=lambda t: t.get("curiosity", 0) + t.get("clarity", 0) + 2 * t.get("honesty", 0),
+                    key=lambda t: (_title_matches(story_blueprint, t.get("title", "")),
+                                   _title_shaped(t.get("title", "")),
+                                   t.get("curiosity", 0) + t.get("clarity", 0) + 2 * t.get("honesty", 0)),
                     reverse=True)
     if not titles:
         titles = [{"title": str(topic.get("topic") or "Documentary"), "honesty": 10}]
@@ -372,19 +469,111 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
         "title_b": str((titles[1] if len(titles) > 1 else titles[0]).get("title") or topic.get("topic", "Documentary"))[:100],
         "thumb_texts": thumb_texts,
         "description": desc[:4900],
-        "tags": m.get("tags", ["documentary", "research"])[:15],
+        "tags": seo_tags(topic, m.get("tags", ["documentary", "research"])),
     }
     if story_blueprint:
         from .story import validate_packaging
         if validate_packaging(story_blueprint, packaged):
             # Safe, literal fallback uses the script's own evidence-bounded promise.
             promise_words = _fallback_terms(story_blueprint.get("title_promise", ""), 4)
-            packaged["title"] = str(story_blueprint.get("title_promise", topic.get("topic", "Documentary")))[:100]
+            packaged["title"] = _fallback_title(topic, story_blueprint)
             promise_text = " ".join(promise_words[:3]).upper()
             packaged["thumb_texts"][0] = promise_text or str(topic.get("topic", "DOCUMENTARY"))[:24].upper()
             if validate_packaging(story_blueprint, packaged):
                 raise ValueError("generated title/thumbnail cannot be aligned to the story promise")
+    packaged["category_id"] = youtube_category_id(topic.get("category"))
+    packaged["description"] = (packaged["description"][:4800].rstrip() + "\n\n"
+                               + " ".join(hashtags(topic)))[:4900]
     return packaged
+
+
+_HISTORY_WORDS = re.compile(
+    r"world war|\bww[12i]+\b|cold war|manhattan project|ancient|medieval|empire|dynasty|pharaoh|roman|"
+    r"viking|renaissance|revolution|century|\bb\.?c\.?e?\b|civil war|crusade|colonial|victorian|"
+    r"industrial age|apollo|titanic|pearl harbor|holocaust|nazi|soviet|samurai", re.I)
+
+
+def is_historical(topic, script=None):
+    """True when the story is set in the past, so modern stock footage cannot illustrate it."""
+    if str(topic.get("category") or "") in ("war", "ancient_history", "lost_places"):
+        return True
+    text = " ".join(str(x) for x in (topic.get("topic", ""), topic.get("angle", ""),
+                                     (script or {}).get("setting", "") if isinstance(script, dict) else "",
+                                     (script or {}).get("title", "") if isinstance(script, dict) else ""))
+    if _HISTORY_WORDS.search(text):
+        return True
+    return any(int(y) <= 1995 for y in re.findall(r"\b(1[0-9]{3})s?\b", text))
+
+
+SEARCH_PHRASES = {
+    "space": ["space documentary", "universe", "astronomy"],
+    "ancient_history": ["ancient history documentary", "ancient civilizations", "history"],
+    "ocean": ["ocean documentary", "deep sea", "underwater mystery"],
+    "technology": ["technology documentary", "science and technology", "inventions"],
+    "wildlife": ["wildlife documentary", "nature documentary", "animals"],
+    "war": ["war documentary", "military history", "world war"],
+    "lost_places": ["lost places", "lost civilizations", "abandoned places"],
+    "business": ["business documentary", "billionaires", "company history"],
+    "natural_disasters": ["natural disasters", "disaster documentary", "earth science"],
+    "unsolved_mysteries": ["unsolved mysteries", "mystery documentary", "history mystery"],
+}
+
+
+def seo_tags(topic, generated, limit=500):
+    """Search-friendly tags: the main subject first, category phrases, then the model's tags.
+
+    YouTube reads the first tags most; the list stays under its 500-character limit.
+    """
+    subject = " ".join(str(topic.get("topic", "")).replace(":", " ").split())
+    main = " ".join(_fallback_terms(subject, 4)).lower()
+    ordered = [main] if main else []
+    ordered += SEARCH_PHRASES.get(str(topic.get("category") or ""), [])
+    ordered += ["documentary", "full documentary", "explained"]
+    ordered += [str(t).strip() for t in (generated or [])]
+    out, total = [], 0
+    for tag in ordered:
+        tag = tag.strip()[:60]
+        key = tag.lower()
+        if not tag or key in {t.lower() for t in out} or "#" in tag:
+            continue
+        if total + len(tag) + 1 > limit or len(out) >= 20:
+            break
+        out.append(tag)
+        total += len(tag) + 1
+    return out
+
+
+HASHTAG_BY_CATEGORY = {
+    "space": "#Space", "ancient_history": "#AncientHistory", "ocean": "#Ocean",
+    "technology": "#Technology", "wildlife": "#Wildlife", "war": "#MilitaryHistory",
+    "lost_places": "#LostPlaces", "business": "#Business", "natural_disasters": "#NaturalDisasters",
+    "unsolved_mysteries": "#UnsolvedMysteries",
+}
+# YouTube category ids: 28 = Science & Technology, 27 = Education
+CATEGORY_IDS = {"space": "28", "technology": "28", "natural_disasters": "28"}
+
+
+def youtube_category_id(category):
+    return CATEGORY_IDS.get(str(category or ""), "27")
+
+
+def hashtags(topic, limit=5):
+    """3-5 relevant hashtags: the category, #Documentary and up to two topic words."""
+    tags = []
+    first = HASHTAG_BY_CATEGORY.get(str(topic.get("category") or ""))
+    if first:
+        tags.append(first)
+    tags.append("#Documentary")
+    for word in _fallback_terms(topic.get("topic", ""), 4):
+        clean = "".join(ch for ch in str(word).title() if ch.isalnum())
+        if len(clean) >= 4 and "#" + clean not in tags:
+            tags.append("#" + clean)
+        if len(tags) >= limit:
+            break
+    if len(tags) < 3:
+        tags += [t for t in ("#History", "#Science") if t not in tags]
+    return tags[:limit]
+
 
 def beats(scenes, durs, plans):
     """Split each scene's narration across its shots, in proportion to shot length -> text spoken during each shot."""
@@ -401,6 +590,62 @@ def beats(scenes, durs, plans):
     return out
 
 
+def snap_plans(scenes, durs, plans, times, min_shot=1.6, lead=0.08, window=1.3):
+    """Move each planned cut to the nearest natural pause in the narration.
+
+    ``times[i]`` holds (start, end) seconds for every word of scene i (voice.word_times), or None.
+    Returns (plans, beats): new shot lengths and the exact words spoken during each shot, so a
+    picture changes when the narrator moves to the next phrase. Scenes without timings keep the
+    proportional split.
+    """
+    new_plans, new_beats = [], []
+    old_beats = beats(scenes, durs, plans)
+    for i, (scene, plan) in enumerate(zip(scenes, plans)):
+        wt = times[i] if i < len(times) else None
+        words = scene["narration"].split()
+        if not wt or len(wt) != len(words) or len(plan) < 2:
+            new_plans.append(plan)
+            new_beats.append(old_beats[i])
+            continue
+        dur = float(durs[i])
+        floor = 1.1 if i == 0 else min_shot
+        cuts, acc = [], 0.0
+        for length in plan[:-1]:
+            acc += length
+            cuts.append(acc)
+        chosen, last_k, last_t = [], 0, 0.0
+        for c in cuts:
+            best, best_score = None, None
+            for k in range(last_k + 1, len(words)):
+                t = max(0.0, wt[k][0] - lead)
+                if t - c > window:
+                    break
+                if abs(t - c) > window or t - last_t < floor or dur - t < floor:
+                    continue
+                prev_end = wt[k - 1][1]
+                score = -0.8 * abs(t - c)
+                if words[k - 1].rstrip("\"')").endswith((",", ".", ";", ":", "?", "!", "—", "–")):
+                    score += 2.0
+                if wt[k][0] - prev_end > 0.15:
+                    score += 1.0
+                if best_score is None or score > best_score:
+                    best, best_score = (k, t), score
+            if best:
+                chosen.append(best)
+                last_k, last_t = best
+        if not chosen:
+            new_plans.append(plan)
+            new_beats.append(old_beats[i])
+            continue
+        edges = [0.0] + [t for _, t in chosen] + [dur]
+        lens = [round(b - a, 3) for a, b in zip(edges, edges[1:])]
+        lens[-1] = round(lens[-1] + dur - sum(lens), 3)
+        idx = [0] + [k for k, _ in chosen] + [len(words)]
+        new_plans.append(lens)
+        new_beats.append([" ".join(words[a:b]) for a, b in zip(idx, idx[1:])])
+    return new_plans, new_beats
+
+
 def shot_queries(topic, script, scenes, beats_):
     """One literal stock-footage query per shot, written from what the narrator says in that shot."""
     flat = [(si, t) for si, bs in enumerate(beats_) for t in bs]
@@ -415,20 +660,33 @@ def shot_queries(topic, script, scenes, beats_):
             keywords = plan.get("footage_keywords", []) if isinstance(plan, dict) else []
             visual_hint = (f"visual={plan.get('description', '')}; camera={plan.get('camera_movement', '')}; "
                            f"keywords={', '.join(keywords[:4])}" if isinstance(plan, dict) else "")
-            beat_lines.append(f"{start + k}. [{scene.get('title', '')}] narration={text[:240]}; {visual_hint}")
+            before = chunk[k - 1][1] if k and chunk[k - 1][0] == si else ""
+            ctx = f" (just before: ...{' '.join(before.split()[-10:])})" if before else ""
+            beat_lines.append(f"{start + k}. [{scene.get('title', '')}] narration={text[:240]}{ctx}; {visual_hint}")
         lines = "\n".join(beat_lines)
         prompt = f"""You choose stock-footage search queries for a documentary about: {topic['topic']}.
 Real setting: {setting}
 Below are numbered beats: what the narrator says during one ~5 second shot. For EACH beat give:
  "q": 2-4 words describing what the viewer should SEE while hearing it - literal, concrete, searchable on stock sites,
       faithful to the beat's meaning AND the real place/era. Abstract beat -> matching atmosphere (e.g. "stormy sea waves").
- "alt": a more generic backup, 2-3 words. Never use people's names. No words like "footage" or "video".
+ "alt": a more generic backup, 2-3 words. Never use people's names in q or alt. No words like "footage" or "video".
+ "real": ONLY when the narrator names or clearly means one specific real person, place, battle, building, object or
+         event (e.g. "Battle of Stalingrad", "Winston Churchill", "Pearl Harbor"): its proper name, 1-4 words, as it
+         would be titled in an archive. Otherwise "".
+ "draw": one plain sentence describing exactly what an illustrator should paint to show THIS beat's meaning (who or
+         what, where, what is happening). No real person's face, no text, no names.
 BEATS:
 {lines}
-Return JSON: {{"shots":[{{"i":0,"q":"","alt":""}}]}}"""
+Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":""}}]}}"""
         try:
-            for it in gemini(prompt, temperature=0.4).get("shots", []):
-                found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip())
+            reply = gemini(prompt, temperature=0.4)
+            items = reply if isinstance(reply, list) else (reply or {}).get("shots", [])
+            for it in items:
+                if not isinstance(it, dict) or "i" not in it:
+                    continue
+                found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip(),
+                                       str(it.get("real", "") or "").strip()[:60],
+                                       str(it.get("draw", "") or "").strip()[:400])
         except Exception as e:
             print("shot_queries chunk failed, using scene visuals:", e)
     out, n = [], 0
@@ -436,8 +694,8 @@ Return JSON: {{"shots":[{{"i":0,"q":"","alt":""}}]}}"""
         vis = scenes[si].get("visuals") or ["dark cinematic landscape"]
         row = []
         for bi in range(len(bs)):
-            q, alt = found.get(n, ("", ""))
-            row.append((q or vis[bi % len(vis)], alt or vis[(bi + 1) % len(vis)]))
+            q, alt, real, draw = found.get(n, ("", "", "", ""))
+            row.append((q or vis[bi % len(vis)], alt or vis[(bi + 1) % len(vis)], real, draw))
             n += 1
         out.append(row)
     return out

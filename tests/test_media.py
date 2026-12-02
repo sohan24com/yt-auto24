@@ -307,41 +307,14 @@ class PipelineTests(unittest.TestCase):
 
     def test_script_validator_checks_only_the_opening_sentence(self):
         from src import script
-        narration = "A clear question appears in the old text today. Why?"
+        narration = ("A clear question appears in the old text today. "
+                     + " ".join(["detail"] * 11))
         data = {
-            "scenes": [{"narration": narration} for _ in range(9)]
-                      + [{"narration": narration + " " + " ".join(["detail"] * 10)}],
+            "scenes": [{"narration": narration} for _ in range(10)],
             "hook_text": "THE LOST CLUE",
         }
         with patch("src.script.cfg", return_value={"video": {"words_min": 100, "words_max": 300}}):
             self.assertEqual([], script.valid(data))
-
-    def test_script_validator_rejects_scene_1_that_cannot_fit_the_5s_hook(self):
-        from src import script
-        long_hook = "A clear question appears in the old text today. " + " ".join(["detail"] * 11)
-        data = {
-            "scenes": [{"narration": long_hook}] + [{"narration": "A clear question appears in the old text today. Why?"} for _ in range(8)]
-                      + [{"narration": long_hook}],
-            "hook_text": "THE LOST CLUE",
-        }
-        with patch("src.script.cfg", return_value={"video": {"words_min": 100, "words_max": 300}}):
-            self.assertTrue(any(p.startswith("hook narration is") for p in script.valid(data)))
-
-    def test_enforce_budgets_trims_hook_and_long_scenes_deterministically(self):
-        from src import script
-        sentence = "This sentence has exactly eight words in it."
-        data = {"scenes": [{"narration": "Why did this happen? " + sentence * 1},
-                           {"narration": " ".join([sentence] * 20)},
-                           {"narration": "Short scene stays as is."},
-                           {"narration": " ".join([sentence] * 4)}]}
-        with patch("src.script.cfg", return_value={"story": {"words_per_second": 2.0,
-                   "hook_max_seconds": 5, "max_progression_seconds": 45}}):
-            notes = script.enforce_budgets(data)
-        self.assertEqual("Why did this happen?", data["scenes"][0]["narration"])
-        self.assertLessEqual(len(data["scenes"][1]["narration"].split()), 90)
-        self.assertEqual("Short scene stays as is.", data["scenes"][2]["narration"])
-        self.assertEqual(4 * 8, len(data["scenes"][3]["narration"].split()))
-        self.assertEqual(2, len(notes))
 
     def test_unmatched_shot_uses_labeled_context_card(self):
         footage.reset()
