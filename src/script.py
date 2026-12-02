@@ -679,7 +679,11 @@ BEATS:
 {lines}
 Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":""}}]}}"""
         try:
-            for it in gemini(prompt, temperature=0.4).get("shots", []):
+            reply = gemini(prompt, temperature=0.4)
+            items = reply if isinstance(reply, list) else (reply or {}).get("shots", [])
+            for it in items:
+                if not isinstance(it, dict) or "i" not in it:
+                    continue
                 found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip(),
                                        str(it.get("real", "") or "").strip()[:60],
                                        str(it.get("draw", "") or "").strip()[:400])

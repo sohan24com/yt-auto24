@@ -61,6 +61,9 @@ def generate(prompt, dest, state, token=None, account=None):
                     raise ValueError("blank or undersized image")
                 im.save(dest, quality=92)
                 return True
+            if r.status_code == 429 and attempt == 0:
+                time.sleep(25)              # a burst limit often clears; a daily limit will not
+                continue
             if r.status_code in (401, 403, 429):
                 state.stopped = True        # no key rights or daily allocation used up
                 print(f"illustrations stopped: HTTP {r.status_code}")
