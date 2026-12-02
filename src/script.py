@@ -103,6 +103,10 @@ STORY CONTRACT
   It must open a specific, evidence-linked question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
   The opening should make viewers care about the stakes and tease one surprising fact only when it is supported by a source linked to Scene 1.
   The first eight seconds use four distinct, narration-matched visual beats, a restrained impact at frame one, and a short riser; no generic montage.
+- FIRST 30 SECONDS (scenes 1-2) decide whether people keep watching. Scene 2 must open by deepening the hook with the single
+  most striking source-supported fact or consequence, then say in one plain sentence exactly what the viewer will learn by the end
+  (specific, never vague, never more than the chapters deliver), and finish with a small unanswered question that scene 3 answers.
+  No slow background, no definitions, no "welcome" or "in this video" before the first reveal.
 - The central_question, title_promise and opening narration must describe the same documented story.
   Add hook_text: a truthful 3-5 word on-screen phrase drawn from the spoken opening.
 - Act I establishes the object, stakes and investigation; Act II develops evidence and complications; Act III delivers the evidence-bounded answer, meaning and concise natural CTA.
