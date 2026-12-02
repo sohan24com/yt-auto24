@@ -10,7 +10,7 @@ from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
 from . import portrait as PT
-from . import illustrate as ILL
+from . import illustrate as ILL, captions as CAP
 
 CHECKPOINT_VERSION = 3
 SHORT_RETRY_LIMIT = 3
@@ -715,7 +715,7 @@ def _resume_pending_job(job):
                     D.download(job["thumb_ids"][0], thumb_path)
                 video_id = Y.upload(final_path, metadata["title"], metadata["description"],
                                     metadata["tags"], thumb=thumb_path if thumb_path.exists() else None,
-                                    idempotency_tag=video_tag)
+                                    idempotency_tag=video_tag, category_id=metadata.get("category_id"))
             record["video_id"] = video_id
             record["url"] = f"https://youtu.be/{video_id}"
             record["created"] = job.get("created", now().isoformat())
@@ -774,6 +774,7 @@ def main():
     else:
         job_id = f"{today:%Y%m%d}-slot-{made_today + 1}"
     os.environ["YT_AUTO24_JOB_ID"] = job_id
+    os.environ["YT_AUTO24_SLOT"] = str(made_today + 1)
     if made_today >= c["videos_per_day"] and not force:
         print("daily quota already met")
         return
@@ -919,7 +920,14 @@ def main():
             vid = existing_video
         else:
             vid = Y.upload(final, meta["title"], meta["description"], meta["tags"],
-                           thumb=thumbs[0], idempotency_tag=video_tag)
+                           thumb=thumbs[0], idempotency_tag=video_tag,
+                           category_id=meta.get("category_id"))
+            try:                                               # English subtitles (CC); never blocks publishing
+                srt = CAP.build_srt(scenes, durs, V.word_times(wd, scenes), Path(wd) / "captions_en.srt")
+                if srt:
+                    Y.upload_captions(vid, srt)
+            except Exception as exc:
+                print(f"captions skipped ({type(exc).__name__})")
         rec["video_id"] = vid
         rec["url"] = f"https://youtu.be/{vid}"
         job["state"] = "long_uploaded"

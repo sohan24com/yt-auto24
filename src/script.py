@@ -449,7 +449,43 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
             packaged["thumb_texts"][0] = promise_text or str(topic.get("topic", "DOCUMENTARY"))[:24].upper()
             if validate_packaging(story_blueprint, packaged):
                 raise ValueError("generated title/thumbnail cannot be aligned to the story promise")
+    packaged["category_id"] = youtube_category_id(topic.get("category"))
+    packaged["description"] = (packaged["description"][:4800].rstrip() + "\n\n"
+                               + " ".join(hashtags(topic)))[:4900]
     return packaged
+
+
+HASHTAG_BY_CATEGORY = {
+    "space": "#Space", "ancient_history": "#AncientHistory", "ocean": "#Ocean",
+    "technology": "#Technology", "wildlife": "#Wildlife", "war": "#MilitaryHistory",
+    "lost_places": "#LostPlaces", "business": "#Business", "natural_disasters": "#NaturalDisasters",
+    "unsolved_mysteries": "#UnsolvedMysteries",
+}
+# YouTube category ids: 28 = Science & Technology, 27 = Education
+CATEGORY_IDS = {"space": "28", "technology": "28", "natural_disasters": "28"}
+
+
+def youtube_category_id(category):
+    return CATEGORY_IDS.get(str(category or ""), "27")
+
+
+def hashtags(topic, limit=5):
+    """3-5 relevant hashtags: the category, #Documentary and up to two topic words."""
+    tags = []
+    first = HASHTAG_BY_CATEGORY.get(str(topic.get("category") or ""))
+    if first:
+        tags.append(first)
+    tags.append("#Documentary")
+    for word in _fallback_terms(topic.get("topic", ""), 4):
+        clean = "".join(ch for ch in str(word).title() if ch.isalnum())
+        if len(clean) >= 4 and "#" + clean not in tags:
+            tags.append("#" + clean)
+        if len(tags) >= limit:
+            break
+    if len(tags) < 3:
+        tags += [t for t in ("#History", "#Science") if t not in tags]
+    return tags[:limit]
+
 
 def beats(scenes, durs, plans):
     """Split each scene's narration across its shots, in proportion to shot length -> text spoken during each shot."""

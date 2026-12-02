@@ -1,5 +1,6 @@
 """Select diverse, evidence-rich documentary subjects without repeating recent topics."""
 import math
+import os
 import random
 import re
 from difflib import SequenceMatcher
@@ -19,6 +20,19 @@ def _topic_is_duplicate(candidate, used, threshold=0.78):
                for prior in (_normalise_topic(item) for item in used) if prior)
 
 
+def slot_categories():
+    """Categories allowed for this run's daily slot (env YT_AUTO24_SLOT), or None for all."""
+    try:
+        slot = int(os.environ.get("YT_AUTO24_SLOT", "0"))
+    except ValueError:
+        return None
+    mapping = cfg().get("slot_categories") or {}
+    allowed = mapping.get(slot, mapping.get(str(slot)))
+    base = cfg().get("category_mix", {})
+    allowed = [c for c in (allowed or []) if c in base]
+    return allowed or None
+
+
 def pick_category(exclude=()):
     """Blend configured exploration weights with analytics without dropping new categories."""
     base = cfg()["category_mix"]
@@ -28,8 +42,9 @@ def pick_category(exclude=()):
     baseline = sum(observed) / len(observed) if observed else 1.0
     categories, weights = [], []
     excluded = set(exclude or ())
+    allowed = slot_categories()
     for category, prior in base.items():
-        if category in excluded:
+        if category in excluded or (allowed and category not in allowed):
             continue
         try:
             prior = float(prior)
@@ -75,9 +90,9 @@ def choose_topic():
         attempted_categories.append(cat)
         prompt = f"""You are the research editor for a universal factual documentary channel: {c['channel']['niche']}.
 Category for this video: {cat}. Pick a specific, well-documented subject within this category.
-The channel covers history, war, ancient civilization, science, space, technology, AI, nature, wildlife,
-oceans, biography, geography, travel, inventions, engineering, architecture, environment, education,
-culture, health science and other factual subjects. Do not default to mystery, history or war.
+The channel focuses on space, ancient history, oceans, technology and AI, wildlife, war and military
+history, lost places and civilizations, business, natural disasters and unsolved mysteries, aimed at a
+US audience. Stay inside the given category and vary the subject from recent videos.
 Propose 8 distinct topic ideas suitable for an original 9-12 minute documentary. For each give:
 topic, angle (the question the video answers), search_demand (1-10),
 uniqueness (1-10), evidence_depth (1-10: enough reliable material for a 9-12 minute story).

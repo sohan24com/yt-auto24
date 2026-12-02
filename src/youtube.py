@@ -99,7 +99,7 @@ def find_upload_by_tag(tag):
         token = page["nextPageToken"]
 
 
-def upload(path, title, description, tags, thumb=None, idempotency_tag=None):
+def upload(path, title, description, tags, thumb=None, idempotency_tag=None, category_id=None):
     c = cfg()["youtube"]
     status = {"privacyStatus": c["privacy"], "selfDeclaredMadeForKids": False}
     if c.get("synthetic_disclosure"):
@@ -108,7 +108,7 @@ def upload(path, title, description, tags, thumb=None, idempotency_tag=None):
     if idempotency_tag:
         tags = list(dict.fromkeys(tags + [idempotency_tag]))
     body = {"snippet": {"title": title[:100], "description": description[:4900], "tags": tags,
-                        "categoryId": c["category_id"], "defaultLanguage": "en", "defaultAudioLanguage": "en"},
+                        "categoryId": str(category_id or c["category_id"]), "defaultLanguage": "en", "defaultAudioLanguage": "en"},
             "status": status}
     media = MediaFileUpload(str(path), chunksize=16 << 20, resumable=True, mimetype="video/mp4")
     req = yt().videos().insert(part="snippet,status", body=body, media_body=media)
@@ -202,3 +202,17 @@ def localize(vid, localizations):
     """Add translated titles/descriptions; YouTube shows each viewer the one for their language."""
     yt().videos().update(part="localizations", body={"id": vid, "localizations": localizations}).execute()
 
+
+
+def upload_captions(video_id, srt_path, language="en", name="English"):
+    """Attach an English caption track. Needs the youtube.force-ssl scope; failure is never fatal."""
+    try:
+        media = MediaFileUpload(str(srt_path), mimetype="application/octet-stream", resumable=False)
+        yt().captions().insert(
+            part="snippet",
+            body={"snippet": {"videoId": video_id, "language": language, "name": name, "isDraft": False}},
+            media_body=media).execute()
+        return True
+    except Exception as exc:
+        print(f"English captions not uploaded ({type(exc).__name__}); YouTube auto-captions still apply")
+        return False
