@@ -3,7 +3,7 @@ One search query per SHOT (written from the sentence spoken during that shot), r
 their tags/title match the query, plus real photos of real places from Wikimedia Commons (CC0 / public
 domain / CC BY only, with attribution added to the description)."""
 import hashlib, html, os, random, re, requests, subprocess, time
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
 from urllib.parse import quote
 
@@ -588,30 +588,55 @@ def _video_yavg(path):
     return sum(values) / len(values) if values else None
 
 
+def _atmosphere(text, key):
+    """A rich, text-free atmospheric backdrop (soft light, fog, particles) tinted to the story's mood."""
+    import numpy as np
+    rnd = np.random.default_rng(int(key, 16) % (2 ** 32))
+    t = text.lower()
+    palettes = [
+        (("snow", "ice", "winter", "arctic", "frozen", "mountain", "cold"), ((18, 34, 58), (90, 140, 190), (210, 228, 245))),
+        (("space", "star", "planet", "galaxy", "telescope", "universe", "orbit"), ((8, 8, 28), (70, 50, 140), (180, 150, 230))),
+        (("ocean", "sea", "water", "underwater", "ship", "lake", "river"), ((6, 24, 40), (20, 90, 120), (120, 190, 200))),
+        (("fire", "war", "battle", "explosion", "volcano", "burn", "bomb"), ((24, 8, 6), (140, 50, 20), (240, 160, 70))),
+        (("forest", "jungle", "animal", "wildlife", "nature", "plant", "tree"), ((8, 22, 14), (40, 100, 60), (170, 210, 130))),
+        (("ancient", "temple", "desert", "pyramid", "egypt", "roman", "empire", "history"), ((30, 20, 10), (150, 100, 50), (230, 190, 120))),
+    ]
+    base, mid, light = ((14, 18, 30), (60, 80, 120), (200, 190, 170))
+    for words_, pal in palettes:
+        if any(w in t for w in words_):
+            base, mid, light = pal
+            break
+    w, h = 960, 540
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    img = np.zeros((h, w, 3), np.float32)
+    img += np.array(base, np.float32) * (0.7 + 0.5 * (yy / h))[..., None]
+    for _ in range(7):
+        cx, cy = rnd.uniform(0, w), rnd.uniform(0, h * 0.8)
+        rad = rnd.uniform(150, 420)
+        col = np.array(mid if rnd.random() < 0.7 else light, np.float32)
+        blob = np.exp(-(((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * rad ** 2)))
+        img += blob[..., None] * col * rnd.uniform(0.12, 0.30)
+    noise = rnd.normal(0, 1, (h // 8, w // 8)).astype(np.float32)
+    fog = np.array(Image.fromarray(((noise - noise.min()) / (np.ptp(noise) + 1e-6) * 255).astype(np.uint8))
+                   .resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(14)), np.float32) / 255
+    img += fog[..., None] * np.array(light, np.float32) * 0.10
+    for _ in range(140):                                    # soft drifting particles
+        px, py = int(rnd.uniform(0, w - 1)), int(rnd.uniform(0, h - 1))
+        img[max(0, py - 1):py + 2, max(0, px - 1):px + 2] += np.array(light, np.float32) * rnd.uniform(0.3, 0.9)
+    vignette = 1 - 0.55 * (((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / 2
+    img *= vignette[..., None]
+    img += rnd.normal(0, 3.0, img.shape).astype(np.float32)  # film grain
+    img = 255 * (1 - np.exp(-np.clip(img, 0, None) / 150.0))     # soft tone-map: no blown-out areas
+    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    return out.filter(ImageFilter.GaussianBlur(0.8)).resize((1920, 1080), Image.LANCZOS)
+
+
 def _context_card(query, beat, setting, wd, variant=0):
     """Relevant, visibly labeled graphic fallback; never substitute unrelated stock."""
     key = hashlib.sha1(f"{query}|{beat}|{setting}|{variant}".encode("utf-8")).hexdigest()[:12]
     dest = Path(wd) / f"context-{key}.png"
     if not dest.exists():
-        w, h = 1920, 1080
-        im = Image.new("RGB", (w, h), (48, 60, 78))
-        d = ImageDraw.Draw(im)
-        for radius in (260, 390, 520):
-            d.ellipse((w - radius, 100 - radius, w + radius, 100 + radius),
-                      outline=(42, 49, 69), width=5)
-        d.rectangle((0, 0, w, 14), fill=(174, 111, 42))
-        try:
-            font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-            label_font = ImageFont.truetype(font_path, 36)
-            title_font = ImageFont.truetype(font_path, 82)
-            body_font = ImageFont.truetype(font_path, 38)
-        except OSError:
-            label_font = title_font = body_font = ImageFont.load_default()
-        # No words on screen: a quiet, dark graphic is only a last resort and carries no text.
-        for y in range(h):
-            shade = int(24 + 26 * (y / h))
-            d.line((0, y, w, y), fill=(shade, shade + 6, shade + 16))
-        d.line((112, 850, 1808, 850), fill=(120, 92, 52), width=2)
+        im = _atmosphere(f"{query} {beat} {setting}", key)
         im.save(dest)
     return {"path": dest, "kind": "image", "reused": False, "source": "Generated context card",
             "asset_id": key, "source_url": f"urn:yt-auto24:context:{key}",
@@ -808,7 +833,7 @@ def rescue_cards(flat, wiki, on_replace):
             on_replace(i)
             fixed += 1
     total = max(1, len(flat))
-    budget = int(0.30 * total) - sum(1 for a in flat if a.get("reused"))
+    budget = int(0.50 * total) - sum(1 for a in flat if a.get("reused"))
     for i in [i for i, a in enumerate(flat) if a.get("is_context_fallback")]:
         if budget <= 0:
             break
