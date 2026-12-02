@@ -33,7 +33,8 @@ video:
   words_max: 1650
   min_seconds: 540      # quality gate: 9 min
   max_seconds: 720      # quality gate: 12 min
-  voice: "en-GB-RyanNeural"
+  voice: "en-US-AndrewMultilingualNeural"   # warm, conversational US voice (change back: en-GB-RyanNeural)
+  voice_fallbacks: ["en-US-BrianMultilingualNeural", "en-GB-RyanNeural"]  # used only if the first voice fails
   rate: "-4%"
   gemini_tts: false                                 # emotional narration via Gemini TTS; falls back to edge-tts
   gemini_tts_model: "gemini-3.1-flash-tts-preview"
