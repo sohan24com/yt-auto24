@@ -217,3 +217,13 @@ class SeoTests(unittest.TestCase):
         self.assertIn("The army marched north.", text)
         self.assertIn("Soldiers froze.", text)
         self.assertIn("00:00:05,0", text)       # second scene starts after the first
+
+
+class ThumbLinesTests(unittest.TestCase):
+    def test_short_hook_becomes_headline(self):
+        from src import thumbnail as T
+        title = "How does one molecule decide whether the world can feed itself?"
+        self.assertEqual(T.thumb_lines(title, "ONE MOLECULE")[:2], ("ONE MOLECULE", ""))
+        head, sub, badge = T.thumb_lines(title, "")
+        self.assertTrue(head.startswith("How does"))
+        self.assertEqual(T.thumb_lines(title, "ONE")[0][:3], "How")        # a single word is too weak
