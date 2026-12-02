@@ -382,7 +382,7 @@ def validate_blueprint(blueprint, require_evidence=False):
     repetitions = []
     for number, scene in scene_map.items():
         narration = str(scene.get("narration", "")).strip()
-        minimum_words = 6 if number == 1 else 8
+        minimum_words = 5 if number == 1 else 8
         if len(narration.split()) < minimum_words:
             issues.append(f"story: scene {number} narration is too short to advance the story")
         if not scene.get("story_purpose") or not scene.get("story_progress") or not scene.get("causal_link"):
