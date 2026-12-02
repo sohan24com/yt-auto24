@@ -322,6 +322,20 @@ def split_title(title):
     return head, subtitle, badge
 
 
+def thumb_lines(title, text=""):
+    """(headline, subtitle, badge) for a thumbnail.
+
+    A short topic-grounded hook of 2-4 words (the thumbnail text) becomes the big headline, so it
+    reads on a phone and does not just repeat the title. Without a usable hook the title is split
+    as before. No words are invented either way.
+    """
+    head, subtitle, badge = split_title(title)
+    words = " ".join(str(text or "").split()).split()
+    if 2 <= len(words) <= 4 and _title_words(" ".join(words)) != _title_words(title):
+        return " ".join(words), "", badge
+    return head, subtitle, badge
+
+
 def _text_width(text, font):
     box = font.getbbox(text, stroke_width=_stroke(font))
     return round((box[2] - box[0]) * SQUEEZE)
@@ -449,7 +463,7 @@ def _name_label(draw, name, left, right, top):
     draw.text((left + 12, top + 7), text, font=font, fill=(255, 255, 255, 255))
 
 
-def _portrait_compose(portraits, title):
+def _portrait_compose(portraits, title, text=""):
     """Title banners on the left, named real photo(s) on the right. Photos are only cropped."""
     first = portraits[0]["image"]
     base = _fill(first, (0.5, 0.3)).filter(ImageFilter.GaussianBlur(22))
@@ -474,7 +488,7 @@ def _portrait_compose(portraits, title):
             base.paste(photo, (x, 70))
             _name_label(draw, person["name"], x, x + 330, 556)
         column = 550
-    head, subtitle, badge = split_title(title)
+    head, subtitle, badge = thumb_lines(title, text)
     blocks = [_banner(head.upper(), column - 40, 3, 104, 48, BANNER_DARK, "last")] if head else []
     if subtitle:
         blocks.append(_banner(subtitle, column - 40, 3, 54, 30, BANNER_RED, "longest"))
@@ -486,12 +500,12 @@ def _portrait_compose(portraits, title):
     return base.convert("RGB")
 
 
-def _ai_compose(image, title):
+def _ai_compose(image, title, text=""):
     """Illustration with the title on brush banners, an arrow, a badge and an honest label."""
     base = _fill(image, (0.5, 0.36))
     base = ImageEnhance.Color(base).enhance(1.25)
     base = ImageEnhance.Contrast(base).enhance(1.1).convert("RGBA")
-    head, subtitle, badge = split_title(title)
+    head, subtitle, badge = thumb_lines(title, text)
     y = 6
     for text, args in ((head, (1170, 2, 118, 56, BANNER_DARK, "last")),
                        (subtitle, (1040, 2, 66, 36, BANNER_RED, "longest"))):
@@ -569,7 +583,7 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
     if portraits:
         try:
             path = out / "thumb_candidate_portrait.jpg"
-            _portrait_compose(portraits[:2], title or text).save(path, "JPEG", quality=92, optimize=True)
+            _portrait_compose(portraits[:2], title or text, text).save(path, "JPEG", quality=92, optimize=True)
             row = {"id": len(records) + 1, "concept": "real_portrait", "concept_bn": "আসল মানুষের ছবি",
                    "frame_index": None, "text_placement": "বাঁ পাশ", "text": text, "path": str(path),
                    **_evaluate(path, ctx, text, title, "real_portrait")}
@@ -582,7 +596,7 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
     ai = None if credits else _ai_image(topic, title, no_people=real_people)
     if ai is not None:
         path = out / "thumb_candidate_ai.jpg"
-        _ai_compose(ai, title or text).save(path, "JPEG", quality=92, optimize=True)
+        _ai_compose(ai, title or text, text).save(path, "JPEG", quality=92, optimize=True)
         row = {"id": len(records) + 1, "concept": "ai_illustration", "concept_bn": "AI illustration",
                "frame_index": None, "text_placement": "বাঁ পাশ", "text": text, "path": str(path),
                **_evaluate(path, ctx, text, title, "ai_illustration")}
