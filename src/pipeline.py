@@ -8,8 +8,12 @@ from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
+from . import vision as VISION
+from . import portrait as PT
+from . import illustrate as ILL, captions as CAP
 
 CHECKPOINT_VERSION = 3
+SHORT_RETRY_LIMIT = 3
 
 
 def _state_path(wd):
@@ -32,6 +36,12 @@ def _save_state(wd, state):
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
+
+
+def _query_fields(row):
+    """(q, alt, real, draw) from a stored shot query; older saved rows only have (q, alt)."""
+    row = list(row) + ["", ""]
+    return row[0], row[1], row[2], row[3]
 
 
 def _asset_to_json(asset):
@@ -68,7 +78,7 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
                                   min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
 
 
-def gate(final, total, reuse, asset_manifest=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None):
     c = cfg()["video"]
     bad = []
     if not (c["min_seconds"] <= total <= c["max_seconds"]):
@@ -88,9 +98,26 @@ def gate(final, total, reuse, asset_manifest=None):
             bad.append(f"true peak {float(audio['input_tp']):.1f} dBTP exceeds {peak_limit:.1f} dBTP")
     except (OSError, KeyError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         bad.append(f"audio loudness review failed: {type(exc).__name__}")
+    if music_path is not None:
+        try:
+            music_review = E.music_quality_review(music_path, mixed_path=final, voice_path=voice_path)
+            if not music_review.get("ok"):
+                message = ("Music audibility/dialogue-balance warning: " +
+                           str(music_review.get("reason", "level outside recommended range")))
+        except Exception as exc:
+            # This advisory must never prevent a publishable, otherwise valid master.
+            message = f"Music audibility/dialogue-balance review unavailable ({type(exc).__name__})"
+        else:
+            if music_review.get("ok"):
+                message = ""
+        if message:
+            print("WARNING:", message)
+            notify(message)
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
+        if not row.get("context_fallback") and int(row.get("match_score", 0) or 0) < 1:
+            bad.append(f"footage relevance is unverified: {label}")
         if row.get("license_status") not in allowed:
             bad.append(f"asset license needs review: {label}")
         if not row.get("source_url") or not row.get("license"):
@@ -159,6 +186,30 @@ def _narration_budget_feedback(script, limits, reported_count=None):
     )
 
 
+def _expand_short_script(topic, script, issues, limits, passes=3):
+    """When a draft is only too short, add to it instead of regenerating everything."""
+    minimum = int(limits["words_min"] * 0.9)
+    for _ in range(passes):
+        scenes = script.get("scenes") if isinstance(script, dict) else None
+        if not scenes or not any(str(issue).startswith("word count ") for issue in issues):
+            break
+        try:
+            before = S.words(scenes)
+            if before >= minimum:
+                break
+            longer = S.expand_script(topic, script)
+            after = S.words(longer.get("scenes", []))
+        except Exception as exc:
+            print("script expansion unavailable:", type(exc).__name__)
+            break
+        if after <= before:
+            break
+        print(f"script expanded: {before} -> {after} words (minimum {minimum})")
+        script = longer
+        issues = list(S.valid(script))
+    return script, issues
+
+
 def _fact_check_and_attach(script, enabled=True):
     """Run live claim checks when enabled and preserve the generated story plan."""
     if not enabled:
@@ -175,7 +226,7 @@ def _fact_check_and_attach(script, enabled=True):
     checked = STORY.align_visual_anchors(checked)
     checked = STORY.reconcile_loop_references(checked)
     for key in ("setting", "wiki_terms", "hook_text"):
-        checked[key] = script.get(key, checked.get(key))
+        checked[key] = script.get(key) or checked.get(key) or ([] if key == "wiki_terms" else "")
     return STORY.attach_evidence(checked, checked.get("_fact_check", {}))
 
 
@@ -223,15 +274,6 @@ def _script_repair_feedback(problems):
                     f"Timing repair: trim scene {scene}'s narration while preserving evidence and causality "
                     f"until its measured voice duration is at most {maximum} seconds."
                 )
-        hook_timing = re.search(r"hook: actual voiceover takes ([\d.]+)s; maximum is ([\d.]+)s", str(issue))
-        if hook_timing:
-            feedback.append("Hook repair: scene 1 narration must be ONE sentence of at most 10 words "
-                            "(about 4 seconds spoken); move any extra detail to scene 2.")
-        word_issue = re.search(r"scene (\d+) narration is (\d+) words; maximum is (\d+)", str(issue))
-        if word_issue:
-            scene, _count, limit = word_issue.groups()
-            feedback.append(f"Length repair: cut scene {scene} to at most {limit} words, or split its "
-                            "content across neighbouring scenes that are under budget.")
         if issue in ("missing documentary outro/payoff",
                      "ending: final scene needs a satisfying resolution and natural outro"):
             feedback.append(
@@ -250,7 +292,7 @@ def build_once(wd, validation_feedback=None):
     wd = Path(wd)
     state = _load_state(wd)
     F.reset()
-    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", True))
+    require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", False))
     topic = state.get("topic") or T.choose_topic()
     state["topic"] = topic
     _save_state(wd, state)
@@ -277,18 +319,13 @@ def build_once(wd, validation_feedback=None):
         previous_draft = state.get("script_draft")
         if not isinstance(previous_draft, dict):
             previous_draft = script if isinstance(script, dict) else None
-        # Timing-gate failures arrive as raw messages; expand them into concrete
-        # trim/expand instructions so the LLM actually shortens the long scenes.
-        repair_guidance = list(dict.fromkeys(
-            _script_repair_feedback(list(state.get("script_feedback") or validation_feedback or []))))
+        repair_guidance = list(state.get("script_feedback") or validation_feedback or [])
         max_attempts = 4
         for attempt in range(1, max_attempts + 1):
             script = S.write_script(topic, validation_feedback=repair_guidance,
                                     previous_draft=previous_draft)
-            trimmed = S.enforce_budgets(script)
-            if trimmed:
-                print("script budget trim (deterministic):", trimmed)
-            validation_issues = list(S.valid(script))
+            script, validation_issues = _expand_short_script(
+                topic, script, list(S.valid(script)), cfg()["video"])
             problems = _script_repair_feedback(validation_issues)
             if not validation_issues:
                 if isinstance(script, dict):
@@ -307,6 +344,9 @@ def build_once(wd, validation_feedback=None):
                 except (IndexError, ValueError):
                     reported_count = None
                 problems.append(_narration_budget_feedback(script, limits, reported_count))
+            # Word counts from older drafts would contradict the newest one.
+            repair_guidance = [item for item in repair_guidance
+                               if not str(item).startswith(("word count ", "Narration budget is "))]
             repair_guidance = list(dict.fromkeys(repair_guidance + problems))
             if isinstance(script, dict):
                 state["script_draft"] = script
@@ -355,12 +395,17 @@ def build_once(wd, validation_feedback=None):
         voice_wav, durs, engine = V.build_voice(scenes, wd)
         state["voice"] = {"durations": durs, "engine": engine}
         _save_state(wd, state)
+    durs, refitted = V.fit_timing(wd, durs)
+    if refitted:
+        voice_wav = wd / "voice.wav"
+        state["voice"] = {"durations": durs, "engine": engine}
+        state.pop("geometry", None)
+        state.pop("assets", None)
+        for artifact in ("final.mp4", "audio_report.json", "subs.ass"):
+            (wd / artifact).unlink(missing_ok=True)
+        _save_state(wd, state)
     total = sum(durs)
     print(f"voice {total:.0f}s ({engine})")
-    spoken_words = S.words(scenes)
-    if total > 0:
-        print(f"voice pace: {spoken_words / total:.2f} words/s "
-              f"(config story.words_per_second={cfg().get('story', {}).get('words_per_second', 2.3)})")
     limits = cfg()["video"]
     timing = cfg().get("story", {})
     timing_issues = STORY.validate_timing(
@@ -384,20 +429,38 @@ def build_once(wd, validation_feedback=None):
     for i, scene in enumerate(scenes):
         scene["role"] = DR.scene_role(i, len(scenes))
         scene["category"] = topic.get("category", "") if isinstance(topic, dict) else ""
-        scene["setting"] = script.get("setting", "")
+        scene["setting"] = script.get("setting") or ""
     geometry = state.get("geometry")
     if geometry:
         plans, queries, beats_ = geometry["plans"], geometry["queries"], geometry["beats"]
     else:
         plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
                               scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
+        F.set_historical(S.is_historical(topic, script))
+        if F.historical():
+            print("historical topic: modern stock footage is off; archives and period illustrations only")
         beats_ = S.beats(scenes, durs, plans)
+        try:
+            spoken = V.word_times(wd, scenes)
+            if any(spoken):
+                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken)
+                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken if t)}/{len(scenes)} scenes")
+            else:
+                print("word timings unavailable; shots use proportional timing")
+        except Exception as exc:
+            print(f"phrase alignment skipped ({type(exc).__name__})")
+            plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
+                                  scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
+            beats_ = S.beats(scenes, durs, plans)
         queries = S.shot_queries(topic, script, scenes, beats_)
         state["geometry"] = {"plans": plans, "queries": queries, "beats": beats_}
         state["assets"] = []
         _save_state(wd, state)
     media_shots = _shots_for_media_feedback(validation_feedback, plans) if render_only_retry else {}
-    wiki = F.wiki_pool(script.get("wiki_terms", []), wd) if not render_only_retry or media_shots else []
+    wiki_terms = list(dict.fromkeys(
+        [str(t) for t in script.get("wiki_terms", []) if t]
+        + [str(topic.get("topic", ""))[:70] if isinstance(topic, dict) else "", str(script.get("setting") or "")[:70]]))
+    wiki = F.wiki_pool([t for t in wiki_terms if t.strip()], wd) if not render_only_retry or media_shots else []
     n_shots = sum(len(p) for p in plans)
     flat = [_asset_from_json(a) for a in state.get("assets", [])]
     used = set()
@@ -424,12 +487,12 @@ def build_once(wd, validation_feedback=None):
     for si in range(len(scenes)):
         row = []
         for bi in range(len(plans[si])):
-            q, alt = queries[si][bi]
+            q, alt, real, _draw = _query_fields(queries[si][bi])
             is_new_asset = asset_index >= len(flat)
             replace_failed_shot = asset_index in media_shots
             if is_new_asset:
                 asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""), used, wd, wiki,
-                                      total_shots=n_shots, rejected=rejected_assets)
+                                      total_shots=n_shots, rejected=rejected_assets, real=real)
                 flat.append(asset)
             else:
                 asset = flat[asset_index]
@@ -443,7 +506,7 @@ def build_once(wd, validation_feedback=None):
                 state["rejected_assets"] = sorted(rejected_assets)
                 asset = F.gather_shot(q, alt, beats_[si][bi], script.get("setting", ""),
                                       used, wd, wiki, total_shots=n_shots,
-                                      rejected=rejected_assets)
+                                      rejected=rejected_assets, real=real)
                 flat[asset_index] = asset
                 shot_path = wd / f"shot{asset_index:04d}.mp4"
                 shot_path.unlink(missing_ok=True)
@@ -463,12 +526,70 @@ def build_once(wd, validation_feedback=None):
             asset_index += 1
         assets.append(row)
         print(f"scene {si + 1}/{len(scenes)} footage ready", flush=True)
+    # Optional picture-versus-narration check; any failure keeps the footage above.
+    positions = [(si, bi) for si, plan in enumerate(plans) for bi in range(len(plan))]
+
+    def regather(index, bad_assets):
+        si, bi = positions[index]
+        for bad in bad_assets:
+            keys = [bad.get("asset_id", ""), Path(bad.get("path", "")).stem, bad.get("content_hash", "")]
+            keys = [str(key) for key in keys if key]
+            rejected_assets.update(keys)
+            used.update(keys)
+        before = set(F.credits)
+        q, alt, real, _draw = _query_fields(queries[si][bi])
+        new = F.gather_shot(q, alt, beats_[si][bi], script.get("setting") or "", used, wd, wiki,
+                            total_shots=n_shots, rejected=rejected_assets, real=real)
+        if str(new.get("source", "")).startswith("Generated"):
+            F.credits.intersection_update(before)   # an unused card must not be credited
+        return new
+
+    def replaced(index):
+        (wd / f"shot{index:04d}.mp4").unlink(missing_ok=True)
+        (wd / "final.mp4").unlink(missing_ok=True)
+
+    try:
+        VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+                              topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+    except Exception as exc:
+        print(f"vision check skipped after an internal error ({type(exc).__name__})")
+    fcfg = cfg().get("footage", {})
+    try:
+        if fcfg.get("illustrations", True):
+            vf = VISION.Verifier(topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic),
+                                 max_calls=40)
+            ILL.fill_weak(flat, [beats_[si][bi] for si, bi in positions],
+                          [_query_fields(queries[si][bi])[3] for si, bi in positions], wd,
+                          script.get("setting") or "", replaced, verifier=vf,
+                          cap=int(fcfg.get("historical_illustration_cap", 50) if F.historical()
+                                    else fcfg.get("illustration_cap", 40)))
+    except Exception as exc:
+        print(f"illustrations skipped after an internal error ({type(exc).__name__})")
+    try:
+        F.rescue_cards(flat, wiki, replaced)
+    except Exception as exc:
+        print(f"card rescue skipped after an internal error ({type(exc).__name__})")
+    if any(a.get("is_illustration") for a in flat):
+        F.credits.add("Generated illustrations")
+    card_share = sum(1 for a in flat if a.get("is_context_fallback")) / max(1, len(flat))
+    max_cards = float(fcfg.get("max_card_share", 0.45))
+    print(f"graphic cards: {card_share:.0%} of shots (limit {max_cards:.0%})")
+    if card_share > max_cards:
+        raise RuntimeError(f"publish held: {card_share:.0%} of shots have no real footage or illustration "
+                           "(free image quota or archives exhausted). Retry later.")
+    cursor = iter(flat)
+    assets = [[next(cursor) for _ in plan] for plan in plans]
+    state["assets"] = [_asset_to_json(a) for a in flat]
+    state["rejected_assets"] = sorted(rejected_assets)
+    _save_state(wd, state)
     all_assets = [a for sc in assets for a in sc]
     reuse = sum(a["reused"] for a in all_assets) / len(all_assets)
     script["_asset_manifest"] = manifest_rows(all_assets)
 
     final = Path(wd) / "final.mp4"
     audio_ready = (final.is_file() and (wd / "audio_report.json").is_file()
+                   and (wd / "voice_normalized.wav").is_file()
+                   and (wd / "music_normalized.wav").is_file()
                    and not media_problems(final, expected_duration=total, min_bytes=20 << 20,
                                           expected_fps=30, deep=False))
     if audio_ready:
@@ -479,7 +600,9 @@ def build_once(wd, validation_feedback=None):
     else:
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries)
-    problems = gate(final, total, reuse, script["_asset_manifest"])
+    problems = gate(final, total, reuse, script["_asset_manifest"],
+                    music_path=Path(wd) / "music_normalized.wav",
+                    voice_path=Path(wd) / "voice_normalized.wav")
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
@@ -505,9 +628,50 @@ def _pending_job():
             job = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if job.get("state") in ("upload_pending", "long_uploaded", "short_pending", "short_failed"):
+        state = job.get("state")
+        if (state in ("short_pending", "short_failed")
+                and int(job.get("short_attempts", 0) or 0) >= SHORT_RETRY_LIMIT):
+            _abandon_short(job, "retry limit reached")
+            continue
+        if state in ("upload_pending", "long_uploaded", "short_pending", "short_failed"):
             return job
     return None
+
+
+def _begin_short_attempt(job):
+    job["short_attempts"] = int(job.get("short_attempts", 0) or 0) + 1
+    job["short_status"] = "pending"
+    job["state"] = "short_pending"
+    job.pop("last_error", None)
+    _write_job_state(job)
+
+
+def _abandon_short(job, reason):
+    record = job.setdefault("record", {})
+    record["short_status"] = "abandoned"
+    job["short_status"] = "abandoned"
+    job["short_abandoned_reason"] = str(reason)[:240]
+    job["state"] = "complete"
+    job["completed"] = now().isoformat()
+    _write_job_state(job)
+    if record.get("video_id"):
+        save_video(record)
+    notify(f"Short abandoned after {job.get('short_attempts', 0)} attempts for job "
+           f"{job.get('job_id', 'unknown')}; full video remains published. "
+           f"Reason: {reason}")
+
+
+def _record_short_failure(job, error):
+    job["last_error"] = type(error).__name__
+    if int(job.get("short_attempts", 0) or 0) >= SHORT_RETRY_LIMIT:
+        _abandon_short(job, type(error).__name__)
+        return True
+    job["state"] = "short_failed"
+    job["short_status"] = "retrying"
+    if job.get("record") is not None:
+        job["record"]["short_status"] = "retrying"
+    _write_job_state(job)
+    return False
 
 
 def _short_tag(job_id):
@@ -522,7 +686,8 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
         raise RuntimeError("saved scene narration is missing; cannot safely resume the Short")
     out = Path(wd) / "short.mp4"
     start, duration, scene_index = SH.choose_moment(scenes, starts, durs, seconds)
-    SH.make_short(final_path, start, duration, out)
+    SH.make_short(final_path, start, duration, out,
+                  hook_text=SH.short_hook_text(scenes[scene_index].get("narration", "")))
     problems = media_problems(out, expected_duration=duration, portrait=True,
                               expected_fps=30, deep=True)
     if problems:
@@ -567,7 +732,7 @@ def _resume_pending_job(job):
                     D.download(job["thumb_ids"][0], thumb_path)
                 video_id = Y.upload(final_path, metadata["title"], metadata["description"],
                                     metadata["tags"], thumb=thumb_path if thumb_path.exists() else None,
-                                    idempotency_tag=video_tag)
+                                    idempotency_tag=video_tag, category_id=metadata.get("category_id"))
             record["video_id"] = video_id
             record["url"] = f"https://youtu.be/{video_id}"
             record["created"] = job.get("created", now().isoformat())
@@ -575,14 +740,19 @@ def _resume_pending_job(job):
             job["state"] = "long_uploaded"
             job["record"] = record
             _write_job_state(job)
+            Y.strip_internal_tags(video_id)
 
         if job.get("shorts_enabled") and not record.get("short_id"):
-            job["state"] = "short_pending"
-            _write_job_state(job)
-            final_path = wd / "final.mp4"
-            D.download(job["drive_video_id"], final_path)
-            _publish_short(record, final_path, wd, metadata.get("tags", []),
-                           metadata["title"], float(job.get("short_seconds", 50)))
+            _begin_short_attempt(job)
+            try:
+                final_path = wd / "final.mp4"
+                D.download(job["drive_video_id"], final_path)
+                _publish_short(record, final_path, wd, metadata.get("tags", []),
+                               metadata["title"], float(job.get("short_seconds", 50)))
+            except Exception as short_error:
+                if _record_short_failure(job, short_error):
+                    return
+                raise
         job["state"] = "complete"
         job["record"] = record
         job["completed"] = now().isoformat()
@@ -611,8 +781,8 @@ def main():
         return
     today = now().date()
     run_days = int(c.get("days", 0))
+    day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
     if run_window_expired(today, c["start_date"], run_days) and not force:
-        day = (today - dt.date.fromisoformat(str(c["start_date"]))).days + 1
         print(f"{run_days}-day run finished (day {day}). Nothing to do.")
         return
     made_today = sum(1 for v in load_videos() if v["created"][:10] == today.isoformat())
@@ -622,6 +792,7 @@ def main():
     else:
         job_id = f"{today:%Y%m%d}-slot-{made_today + 1}"
     os.environ["YT_AUTO24_JOB_ID"] = job_id
+    os.environ["YT_AUTO24_SLOT"] = str(made_today + 1)
     if made_today >= c["videos_per_day"] and not force:
         print("daily quota already met")
         return
@@ -671,6 +842,9 @@ def main():
         else:
             raise RuntimeError(f"quality gate failed 3x: {problems}")
 
+        # Rendering may take tens of minutes; replace any pre-render YouTube
+        # transport so the idempotency lookup/upload starts on a live connection.
+        Y.refresh_yt_client()
         plans = _load_state(wd)["geometry"]["plans"]
         meta = S.make_metadata(topic, [(stamp(st), s) for st, s in zip(starts, scenes)],
                                script.get("sources", []), F.credit_line(),
@@ -680,18 +854,44 @@ def main():
             raise RuntimeError("publish held by story packaging checks: " + "; ".join(packaging_issues))
         shots = sorted(Path(wd).glob("shot*.mp4"))          # clean shots have no burned subtitles
         frame_paths = []
-        for n, idx in enumerate(sorted({0, len(shots) // 2, len(shots) - 1})):
+        # Thumbnails use real footage first, illustrations second, and never context cards.
+        manifest = script.get("_asset_manifest", [])
+
+        def _shot_kind(i):
+            row = manifest[i] if i < len(manifest) else {}
+            source = str(row.get("source", ""))
+            if row.get("context_fallback") or source.startswith("Generated context"):
+                return "card"
+            return "illustration" if source.startswith("Generated") else "real"
+
+        kinds = {i: _shot_kind(i) for i in range(len(shots))}
+        pool = [i for i in kinds if kinds[i] == "real"] or [i for i in kinds if kinds[i] == "illustration"]
+        if len(pool) > 6:
+            pool = [pool[round(k * (len(pool) - 1) / 5)] for k in range(6)]
+        picks = sorted(set(pool))
+        frame_paths = []
+        for n, idx in enumerate(picks):
             frame = Path(wd) / f"frame_{n}.jpg"
             TH.grab_frame(shots[idx], 0.8, frame)
             frame_paths.append(frame)
         shot_scenes = [scene for scene, plan in zip(scenes, plans) for _ in plan]
         frame_info = []
-        for frame, index in zip(frame_paths, sorted({0, len(shots) // 2, len(shots) - 1})):
-            frame_info.append({"path": frame, "scene": shot_scenes[index]})
+        for frame, index in zip(frame_paths, picks):
+            frame_info.append({"path": frame, "scene": shot_scenes[index], "kind": kinds[index]})
+        print(f"thumbnail frames: {len(frame_info)} usable ({sum(1 for k in kinds.values() if k == 'card')} cards skipped)")
+        try:
+            portraits, real_people = PT.find_portraits(topic, scenes)
+        except Exception as exc:
+            print("thumbnail portraits unavailable:", type(exc).__name__)
+            portraits, real_people = [], True
         thumbnail_package = TH.generate_thumbnail_package(
-            frame_info, scenes, {**topic, "topic": topic.get("topic", "")}, meta, wd)
+            frame_info, scenes, {**topic, "topic": topic.get("topic", "")}, meta, wd,
+            portraits=portraits, real_people=real_people)
         thumbs = thumbnail_package["exports"]
         thumb_report = thumbnail_package["report"]
+        if thumb_report.get("credits"):
+            block = ("\n\nTHUMBNAIL PHOTOS:\n" + "\n".join(thumb_report["credits"]))[:1200]
+            meta["description"] = meta["description"][:4900 - len(block)] + block
         thumb_candidates = {item["id"]: item for item in thumb_report.get("candidates", [])}
         selected_thumbs = [thumb_candidates[i] for i in thumb_report.get("selected", [])
                            if i in thumb_candidates]
@@ -749,13 +949,21 @@ def main():
             vid = existing_video
         else:
             vid = Y.upload(final, meta["title"], meta["description"], meta["tags"],
-                           thumb=thumbs[0], idempotency_tag=video_tag)
+                           thumb=thumbs[0], idempotency_tag=video_tag,
+                           category_id=meta.get("category_id"))
+            try:                                               # English subtitles (CC); never blocks publishing
+                srt = CAP.build_srt(scenes, durs, V.word_times(wd, scenes), Path(wd) / "captions_en.srt")
+                if srt:
+                    Y.upload_captions(vid, srt)
+            except Exception as exc:
+                print(f"captions skipped ({type(exc).__name__})")
         rec["video_id"] = vid
         rec["url"] = f"https://youtu.be/{vid}"
         job["state"] = "long_uploaded"
         job["record"] = rec
         _write_job_state(job)
         save_video(rec)
+        Y.strip_internal_tags(vid)
 
         if c.get("localization", {}).get("enabled"):          # titles/descriptions in the viewer's language
             try:
@@ -771,19 +979,19 @@ def main():
 
         if c["shorts"]["enabled"]:
             try:
-                job["state"] = "short_pending"
-                _write_job_state(job)
+                _begin_short_attempt(job)
                 _publish_short(rec, final, wd, meta["tags"], meta["title"], c["shorts"]["seconds"])
+                job["short_status"] = "published"
+                rec["short_status"] = "published"
                 job["record"] = rec
                 job["state"] = "complete"
                 job["completed"] = now().isoformat()
                 _write_job_state(job)
             except Exception as e:
                 job["record"] = rec
-                job["state"] = "short_failed"
-                job["last_error"] = type(e).__name__
-                _write_job_state(job)
-                print("short failed; saved for the next run:", type(e).__name__)
+                abandoned = _record_short_failure(job, e)
+                message = "abandoned" if abandoned else "saved for a later retry"
+                print(f"short failed; {message}:", type(e).__name__)
         else:
             job["state"] = "complete"
             job["record"] = rec

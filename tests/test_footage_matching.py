@@ -151,12 +151,13 @@ class IllustrationTests(unittest.TestCase):
             status_code = 429
 
         state = illustrate.State(10)
-        with patch.object(illustrate.requests, "post", return_value=R()) as post:
+        with patch.object(illustrate.requests, "post", return_value=R()) as post, \
+                patch.object(illustrate.time, "sleep"):
             ok = illustrate.generate("p", "/tmp/x.jpg", state, token="t", account="a")
             self.assertFalse(ok)
             self.assertTrue(state.stopped)
             self.assertFalse(illustrate.generate("p", "/tmp/x.jpg", state, token="t", account="a"))
-            self.assertEqual(post.call_count, 1)
+            self.assertEqual(post.call_count, 2)   # one retry after a pause, then stop
 
 
 class NamedSubjectTests(unittest.TestCase):
