@@ -1,3 +1,4 @@
+import time
 from .common import cfg, gemini, load_insights
 
 
@@ -356,12 +357,28 @@ def _title_shaped(title):
 
 
 def _fallback_title(topic, story_blueprint):
-    """Literal 'Topic: question' title from the researched story, else the promise itself."""
+    """Readable title from the researched story when the model's candidates are unusable.
+
+    Prefers 'Subject: question?' for a short subject, the story's own question for a long
+    subject, then the promise itself. Always kept short enough to show in full.
+    """
     subject = str(topic.get("topic", "")).strip().rstrip(".:")
     promise = str(story_blueprint.get("title_promise", "") or subject or "Documentary").strip()
-    for hook in (story_blueprint.get("central_question", ""), promise):
-        title = f"{subject}: {str(hook).strip().rstrip('.')}"
-        if subject and str(hook).strip() and len(title) <= 100 and _title_matches(story_blueprint, title):
+    question = str(story_blueprint.get("central_question", "")).strip()
+    options = []
+    if question.endswith("?") and len(question) <= 80:
+        options.append(question)
+    if subject and len(subject) <= 40:
+        for hook in (question, promise):
+            if str(hook).strip():
+                options.insert(0 if len(options) == 0 else len(options) - 1,
+                               f"{subject}: {str(hook).strip().rstrip('.')}")
+    options.append(promise)
+    for title in options:
+        if len(title) <= 80 and _title_matches(story_blueprint, title):
+            return title
+    for title in options:
+        if len(title) <= 100 and _title_matches(story_blueprint, title):
             return title
     return promise[:100]
 
@@ -388,10 +405,16 @@ The title and at least one thumbnail text must match the supported title promise
 4) Give 12 relevant tags.
 Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"thumb_texts":["","",""],"description":"","tags":[""]}}"""
     try:
-        m = gemini(prompt)
+        try:
+            m = gemini(prompt)
+        except Exception as first_error:           # one retry: quota and network errors are often brief
+            print("metadata generation retry after:", type(first_error).__name__)
+            time.sleep(8)
+            m = gemini(prompt)
     except Exception as e:
         print("metadata generation failed; using factual fallback:", e)
-        title = str(topic.get("topic") or "Documentary")[:65]
+        title = (_fallback_title(topic, story_blueprint) if story_blueprint
+                 else str(topic.get("topic") or "Documentary")[:65])
         title_b = (f"The story of {topic.get('topic', 'this subject')}")[:65]
         angle = str(topic.get("angle") or "")
         m = {
