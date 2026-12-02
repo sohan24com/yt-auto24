@@ -21,7 +21,19 @@ def _clean(t):
 
 
 # ---------------- emotion -> edge-tts prosody ----------------
-def prosody(emotion, base_rate):
+def _wobble(seed, span):
+    """Small repeatable variation (-span..+span) so scene after scene does not sound identical."""
+    if seed is None:
+        return 0
+    return (hash_int(f"wobble-{seed}") % (2 * span + 1)) - span
+
+
+def hash_int(text):
+    import hashlib
+    return int(hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:8], 16)
+
+
+def prosody(emotion, base_rate, seed=None):
     """(rate, pitch, volume) for edge-tts from a free-text emotion like 'hushed, suspenseful'."""
     e = (emotion or "").lower()
     base = int(str(base_rate).replace("%", "").replace("+", "") or 0)
@@ -36,6 +48,8 @@ def prosody(emotion, base_rate):
         if any(k in e for k in keys):
             rate, pitch, vol = base + dr, dp, dv
             break
+    rate += _wobble(seed, 2)
+    pitch += _wobble(None if seed is None else f"p{seed}", 1)
     return f"{rate:+d}%", f"{pitch:+d}Hz", f"{vol:+d}%"
 
 
@@ -65,12 +79,14 @@ async def _edge_stream(text, voice, rate, pitch, vol, out, timings=True):
 
 def _edge(text, out, emotion):
     v = cfg()["video"]
-    rate, pitch, vol = prosody(emotion, v["rate"])
+    rate, pitch, vol = prosody(emotion, v["rate"], seed=str(text)[:40])
+    voices = [v["voice"]] + [x for x in (v.get("voice_fallbacks") or []) if x != v["voice"]]
     words_file = Path(str(out) + ".words.json")
     words_file.unlink(missing_ok=True)
     for i in range(4):
         try:
-            words = asyncio.run(_edge_stream(_clean(text), v["voice"], rate, pitch, vol, str(out),
+            words = asyncio.run(_edge_stream(_clean(text), voices[min(len(voices) - 1, i * len(voices) // 4)],
+                                             rate, pitch, vol, str(out),
                                             timings=i < 3))   # last try: plain save, no word timings
             if Path(out).stat().st_size > 2000:
                 try:

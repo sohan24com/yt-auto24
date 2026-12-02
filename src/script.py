@@ -103,6 +103,10 @@ STORY CONTRACT
   It must open a specific, evidence-linked question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
   The opening should make viewers care about the stakes and tease one surprising fact only when it is supported by a source linked to Scene 1.
   The first eight seconds use four distinct, narration-matched visual beats, a restrained impact at frame one, and a short riser; no generic montage.
+- SPOKEN STYLE: write for the ear, as a gifted storyteller talking to one person. Mostly short sentences of 6-16 words with an
+  occasional longer one for rhythm; contractions (it's, didn't, here's); address the viewer as "you" now and then; ask a real
+  question at moments of tension; use concrete, sensory detail and cause-and-effect ("so", "but", "which meant"). Use commas and
+  dashes where a speaker would breathe. No lists, brackets, abbreviations, semicolons or stock phrases such as "Interestingly".
 - FIRST 30 SECONDS (scenes 1-2) decide whether people keep watching. Scene 2 must open by deepening the hook with the single
   most striking source-supported fact or consequence, then say in one plain sentence exactly what the viewer will learn by the end
   (specific, never vague, never more than the chapters deliver), and finish with a small unanswered question that scene 3 answers.
