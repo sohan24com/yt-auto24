@@ -1,32 +1,22 @@
 {
  "weights": {
-  "history": 0.091,
-  "ancient_civilization": 0.048,
-  "war": 0.048,
-  "science": 0.048,
-  "space": 0.048,
-  "technology": 0.048,
-  "ai": 0.048,
-  "nature": 0.048,
-  "wildlife": 0.048,
-  "ocean": 0.048,
-  "biography": 0.048,
-  "geography": 0.048,
-  "travel": 0.048,
-  "inventions": 0.048,
-  "engineering": 0.048,
-  "architecture": 0.048,
-  "environment": 0.048,
-  "education": 0.048,
-  "culture": 0.048,
-  "health_science": 0.048
+  "space": 0.1,
+  "ancient_history": 0.1,
+  "ocean": 0.1,
+  "technology": 0.1,
+  "wildlife": 0.1,
+  "war": 0.1,
+  "lost_places": 0.1,
+  "business": 0.1,
+  "natural_disasters": 0.1,
+  "unsolved_mysteries": 0.1
  },
  "lessons": [
-  "Choose globally recognizable topics with broad appeal instead of niche historical curiosities.",
-  "Draft curiosity-driven titles that promise a clear resolution rather than abstract questions.",
-  "Deliver the hook within the first 2% of the video to prevent immediate viewer drop-off.",
-  "Remove slow introductory scenes and plunge the audience directly into the central conflict.",
-  "Maintain high narrative tension to keep average view duration well above the current sub-25% threshold.",
-  "Vary the pacing and visual delivery to sustain attention past the critical early-minute drop zone."
+  "Choose globally recognized history topics like WWII over hyper-niche ancient mysteries to increase initial click volume.",
+  "Draft titles that emphasize immediate human stakes rather than dry descriptive questions.",
+  "Deliver the core premise within the first 2% of the video to prevent immediate viewer drop-off seen at the 'Unbroken Code' scene.",
+  "Eliminate slow historical context building in the hook to immediately capture audience attention.",
+  "Maintain high narrative tension by revealing clues incrementally instead of front-loading information.",
+  "Keep total video pacing tight, as average view percentages linger under 25% across all analyzed content."
  ]
 }
