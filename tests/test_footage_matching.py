@@ -330,3 +330,21 @@ class SentencePauseTests(unittest.TestCase):
             total = voice.probe(out)
         self.assertGreater(total, 0.4 * len(text.split()) + 0.5)       # pauses were added
         self.assertAlmostEqual(words[4][0], 2.0, places=1)              # 4 words (1.6 s) + 0.4 s pause
+
+
+class RescueCardTests(unittest.TestCase):
+    def test_cards_become_real_photos_and_card_has_no_text_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp, "w.jpg")
+            Image.new("RGB", (64, 64), (50, 60, 70)).save(p)
+            wiki = [{"path": p, "asset_id": "commons-9", "source_url": "u", "license": "CC BY 4.0", "license_url": "",
+                     "license_status": "allowed_attribution", "credit": "c", "words": {"lake"}, "used": False}]
+            real = {"kind": "image", "source": "Wikimedia Commons", "path": p, "asset_id": "commons-1", "reused": False}
+            flat = [{"is_context_fallback": True}, {"is_context_fallback": True}, real] + [dict(real) for _ in range(7)]
+            done = []
+            footage.reset()
+            n = footage.rescue_cards(flat, wiki, done.append)
+        self.assertEqual(n, 2)
+        self.assertFalse(any(a.get("is_context_fallback") for a in flat))
+        self.assertEqual(flat[0]["asset_id"], "commons-9")
+        self.assertTrue(flat[1]["reused"])
