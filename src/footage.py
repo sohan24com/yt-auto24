@@ -92,6 +92,9 @@ def _download(url, dest, headers=None):
                     f.write(chunk)
         if size == 0:
             raise ValueError("download returned an empty file")
+        if dest.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+            with Image.open(dest) as im:        # an error page or truncated file must never become a shot
+                im.load()
         return True
     except Exception:
         dest.unlink(missing_ok=True)

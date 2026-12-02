@@ -490,3 +490,26 @@ class DvidsTests(unittest.TestCase):
             out = footage._dvids("ship")
         self.assertEqual([x[1] for x in out], ["dvids-1"])
         self.assertEqual(out[0][5]["license_status"], "allowed_public_domain")
+
+
+class DamagedImageTests(unittest.TestCase):
+    def test_download_rejects_non_image_with_image_name(self):
+        class R:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def raise_for_status(self): pass
+            def iter_content(self, n): yield b"<html>rate limited</html>"
+        with tempfile.TemporaryDirectory() as td, patch.object(footage.requests, "get", return_value=R()):
+            dest = Path(td) / "x.jpg"
+            self.assertFalse(footage._download("http://x/y.jpg", dest))
+            self.assertFalse(dest.exists())
+
+    def test_render_shot_survives_damaged_picture(self):
+        from src import edit
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "bad.jpg"; bad.write_bytes(b"not a jpeg")
+            out = Path(td) / "shot.mp4"
+            calls = []
+            with patch.object(edit, "run", side_effect=lambda cmd: calls.append(cmd)):
+                edit.render_shot({"path": bad, "kind": "image"}, 1.0, out, 0, punch=False)
+            self.assertTrue(calls and calls[0][3].endswith(".fallback.png"))

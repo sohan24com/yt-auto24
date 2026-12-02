@@ -1,5 +1,6 @@
 import json, re, subprocess
 from pathlib import Path
+from PIL import Image
 from . import director
 from . import audio_director
 from .common import cfg
@@ -65,6 +66,19 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
               f"scale=1920:1080,fps={FPS},{grade}")
         run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
     else:
+        try:
+            with Image.open(p) as probe:
+                probe.load()
+        except Exception:
+            # A damaged picture must not stop the whole render: use a text-free backdrop for this shot.
+            fallback = Path(str(out) + ".fallback.png")
+            backdrop = Image.new("RGB", (1920, 1080))
+            for y in range(1080):
+                shade = int(18 + 30 * y / 1080)
+                backdrop.paste((shade, shade + 6, shade + 18), (0, y, 1920, y + 1))
+            backdrop.save(fallback)
+            print(f"damaged image replaced by a backdrop: {Path(p).name}", flush=True)
+            p = str(fallback)
         frames = int(d * FPS) + 2
         if punch:
             movement = "push_in"
