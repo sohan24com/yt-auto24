@@ -457,7 +457,10 @@ def build_once(wd, validation_feedback=None):
         state["assets"] = []
         _save_state(wd, state)
     media_shots = _shots_for_media_feedback(validation_feedback, plans) if render_only_retry else {}
-    wiki = F.wiki_pool(script.get("wiki_terms", []), wd) if not render_only_retry or media_shots else []
+    wiki_terms = list(dict.fromkeys(
+        [str(t) for t in script.get("wiki_terms", []) if t]
+        + [str(topic.get("topic", ""))[:70] if isinstance(topic, dict) else "", str(script.get("setting") or "")[:70]]))
+    wiki = F.wiki_pool([t for t in wiki_terms if t.strip()], wd) if not render_only_retry or media_shots else []
     n_shots = sum(len(p) for p in plans)
     flat = [_asset_from_json(a) for a in state.get("assets", [])]
     used = set()
@@ -562,6 +565,10 @@ def build_once(wd, validation_feedback=None):
                                     else fcfg.get("illustration_cap", 40)))
     except Exception as exc:
         print(f"illustrations skipped after an internal error ({type(exc).__name__})")
+    try:
+        F.rescue_cards(flat, wiki, replaced)
+    except Exception as exc:
+        print(f"card rescue skipped after an internal error ({type(exc).__name__})")
     if any(a.get("is_illustration") for a in flat):
         F.credits.add("Generated illustrations")
     cursor = iter(flat)

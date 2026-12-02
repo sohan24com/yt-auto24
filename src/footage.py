@@ -343,8 +343,8 @@ def wiki_pool(terms, wd):
     """Download a few licence-safe photos per named term. Only CC0 / public domain / CC BY (not BY-SA, NC, ND)."""
     pool = []
     _wiki_used[0] = 0
-    for term in list(terms or [])[:6]:
-        pool.extend(_commons_photos(term, wd))
+    for term in list(terms or [])[:8]:
+        pool.extend(_commons_photos(term, wd, limit=4))
     print(f"wiki photos: {len(pool)}")
     return pool
 
@@ -478,26 +478,11 @@ def _context_card(query, beat, setting, wd, variant=0):
             body_font = ImageFont.truetype(font_path, 38)
         except OSError:
             label_font = title_font = body_font = ImageFont.load_default()
-        d.rounded_rectangle((112, 100, 740, 164), radius=18, fill=(165, 93, 28))
-        d.text((140, 111), "ILLUSTRATIVE CONTEXT", font=label_font, fill=(255, 255, 255))
-        title = " ".join((query or setting or "Documentary context").split()[:8])
-        d.text((112, 265), title[:64], font=title_font, fill=(245, 230, 184))
-        excerpt = " ".join((beat or "").split())
-        lines, line = [], ""
-        for word in excerpt.split():
-            candidate = (line + " " + word).strip()
-            if d.textlength(candidate, font=body_font) > 1500 and line:
-                lines.append(line)
-                line = word
-            else:
-                line = candidate
-        if line:
-            lines.append(line)
-        for i, row in enumerate(lines[:5]):
-            d.text((120, 430 + i * 58), row, font=body_font, fill=(210, 216, 225))
-        d.line((112, 850, 1808, 850), fill=(184, 129, 52), width=3)
-        d.text((112, 885), f"Place / period: {setting or 'context from narration'}",
-               font=label_font, fill=(188, 198, 214))
+        # No words on screen: a quiet, dark graphic is only a last resort and carries no text.
+        for y in range(h):
+            shade = int(24 + 26 * (y / h))
+            d.line((0, y, w, y), fill=(shade, shade + 6, shade + 16))
+        d.line((112, 850, 1808, 850), fill=(120, 92, 52), width=2)
         im.save(dest)
     return {"path": dest, "kind": "image", "reused": False, "source": "Generated context card",
             "asset_id": key, "source_url": f"urn:yt-auto24:context:{key}",
@@ -666,6 +651,47 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
     card = _context_card(q or alt, beat, setting, wd, variant=len(rejected))
     credits.add("Generated context cards")
     return card
+
+def rescue_cards(flat, wiki, on_replace):
+    """Replace remaining text-free fallback cards with relevant real photos of the story's subject.
+
+    First an unused Commons photo from the subject searches, then a repeat of a real photo or
+    clip already in this video (a different crop is applied when rendering). Reuse is capped so the
+    quality gate still passes; whatever is left stays a quiet graphic with no text.
+    """
+    fixed = 0
+    cards = [i for i, a in enumerate(flat) if a.get("is_context_fallback")]
+    for i in cards:
+        fresh = next((w for w in (wiki or []) if not w["used"]), None)
+        if fresh:
+            fresh["used"] = True
+            attributions.append(fresh["credit"])
+            credits.add("Wikimedia Commons")
+            flat[i] = {"path": fresh["path"], "kind": "image", "reused": False, "source": "Wikimedia Commons",
+                       "asset_id": fresh["asset_id"], "source_url": fresh["source_url"],
+                       "license": fresh["license"], "license_url": fresh["license_url"],
+                       "license_status": fresh["license_status"], "illustrative": False,
+                       "credit": fresh["credit"], "match_words": fresh["words"], "match_score": 1}
+            on_replace(i)
+            fixed += 1
+    total = max(1, len(flat))
+    budget = int(0.30 * total) - sum(1 for a in flat if a.get("reused"))
+    for i in [i for i, a in enumerate(flat) if a.get("is_context_fallback")]:
+        if budget <= 0:
+            break
+        pool = [a for a in flat if a.get("kind") == "image" and not a.get("is_context_fallback")
+                and not a.get("is_illustration") and a.get("source") in ("Wikimedia Commons", "Library of Congress")]
+        if not pool:
+            break
+        a = dict(pool[(i + budget) % len(pool)])
+        a["reused"] = True
+        flat[i] = a
+        on_replace(i)
+        budget -= 1
+        fixed += 1
+    print(f"cards replaced by real photos: {fixed} of {len(cards)}", flush=True)
+    return fixed
+
 
 def credit_line():
     src = ", ".join(sorted(credits)) or "no external footage"
