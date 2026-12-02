@@ -384,3 +384,91 @@ class OpenArchiveProviderTests(unittest.TestCase):
                 got = footage._europeana("lake")
         self.assertEqual([c[2] for c in got], ["https://e/1.jpg"])
         self.assertEqual(got[0][5]["license_status"], "allowed_public_domain")
+
+
+class SoundDesignTests(unittest.TestCase):
+    SCENES = [
+        {"title": "Cold open", "narration": "Suddenly everything changed.", "visuals": ""},
+        {"title": "The deep", "narration": "Far beneath the waves, in the deep sea, nothing moves.", "visuals": ""},
+        {"title": "The storm", "narration": "Then thunder rolled across the harbor and the rain began.", "visuals": ""},
+        {"title": "The lab", "narration": "Inside the laboratory, the machine hummed.", "visuals": ""},
+    ]
+    DURS = [6.0, 30.0, 30.0, 30.0]
+    STARTS = [0.0, 6.0, 36.0, 66.0]
+
+    def test_plan_is_supported_by_words_and_restrained(self):
+        from src import sfx_synth
+        cues = sfx_synth.plan_cues(self.SCENES, self.DURS, self.STARTS)
+        types = [(c["kind"], c["type"]) for c in cues]
+        self.assertIn(("bed", "underwater"), types)
+        self.assertIn(("event", "thunder"), types)
+        self.assertIn(("bed", "machine"), types)
+        thunder = next(c for c in cues if c["type"] == "thunder")
+        self.assertTrue(36.0 <= thunder["start"] < 66.0)
+        self.assertFalse([c for c in cues if c["start"] < 8.0 and c["kind"] == "event"])   # opening left alone
+        again = sfx_synth.plan_cues(self.SCENES * 2, self.DURS * 2, self.STARTS + [s + 96 for s in self.STARTS])
+        self.assertLessEqual(len([c for c in again if c["type"] == "thunder"]), 2)
+        self.assertEqual([c["type"] for c in cues if c["kind"] == "bed"].count("wind"), 0)   # no cue word, no sound
+
+    def test_every_sound_renders_and_mix_has_right_length(self):
+        import shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg missing")
+        from src import sfx_synth
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind in list(sfx_synth.BEDS):
+                out = sfx_synth.render({"kind": "bed", "type": kind, "duration": 3, "gain": 0.1}, Path(tmp) / f"b-{kind}.wav")
+                self.assertGreater(voice.probe(out), 2.9)
+            for kind in list(sfx_synth.EVENTS):
+                out = sfx_synth.render({"kind": "event", "type": kind, "duration": 2, "gain": 0.5}, Path(tmp) / f"e-{kind}.wav")
+                self.assertGreater(out.stat().st_size, 1000)
+            cues = sfx_synth.plan_cues(self.SCENES, self.DURS, self.STARTS)
+            track = Path(tmp) / "t.wav"
+            used = sfx_synth.build_track(cues, 96.0, track, Path(tmp) / "sfx")
+            self.assertEqual(len(used), len(cues))
+            self.assertAlmostEqual(voice.probe(track), 96.0, delta=0.2)
+            import subprocess
+            vol = subprocess.run(["ffmpeg", "-i", str(track), "-af", "volumedetect", "-f", "null", "-"],
+                                 capture_output=True, text=True).stderr
+            peak = float(vol.split("max_volume:")[1].split("dB")[0])
+            self.assertLess(peak, -3.0)                              # always quiet, never clipping
+            self.assertGreater(peak, -50.0)                          # but actually audible
+
+    def test_make_ambience_adds_synth_cues_and_keeps_length(self):
+        import shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg missing")
+        from src import edit
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "ambience.wav"
+            assets = edit.make_ambience(96.0, out, tmp, self.SCENES, self.DURS, self.STARTS, [{} for _ in self.SCENES])
+            self.assertEqual(assets, [])
+            self.assertAlmostEqual(voice.probe(out), 96.0, delta=0.2)
+            self.assertGreater(out.stat().st_size, 1_000_000)
+
+
+class TestThumbnailFrames:
+    def _img(self, kind):
+        from PIL import Image, ImageDraw
+        import random
+        if kind == "flat":
+            return Image.new("RGB", (640, 360), (30, 30, 40))
+        im = Image.new("RGB", (640, 360))
+        d = ImageDraw.Draw(im)
+        rnd = random.Random(1)
+        for _ in range(250):
+            x, y = rnd.randint(0, 600), rnd.randint(0, 330)
+            d.rectangle([x, y, x + 40, y + 30], fill=tuple(rnd.randint(0, 255) for _ in range(3)))
+        return im
+
+    def test_cards_and_flat_frames_dropped(self):
+        from src import thumbnail as T
+        loaded = [(self._img("flat"), {"kind": "real"}), (self._img("rich"), {"kind": "card"}),
+                  (self._img("rich"), {"kind": "real"})]
+        good, has_real = T.usable_frames(loaded)
+        assert len(good) == 1 and has_real
+
+    def test_illustration_only(self):
+        from src import thumbnail as T
+        good, has_real = T.usable_frames([(self._img("rich"), {"kind": "illustration"})])
+        assert len(good) == 1 and not has_real
