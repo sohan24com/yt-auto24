@@ -270,3 +270,30 @@ class HistoryAndSeoTests(unittest.TestCase):
         self.assertTrue(a["is_context_fallback"])
         footage.reset()
         self.assertFalse(footage.historical())
+
+
+class VoiceStyleTests(unittest.TestCase):
+    def test_prosody_variation_is_repeatable_and_small(self):
+        a = voice.prosody("warm", "-4%", seed="abc")
+        self.assertEqual(a, voice.prosody("warm", "-4%", seed="abc"))
+        self.assertEqual(voice.prosody("warm", "-4%"), voice.prosody("warm", "-4%", seed=None))
+        base = int(voice.prosody("warm", "-4%")[0].rstrip("%"))
+        for seed in range(30):
+            self.assertLessEqual(abs(int(voice.prosody("warm", "-4%", seed=seed)[0].rstrip("%")) - base), 2)
+
+    def test_fallback_voice_used_when_first_fails(self):
+        used = []
+
+        async def fake(text, v, rate, pitch, vol, out, timings=True):
+            used.append(v)
+            if v == "bad-voice":
+                raise RuntimeError("no such voice")
+            Path(out).write_bytes(b"x" * 3000)
+            return []
+
+        conf = {"video": {"voice": "bad-voice", "rate": "-4%", "voice_fallbacks": ["good-voice"]}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(voice, "cfg", return_value=conf), \
+                patch.object(voice, "_edge_stream", fake), patch.object(voice.time, "sleep"):
+            voice._edge("Hello there", Path(tmp) / "a.src", "warm")
+        self.assertEqual(used[0], "bad-voice")
+        self.assertEqual(used[-1], "good-voice")
