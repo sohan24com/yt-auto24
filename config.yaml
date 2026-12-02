@@ -4,26 +4,30 @@ channel:
 
 start_date: "2026-11-30"   # reporting anchor (UTC)
 days: 0                    # 0 = recurring schedule with no end date; positive value = bounded run
-videos_per_day: 3
+videos_per_day: 2
 
 # Equal exploration across broad factual subjects; analytics can tune performance over time.
 category_mix:
-  space: 1
-  ancient_history: 1
-  ocean: 1
-  technology: 1
-  wildlife: 1
+  history: 1
+  ancient_civilization: 1
   war: 1
-  lost_places: 1
-  business: 1
-  natural_disasters: 1
-  unsolved_mysteries: 1
-
-# Which categories each daily slot draws from (slot = order of the day's runs, UTC day).
-slot_categories:
-  1: [ocean, wildlife, technology]                                   # 00:00 UTC = 06:00 Dhaka = 7 PM US Eastern
-  2: [space, natural_disasters]                                      # 15:00 UTC = 21:00 Dhaka = 10 AM US Eastern
-  3: [ancient_history, war, lost_places, unsolved_mysteries, business]  # 19:00 UTC = 01:00 Dhaka = 2 PM US Eastern
+  science: 1
+  space: 1
+  technology: 1
+  ai: 1
+  nature: 1
+  wildlife: 1
+  ocean: 1
+  biography: 1
+  geography: 1
+  travel: 1
+  inventions: 1
+  engineering: 1
+  architecture: 1
+  environment: 1
+  education: 1
+  culture: 1
+  health_science: 1
 
 gemini_model: "gemini-2.5-flash"
 gemini_fallbacks: ["gemini-2.5-flash-lite", "gemini-2.0-flash"] # discovered Gemini Flash text models
@@ -33,8 +37,7 @@ video:
   words_max: 1650
   min_seconds: 540      # quality gate: 9 min
   max_seconds: 720      # quality gate: 12 min
-  voice: "en-US-AndrewMultilingualNeural"   # warm, conversational US voice (change back: en-GB-RyanNeural)
-  voice_fallbacks: ["en-US-BrianMultilingualNeural", "en-GB-RyanNeural"]  # used only if the first voice fails
+  voice: "en-GB-RyanNeural"
   rate: "-4%"
   gemini_tts: false                                 # emotional narration via Gemini TTS; falls back to edge-tts
   gemini_tts_model: "gemini-3.1-flash-tts-preview"
@@ -44,8 +47,6 @@ video:
 
 audio:
   target_lufs: -14.0
-  voice_stem_lufs: -18.0
-  music_voice_offset_db: 12.0
   true_peak_dbtp: -1.0
   lra: 10
   music_gain: 0.24
@@ -54,7 +55,6 @@ audio:
   voice_noise_reduction_db: 0
   scene_whoosh_max: 3
   max_ambience_cues: 3
-  min_phone_band_db: -38.0
   online_discovery: true
   max_discoveries_per_run: 3
   discovery_timeout_seconds: 45
@@ -62,6 +62,7 @@ audio:
 story:
   minimum_quality_score: 76
   hook_max_seconds: 5
+  words_per_second: 2.3        # conservative edge-tts pace at rate -4%; see 'voice pace' log line to calibrate
   min_progression_seconds: 20
   max_progression_seconds: 45
   scene_17_min_seconds: 10
@@ -69,12 +70,11 @@ story:
   max_outro_seconds: 20
 
 publishing:
-  # Grounding remains available, but publication does not depend on it.
-  require_search_linked_fact_check: false
+  require_search_linked_fact_check: true
   require_license_manifest: true
 
 youtube:
-  privacy: "public"     # retain the repository's configured publication policy
+  privacy: "public"     # becomes forced-private until your API project passes Google's audit
   category_id: "27"     # Education
   synthetic_disclosure: false
 
@@ -95,9 +95,3 @@ localization:                  # translated titles/descriptions shown to viewers
   languages: [es, pt, hi, bn, ar, fr, de, id, ru, ja]
 
 
-
-footage:
-  illustrations: true        # AI illustration only for shots with no matching real footage (disclosed in description)
-  max_card_share: 0.45      # hold publishing if more shots than this are plain graphic cards
-  illustration_cap: 40       # max image requests per video (free Cloudflare allocation ~170/day)
-  historical_illustration_cap: 50  # history topics use no modern stock, so more period illustrations are allowed
