@@ -227,3 +227,46 @@ class ThumbLinesTests(unittest.TestCase):
         head, sub, badge = T.thumb_lines(title, "")
         self.assertTrue(head.startswith("How does"))
         self.assertEqual(T.thumb_lines(title, "ONE")[0][:3], "How")        # a single word is too weak
+
+
+class HistoryAndSeoTests(unittest.TestCase):
+    def test_is_historical(self):
+        self.assertTrue(S.is_historical({"category": "technology", "topic": "Uranium enrichment at Oak Ridge",
+                                         "angle": "Manhattan Project engineering"}))
+        self.assertTrue(S.is_historical({"category": "business", "topic": "x"}, {"setting": "Detroit, 1913"}))
+        self.assertFalse(S.is_historical({"category": "space", "topic": "Black holes", "angle": "light"},
+                                         {"setting": "deep space"}))
+        self.assertFalse(S.is_historical({"category": "technology", "topic": "AI chips in 2024"}))
+
+    def test_seo_tags_main_subject_first_and_within_limit(self):
+        tags = S.seo_tags({"category": "war", "topic": "Oak Ridge uranium enrichment"},
+                          ["Manhattan Project", "documentary", "x" * 80])
+        self.assertIn("oak ridge uranium enrichment", tags[0])
+        self.assertIn("war documentary", tags)
+        self.assertEqual(len([t for t in tags if t == "documentary"]), 1)
+        self.assertLessEqual(sum(len(t) + 1 for t in tags), 500)
+
+    def test_title_may_use_question_words_not_only_promise(self):
+        from src import story
+        bp = {"title_promise": "Separating the rare uranium isotope demanded entirely new engineering.",
+              "central_question": "How did Oak Ridge enrich uranium for the first atomic bomb?", "hook_text": ""}
+        pkg = {"title": "Oak Ridge Explained: How Was Uranium Enriched For The Bomb?",
+               "thumb_texts": ["URANIUM SECRET", "OAK RIDGE"]}
+        self.assertEqual(story.validate_packaging(bp, pkg), [])
+        pkg["title"] = "Cats Of The Nile"
+        self.assertTrue(story.validate_packaging(bp, pkg))
+
+    def test_historical_mode_skips_stock(self):
+        footage.reset()
+        footage.set_historical(True)
+        calls = []
+        with patch.object(footage, "_stock", side_effect=lambda *a, **k: calls.append(a) or []), \
+                patch.object(footage, "_archive", return_value=[]), \
+                patch.object(footage, "_loc_free_to_use", return_value=[]), \
+                patch.object(footage, "_context_card", return_value={"path": Path("x"), "is_context_fallback": True}), \
+                tempfile.TemporaryDirectory() as tmp:
+            a = footage.gather_shot("screwdriver", "metal screw", "engineers built a plant", "1943", set(), tmp, [])
+        self.assertEqual(calls, [])
+        self.assertTrue(a["is_context_fallback"])
+        footage.reset()
+        self.assertFalse(footage.historical())
