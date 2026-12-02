@@ -46,7 +46,7 @@ class UniversalTopicTests(unittest.TestCase):
         self.assertEqual("wildlife", result["category"])
         prompt = provider.call_args.args[0]
         self.assertIn("9-12 minute documentary", prompt)
-        self.assertIn("Do not default to mystery, history or war", prompt)
+        self.assertIn("Stay inside the given category", prompt)
 
     def test_topic_picker_fails_closed_when_every_candidate_repeats(self):
         with patch.object(topic, "cfg", return_value={"channel": {"niche": "universal"}}), \

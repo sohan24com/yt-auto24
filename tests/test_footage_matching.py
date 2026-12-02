@@ -180,3 +180,40 @@ class NamedSubjectTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlotCategoryTests(unittest.TestCase):
+    def test_slot_limits_categories(self):
+        from src import topic
+        conf = {"category_mix": {"space": 1, "war": 1, "ocean": 1}, "slot_categories": {2: ["space"], 3: ["war", "nope"]}}
+        import os
+        with patch.object(topic, "cfg", return_value=conf), patch.object(topic, "load_insights", return_value={}):
+            with patch.dict(os.environ, {"YT_AUTO24_SLOT": "2"}):
+                self.assertEqual({topic.pick_category() for _ in range(20)}, {"space"})
+            with patch.dict(os.environ, {"YT_AUTO24_SLOT": "3"}):
+                self.assertEqual({topic.pick_category() for _ in range(20)}, {"war"})
+            with patch.dict(os.environ, {"YT_AUTO24_SLOT": "9"}):
+                self.assertGreater(len({topic.pick_category() for _ in range(60)}), 1)
+
+
+class SeoTests(unittest.TestCase):
+    def test_hashtags_and_category(self):
+        tags = S.hashtags({"category": "space", "topic": "Black hole at the galaxy center"})
+        self.assertTrue(3 <= len(tags) <= 5)
+        self.assertEqual(tags[0], "#Space")
+        self.assertIn("#Documentary", tags)
+        self.assertEqual(S.youtube_category_id("space"), "28")
+        self.assertEqual(S.youtube_category_id("war"), "27")
+        self.assertEqual(S.youtube_category_id(None), "27")
+
+    def test_srt(self):
+        from src import captions
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = [_scene("The army marched north. Winter came early."), _scene("Soldiers froze.")]
+            wt = [_times(scenes[0]["narration"].split()), None]
+            path = captions.build_srt(scenes, [5.0, 3.0], wt, Path(tmp) / "a.srt")
+            text = path.read_text()
+        self.assertIn("1\n00:00:00,000 --> ", text)
+        self.assertIn("The army marched north.", text)
+        self.assertIn("Soldiers froze.", text)
+        self.assertIn("00:00:05,0", text)       # second scene starts after the first
