@@ -73,6 +73,12 @@
    "averageViewPercentage": 24.73,
    "averageViewDuration": 140,
    "public_views": 2
+  },
+  "7d": {
+   "views": 2,
+   "averageViewPercentage": 24.73,
+   "averageViewDuration": 140,
+   "public_views": 3
   }
  },
  "localized": [
@@ -93,5 +99,6 @@
   "averageViewPercentage": 24.73,
   "averageViewDuration": 140,
   "public_views": 3
- }
+ },
+ "drop": null
 }

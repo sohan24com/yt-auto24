@@ -1954,7 +1954,11 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 16
+  }
+ },
  "localized": [
   "ar",
   "bn",
@@ -1969,6 +1973,6 @@
  ],
  "short_scene": "Przewalski's Unexpected Guests",
  "latest": {
-  "public_views": 5
+  "public_views": 16
  }
 }

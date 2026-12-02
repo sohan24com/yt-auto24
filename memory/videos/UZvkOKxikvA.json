@@ -77,6 +77,12 @@
    "averageViewPercentage": 14.95,
    "averageViewDuration": 96,
    "public_views": 25
+  },
+  "7d": {
+   "views": 26,
+   "averageViewPercentage": 18.09,
+   "averageViewDuration": 117,
+   "public_views": 26
   }
  },
  "localized": [
@@ -93,9 +99,13 @@
  ],
  "short_scene": "The Unbroken Code",
  "latest": {
-  "views": 25,
-  "averageViewPercentage": 18.95,
-  "averageViewDuration": 122,
+  "views": 26,
+  "averageViewPercentage": 18.09,
+  "averageViewDuration": 117,
   "public_views": 26
+ },
+ "drop": {
+  "at_ratio": 0.02,
+  "scene": "The Unbroken Code"
  }
 }

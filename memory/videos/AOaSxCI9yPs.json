@@ -2160,5 +2160,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "Thermodynamics Loop Payoff"
+ "short_scene": "Thermodynamics Loop Payoff",
+ "latest": {
+  "public_views": 0
+ }
 }
