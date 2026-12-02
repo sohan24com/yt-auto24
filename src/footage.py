@@ -381,6 +381,87 @@ def _real_subject(real, used, rejected, wd):
 
 
 # ---------------- one asset per shot ----------------
+def _commons_videos(q):
+    """Real video clips on Wikimedia Commons (CC0 / public domain / CC BY only, under 60 MB)."""
+    out = []
+    try:
+        d = _get("https://commons.wikimedia.org/w/api.php", UA,
+                 params={"action": "query", "generator": "search", "gsrnamespace": 6,
+                         "gsrsearch": f"filetype:video {q}", "gsrlimit": 8, "prop": "imageinfo",
+                         "iiprop": "url|extmetadata|size|mime", "format": "json"})
+        for pg in (d.get("query") or {}).get("pages", {}).values():
+            ii = (pg.get("imageinfo") or [{}])[0]
+            if not str(ii.get("mime", "")).startswith("video/") or ii.get("size", 1 << 30) > 60 << 20:
+                continue
+            md = ii.get("extmetadata", {})
+            lic = md.get("LicenseShortName", {}).get("value", "")
+            if not re.match(r"(?i)^(cc0|public domain|pd\b|cc by \d)", lic):
+                continue
+            title = pg.get("title", "").replace("File:", "")[:90]
+            artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60]
+            out.append(("video", f"commonsvideo-{pg['pageid']}", ii["url"], "Wikimedia Commons", title, {
+                "license": lic, "license_url": md.get("LicenseUrl", {}).get("value", ""),
+                "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
+                "creator": artist, "asset_page": f"https://commons.wikimedia.org/wiki/{quote(pg.get('title', '').replace(' ', '_'))}"}))
+    except Exception as exc:
+        print(f"commons video search failed ({type(exc).__name__})")
+    return out
+
+
+def _smithsonian(q):
+    """Smithsonian Open Access images marked CC0 (needs the free SMITHSONIAN_API_KEY; skipped without it)."""
+    key = _key("SMITHSONIAN_API_KEY")
+    if not key:
+        return []
+    out = []
+    try:
+        d = _get("https://api.si.edu/openaccess/api/v1.0/search", UA,
+                 params={"q": f"{q} AND online_media_type:Images", "rows": 12, "api_key": key})
+        for row in ((d.get("response") or {}).get("rows") or []):
+            desc = (row.get("content") or {}).get("descriptiveNonRepeating") or {}
+            title = str((desc.get("title") or {}).get("content", ""))[:120]
+            for media in ((desc.get("online_media") or {}).get("media") or []):
+                if str(media.get("type")) != "Images" or str((media.get("usage") or {}).get("access")) != "CC0":
+                    continue
+                url = media.get("content")
+                if url:
+                    out.append(("image", f"si-{row.get('id', hash(url))}", url, "Smithsonian Open Access", title, {
+                        "license": "CC0", "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                        "license_status": "allowed_public_domain", "asset_page": desc.get("record_link") or url}))
+                    break
+    except Exception as exc:
+        print(f"smithsonian search failed ({type(exc).__name__})")
+    return out
+
+
+def _europeana(q):
+    """Europeana images with open rights (public domain, CC0, CC BY); needs the free EUROPEANA_API_KEY."""
+    key = _key("EUROPEANA_API_KEY")
+    if not key:
+        return []
+    out = []
+    try:
+        d = _get("https://api.europeana.eu/record/v2/search.json", UA,
+                 params={"wskey": key, "query": q, "qf": "TYPE:IMAGE", "media": "true",
+                         "reusability": "open", "rows": 12, "profile": "rich"})
+        for item in d.get("items", []) or []:
+            rights = " ".join(item.get("rights") or [])
+            if not re.search(r"publicdomain|/zero/|/by/", rights) or re.search(r"-(sa|nc|nd)", rights):
+                continue
+            shown = (item.get("edmIsShownBy") or [None])[0]
+            title = str((item.get("title") or [""])[0])[:120]
+            if shown:
+                out.append(("image", f"eu-{str(item.get('id', ''))[:60].strip('/').replace('/', '_')}", shown,
+                            "Europeana", title, {
+                    "license": "Open rights (Europeana)", "license_url": rights.split()[0] if rights else "",
+                    "license_status": "allowed_attribution" if "/by/" in rights else "allowed_public_domain",
+                    "creator": str((item.get("dcCreator") or [""])[0])[:60],
+                    "asset_page": item.get("guid") or shown}))
+    except Exception as exc:
+        print(f"europeana search failed ({type(exc).__name__})")
+    return out
+
+
 def _try(cands, q, used, wd, min_score, strict=True):
     # Strict searches require two shared words for specific multi-word queries.
     # The later non-strict pass accepts one, only to avoid a text card.
@@ -616,6 +697,10 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             a = _try(_loc_free_to_use(query), query, used, wd, 1)
             if a:
                 return a
+            for provider in (_commons_videos, _smithsonian, _europeana):
+                a = _try(provider(query), query, used, wd, 1)
+                if a:
+                    return a
     for query in (q, alt):
         if query and any(w in query.lower() for w in SPACE_WORDS):
             a = _try(_nasa(query), query, used, wd, 1)
