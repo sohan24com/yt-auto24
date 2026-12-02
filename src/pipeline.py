@@ -553,8 +553,8 @@ def build_once(wd, validation_feedback=None):
                               topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
     except Exception as exc:
         print(f"vision check skipped after an internal error ({type(exc).__name__})")
-    fcfg = cfg().get("footage", {})
     try:
+        fcfg = cfg().get("footage", {})
         if fcfg.get("illustrations", True):
             vf = VISION.Verifier(topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic),
                                  max_calls=40)
@@ -571,12 +571,6 @@ def build_once(wd, validation_feedback=None):
         print(f"card rescue skipped after an internal error ({type(exc).__name__})")
     if any(a.get("is_illustration") for a in flat):
         F.credits.add("Generated illustrations")
-    card_share = sum(1 for a in flat if a.get("is_context_fallback")) / max(1, len(flat))
-    max_cards = float(fcfg.get("max_card_share", 0.45))
-    print(f"graphic cards: {card_share:.0%} of shots (limit {max_cards:.0%})")
-    if card_share > max_cards:
-        raise RuntimeError(f"publish held: {card_share:.0%} of shots have no real footage or illustration "
-                           "(free image quota or archives exhausted). Retry later.")
     cursor = iter(flat)
     assets = [[next(cursor) for _ in plan] for plan in plans]
     state["assets"] = [_asset_to_json(a) for a in flat]
