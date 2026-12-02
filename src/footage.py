@@ -2,7 +2,8 @@
 One search query per SHOT (written from the sentence spoken during that shot), results re-ranked by how well
 their tags/title match the query, plus real photos of real places from Wikimedia Commons (CC0 / public
 domain / CC BY only, with attribution added to the description)."""
-import hashlib, html, os, random, re, requests, subprocess, time
+import hashlib
+import html, os, random, re, requests, subprocess, time
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
 from urllib.parse import quote
@@ -589,9 +590,8 @@ def _video_yavg(path):
 
 
 def _atmosphere(text, key):
-    """A rich, text-free atmospheric backdrop (soft light, fog, particles) tinted to the story's mood."""
-    import numpy as np
-    rnd = np.random.default_rng(int(key, 16) % (2 ** 32))
+    """A text-free atmospheric backdrop (soft light, fog, particles) tinted to the story's mood (PIL only)."""
+    rnd = random.Random(int(key, 16))
     t = text.lower()
     palettes = [
         (("snow", "ice", "winter", "arctic", "frozen", "mountain", "cold"), ((18, 34, 58), (90, 140, 190), (210, 228, 245))),
@@ -606,29 +606,26 @@ def _atmosphere(text, key):
         if any(w in t for w in words_):
             base, mid, light = pal
             break
-    w, h = 960, 540
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    img = np.zeros((h, w, 3), np.float32)
-    img += np.array(base, np.float32) * (0.7 + 0.5 * (yy / h))[..., None]
-    for _ in range(7):
-        cx, cy = rnd.uniform(0, w), rnd.uniform(0, h * 0.8)
-        rad = rnd.uniform(150, 420)
-        col = np.array(mid if rnd.random() < 0.7 else light, np.float32)
-        blob = np.exp(-(((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * rad ** 2)))
-        img += blob[..., None] * col * rnd.uniform(0.12, 0.30)
-    noise = rnd.normal(0, 1, (h // 8, w // 8)).astype(np.float32)
-    fog = np.array(Image.fromarray(((noise - noise.min()) / (np.ptp(noise) + 1e-6) * 255).astype(np.uint8))
-                   .resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(14)), np.float32) / 255
-    img += fog[..., None] * np.array(light, np.float32) * 0.10
-    for _ in range(140):                                    # soft drifting particles
-        px, py = int(rnd.uniform(0, w - 1)), int(rnd.uniform(0, h - 1))
-        img[max(0, py - 1):py + 2, max(0, px - 1):px + 2] += np.array(light, np.float32) * rnd.uniform(0.3, 0.9)
-    vignette = 1 - 0.55 * (((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / 2
-    img *= vignette[..., None]
-    img += rnd.normal(0, 3.0, img.shape).astype(np.float32)  # film grain
-    img = 255 * (1 - np.exp(-np.clip(img, 0, None) / 150.0))     # soft tone-map: no blown-out areas
-    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
-    return out.filter(ImageFilter.GaussianBlur(0.8)).resize((1920, 1080), Image.LANCZOS)
+    w, h = 480, 270
+    img = Image.new("RGB", (w, h), base)
+    top = Image.new("RGB", (w, h), tuple(min(255, int(c * 1.5)) for c in base))
+    img = Image.composite(top, img, Image.linear_gradient("L").rotate(180).resize((w, h)))
+    for _ in range(6):                                     # soft light blobs
+        rad = rnd.randint(50, 130)
+        cx, cy = rnd.randint(0, w), rnd.randint(0, int(h * 0.8))
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=int(255 * rnd.uniform(0.25, 0.5)))
+        mask = mask.filter(ImageFilter.GaussianBlur(rad * 0.55))
+        img.paste(Image.new("RGB", (w, h), mid if rnd.random() < 0.7 else light), (0, 0), mask)
+    fog = Image.effect_noise((w // 6, h // 6), 60).resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(10))
+    img.paste(Image.new("RGB", (w, h), light), (0, 0), fog.point(lambda v: int(v * 0.16)))
+    draw = ImageDraw.Draw(img)
+    for _ in range(45):                                    # drifting particles
+        x, y = rnd.randint(0, w - 2), rnd.randint(0, h - 2)
+        draw.rectangle((x, y, x + 1, y + 1), fill=light)
+    vignette = Image.radial_gradient("L").resize((w, h)).filter(ImageFilter.GaussianBlur(6)).point(lambda v: int(v * 0.75))
+    img = Image.composite(Image.new("RGB", (w, h), (0, 0, 0)), img, vignette)
+    return img.filter(ImageFilter.GaussianBlur(2.2)).resize((1920, 1080), Image.LANCZOS)
 
 
 def _context_card(query, beat, setting, wd, variant=0):
