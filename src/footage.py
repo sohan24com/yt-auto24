@@ -441,6 +441,44 @@ def _smithsonian(q):
     return out
 
 
+def _dvids(q):
+    """DVIDS photos (U.S. DoD imagery is public domain unless a copyright is indicated); needs DVIDS_API_KEY.
+
+    The API has no licence field, so any item whose title, description or keywords mention a
+    copyright or a (c) mark is skipped. Images only; the largest thumbnail rendition is downloaded.
+    """
+    key = _key("DVIDS_API_KEY")
+    if not key:
+        return []
+    out = []
+    try:
+        d = _get("https://api.dvidshub.net/search", UA,
+                 params={"api_key": key, "q": q, "type": "image", "max_results": 12, "sort": "score",
+                         "thumb_width": 1920, "thumb_height": 1080, "fields": "title,short_description,keywords,"
+                         "thumbnail,url,unit_name,date,credit,width,height,id"})
+        for row in d.get("results", []) or []:
+            blob = " ".join(str(row.get(k, "")) for k in ("title", "short_description", "keywords", "credit"))
+            if re.search(r"copyright|\u00a9|\(c\)", blob, re.I):
+                continue
+            if int(row.get("width") or 0) and int(row.get("width") or 0) < 1200:
+                continue
+            thumb = row.get("thumbnail")
+            if isinstance(thumb, dict):
+                thumb = thumb.get("url")
+            if not thumb or not str(row.get("id", "")).startswith("image:"):
+                continue
+            unit = str(row.get("unit_name") or "U.S. Department of Defense")[:60]
+            out.append(("image", f"dvids-{str(row['id']).split(':')[1]}", thumb, "DVIDS",
+                        str(row.get("title", ""))[:120], {
+                "license": "U.S. Government work, public domain unless a copyright is indicated (DVIDS)",
+                "license_url": "https://www.dvidshub.net/about/copyright",
+                "license_status": "allowed_public_domain", "creator": unit,
+                "asset_page": row.get("url") or thumb}))
+    except Exception as exc:
+        print(f"dvids search failed ({type(exc).__name__})")
+    return out
+
+
 def _europeana(q):
     """Europeana images with open rights (public domain, CC0, CC BY); needs the free EUROPEANA_API_KEY."""
     key = _key("EUROPEANA_API_KEY")
@@ -704,7 +742,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             a = _try(_loc_free_to_use(query), query, used, wd, 1)
             if a:
                 return a
-            for provider in (_commons_videos, _smithsonian, _europeana):
+            for provider in (_commons_videos, _smithsonian, _europeana, _dvids):
                 a = _try(provider(query), query, used, wd, 1)
                 if a:
                     return a

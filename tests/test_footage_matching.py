@@ -1,4 +1,4 @@
-import asyncio, json, sys, tempfile, unittest
+import asyncio, json, os, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -473,3 +473,20 @@ class TestThumbnailFrames:
         from src import thumbnail as T
         good, has_real = T.usable_frames([(self._img("rich"), {"kind": "illustration"})])
         assert len(good) == 1 and not has_real
+
+
+class DvidsTests(unittest.TestCase):
+    def test_skips_copyrighted_and_small_items_and_needs_key(self):
+        rows = {"results": [
+            {"id": "image:1", "title": "Ship at sea", "thumbnail": "https://x/1.jpg", "width": 4000,
+             "unit_name": "U.S. Navy", "url": "https://dvids/1"},
+            {"id": "image:2", "title": "Photo (c) Someone", "thumbnail": "https://x/2.jpg", "width": 4000},
+            {"id": "image:3", "title": "Tiny", "thumbnail": "https://x/3.jpg", "width": 500},
+            {"id": "news:4", "title": "Story", "thumbnail": "https://x/4.jpg"}]}
+        with patch.dict(os.environ, {"DVIDS_API_KEY": ""}):
+            self.assertEqual(footage._dvids("ship"), [])
+        with patch.dict(os.environ, {"DVIDS_API_KEY": "key-test"}), \
+                patch.object(footage, "_get", return_value=rows):
+            out = footage._dvids("ship")
+        self.assertEqual([x[1] for x in out], ["dvids-1"])
+        self.assertEqual(out[0][5]["license_status"], "allowed_public_domain")
