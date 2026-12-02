@@ -69,6 +69,21 @@ def _open_frames(frames):
     return rows
 
 
+def is_card_like(im):
+    """True for flat, low-detail frames (context cards, blank or near-uniform pictures)."""
+    small = ImageOps.grayscale(im.resize((96, 54)))
+    spread = ImageStat.Stat(small).stddev[0]
+    edges = ImageStat.Stat(small.filter(ImageFilter.FIND_EDGES)).mean[0]
+    return spread < 20 or edges < 3.0
+
+
+def usable_frames(loaded):
+    """Drop context cards and flat frames; keep real footage first, illustrations second."""
+    good = [row for row in loaded if row[1].get("kind") != "card" and not is_card_like(row[0])]
+    real = [row for row in good if row[1].get("kind", "real") == "real"]
+    return good, bool(real)
+
+
 def _fill(im, focus=(0.5, 0.5)):
     im = ImageOps.exif_transpose(im)
     iw, ih = im.size
@@ -538,6 +553,12 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
     title = str(metadata.get("title", ""))
     ctx = {"topic": str(topic.get("topic", "")), "story": str(topic.get("angle", ""))}
     concepts = list(CONCEPTS[:8]) + [CONCEPTS[9]]
+    original_loaded = loaded
+    loaded, has_real = usable_frames(loaded)
+    frame_concepts = bool(loaded)
+    if not loaded:
+        loaded = original_loaded       # last resort only if no portrait/AI picture can be made
+        concepts = []
     frame_order, duplicate_frames = _diverse_frame_order(loaded)
     records = []
     for n, (kind, label) in enumerate(concepts):
@@ -556,8 +577,8 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
                         "text_placement": placement,
                         "text": local_text, "path": str(path), **scored})
     # At most two iterations: a legibility-optimized and a no-text review alternative.
-    best = max(records, key=lambda x: x["score"])
-    if best["score"] < 78 or best["qc"]["issues"]:
+    best = max(records, key=lambda x: x["score"]) if records else {"score": 100, "qc": {"issues": []}}
+    if records and (best["score"] < 78 or best["qc"]["issues"]):
         for kind, label, variant_text in (("improved_clean", CONCEPTS[8][1], ""),):
             n = len(records); frame_index = frame_order[n % len(frame_order)]; context = {**ctx, **loaded[frame_index][1]}
             image = _make_concept(loaded, kind, variant_text)
@@ -571,7 +592,7 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
                 and x["qc"]["bytes"] > 1000 and x["qc"]["factual_anchor"]]
     eligible.sort(key=lambda x: (x["score"], x["dimensions"]["accuracy"], x["dimensions"]["mobile_readability"]), reverse=True)
     # Diversify exported options by concept and frame, while retaining the strongest as A.
-    chosen = [eligible[0]]
+    chosen = eligible[:1]
     for row in eligible[1:]:
         if row["concept"] != chosen[0]["concept"] and row["frame_index"] != chosen[0]["frame_index"]:
             chosen.append(row)
@@ -602,6 +623,17 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
                **_evaluate(path, ctx, text, title, "ai_illustration")}
         records.append(row)
         chosen = [row] + chosen[:2]
+    if not chosen:
+        # No usable footage, portrait or AI picture: fall back to the best raw frame rather than fail.
+        loaded = original_loaded
+        image = _make_concept(loaded, "clean_frame", "")
+        path = out / "thumb_candidate_fallback.jpg"
+        image.save(path, "JPEG", quality=94, optimize=True, subsampling=0)
+        row = {"id": len(records) + 1, "concept": "clean_frame", "concept_bn": "লেখাহীন ফ্রেম",
+               "frame_index": 0, "text_placement": "লেখাহীন", "text": "", "path": str(path),
+               **_evaluate(path, ctx, "", title, "clean_frame")}
+        records.append(row)
+        chosen = [row]
     exports = []
     for letter, row in zip("abc", chosen):
         dest = out / f"thumb_{letter}.jpg"

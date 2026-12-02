@@ -848,12 +848,22 @@ def main():
             raise RuntimeError("publish held by story packaging checks: " + "; ".join(packaging_issues))
         shots = sorted(Path(wd).glob("shot*.mp4"))          # clean shots have no burned subtitles
         frame_paths = []
-        # Thumbnails should show real footage, not generated text cards.
+        # Thumbnails use real footage first, illustrations second, and never context cards.
         manifest = script.get("_asset_manifest", [])
-        real = [i for i in range(len(shots))
-                if i >= len(manifest) or not str(manifest[i].get("source", "")).startswith("Generated")]
-        pool = real or list(range(len(shots)))
-        picks = sorted({pool[0], pool[len(pool) // 2], pool[-1]})
+
+        def _shot_kind(i):
+            row = manifest[i] if i < len(manifest) else {}
+            source = str(row.get("source", ""))
+            if row.get("context_fallback") or source.startswith("Generated context"):
+                return "card"
+            return "illustration" if source.startswith("Generated") else "real"
+
+        kinds = {i: _shot_kind(i) for i in range(len(shots))}
+        pool = [i for i in kinds if kinds[i] == "real"] or [i for i in kinds if kinds[i] == "illustration"]
+        if len(pool) > 6:
+            pool = [pool[round(k * (len(pool) - 1) / 5)] for k in range(6)]
+        picks = sorted(set(pool))
+        frame_paths = []
         for n, idx in enumerate(picks):
             frame = Path(wd) / f"frame_{n}.jpg"
             TH.grab_frame(shots[idx], 0.8, frame)
@@ -861,7 +871,8 @@ def main():
         shot_scenes = [scene for scene, plan in zip(scenes, plans) for _ in plan]
         frame_info = []
         for frame, index in zip(frame_paths, picks):
-            frame_info.append({"path": frame, "scene": shot_scenes[index]})
+            frame_info.append({"path": frame, "scene": shot_scenes[index], "kind": kinds[index]})
+        print(f"thumbnail frames: {len(frame_info)} usable ({sum(1 for k in kinds.values() if k == 'card')} cards skipped)")
         try:
             portraits, real_people = PT.find_portraits(topic, scenes)
         except Exception as exc:

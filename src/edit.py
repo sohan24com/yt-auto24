@@ -317,6 +317,35 @@ def make_music(total, out, wd, scenes=None, durs=None, audio_plan=None):
 
 
 def make_ambience(total, out, wd, scenes, durs, starts, audio_plan):
+    """Real recordings when found, plus original synthesised beds and effects the narration supports."""
+    assets = _make_real_ambience(total, out, wd, scenes, durs, starts, audio_plan)
+    if not cfg().get("audio", {}).get("synth_sfx", True):
+        return assets
+    try:
+        from . import sfx_synth
+        maximum = int(cfg().get("audio", {}).get("max_ambience_cues", 3))
+        real_scenes = [i for i, row in enumerate(audio_plan or []) if row.get("ambience")][:maximum]
+        cues = [c for c in sfx_synth.plan_cues(scenes, durs, starts)
+                if not (c["kind"] == "bed" and any(abs(c["start"] - float(starts[i])) < 0.01 for i in real_scenes))]
+        if not cues:
+            print("sound design: no extra cues supported by the narration")
+            return assets
+        extra = Path(wd) / "synth_sfx.wav"
+        used = sfx_synth.build_track(cues, total, extra, Path(wd) / "sfx")
+        if used:
+            mixed = Path(wd) / "ambience_mixed.wav"
+            run(["ffmpeg", "-y", "-i", str(out), "-i", str(extra), "-filter_complex",
+                 "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[m]",
+                 "-map", "[m]", "-ar", "48000", str(mixed)])
+            Path(mixed).replace(out)
+            kinds = ", ".join(f"{c['type']}@{c['start']:.0f}s" for c in used)
+            print(f"sound design: {len(used)} synthesised cues ({kinds})")
+    except Exception as exc:
+        print(f"sound design skipped ({type(exc).__name__})")
+    return assets
+
+
+def _make_real_ambience(total, out, wd, scenes, durs, starts, audio_plan):
     """Lay in sparse, low-level, license-checked environmental recordings when cues support them."""
     cues, cmd, filters = [], ["ffmpeg", "-y"], []
     maximum = int(cfg().get("audio", {}).get("max_ambience_cues", 3))
