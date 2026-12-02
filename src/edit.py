@@ -369,7 +369,9 @@ def _mix_filter(starts, total):
     audio = cfg().get("audio", {})
     noise_reduction = max(0.0, min(20.0, float(audio.get("voice_noise_reduction_db", 0))))
     noise_filter = f"afftdn=nr={noise_reduction:g}:nf=-50:tn=1," if noise_reduction else ""
-    f = ["[0:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=75," + noise_filter +
+    warmth = ("equalizer=f=190:t=q:w=1.2:g=1.5,equalizer=f=3200:t=q:w=1.5:g=1.2,"
+              "aecho=0.88:0.90:42|78:0.08|0.04,") if audio.get("voice_warmth", True) else ""
+    f = ["[0:a]aresample=48000,aformat=channel_layouts=stereo,highpass=f=75," + noise_filter + warmth +
          "acompressor=threshold=0.12:ratio=2.0:attack=15:release=220,alimiter=limit=0.89,"
          "asplit=3[voice_main][voice_sc_music][voice_sc_amb]",
          f"[1:a]aresample=48000,volume=0.90,afade=t=in:d=2,afade=t=out:st={max(total - 4, 1):.2f}:d=3[music_pre]",

@@ -201,6 +201,70 @@ def _tts_status(status):
     return f"HTTP {status} ({kinds.get(status, 'temporary service failure' if status >= 500 else 'HTTP error')})"
 
 
+def _sentences(text):
+    """Split narration into sentences; fragments under three words stay with the previous one."""
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p.strip()]
+    out = []
+    for p in parts:
+        if out and len(p.split()) < 3:
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out
+
+
+def _gap_after(sentence, is_last, hook):
+    """Seconds of breathing room after a sentence: more for questions and short punchy lines."""
+    if is_last:
+        return 0.0
+    words = len(sentence.split())
+    gap = 0.45 if sentence.rstrip().endswith("?") else 0.4 if words <= 5 else 0.18
+    return gap * (0.5 if hook else 1.0)
+
+
+def _edge_scene(text, out, emotion, hook=False):
+    """Speak a scene sentence by sentence with natural pauses and slight delivery variation.
+
+    Falls back to one piece of audio per scene if anything goes wrong, so a build never fails here.
+    """
+    sentences = _sentences(_clean(text))
+    if len(sentences) < 2 or not cfg()["video"].get("sentence_pauses", True):
+        return _edge(text, out, emotion)
+    out = Path(out)
+    try:
+        wavs, words, offset = [], [], 0.0
+        for k, sentence in enumerate(sentences):
+            part = Path(f"{out}.s{k}")
+            _edge(sentence, part, emotion)
+            wav = Path(f"{out}.s{k}.wav")
+            gap = _gap_after(sentence, k == len(sentences) - 1, hook)
+            subprocess.run(["ffmpeg", "-y", "-i", str(part), "-ar", "44100", "-ac", "2",
+                            "-af", f"apad=pad_dur={gap:.3f}", str(wav)], check=True, capture_output=True)
+            try:
+                rows = json.loads(Path(str(part) + ".words.json").read_text())
+            except (OSError, ValueError):
+                rows = []
+            words += [(a + offset, b + offset, t) for a, b, t in rows]
+            offset += probe(wav)
+            wavs.append(wav)
+        lst = Path(f"{out}.parts.txt")
+        lst.write_text("".join(f"file '{w.name}'\n" for w in wavs))
+        subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy",
+                        "-f", "wav", str(out)], check=True, capture_output=True)
+        spoken_words = sum(len(x.split()) for x in sentences)
+        words_file = Path(str(out) + ".words.json")
+        words_file.unlink(missing_ok=True)
+        if len(words) >= 0.8 * spoken_words:
+            words_file.write_text(json.dumps(words))
+        for w in wavs:
+            w.unlink(missing_ok=True)
+        return None
+    except Exception as exc:
+        print(f"sentence pauses skipped for one scene ({type(exc).__name__})")
+        Path(out).unlink(missing_ok=True)
+        return _edge(text, out, emotion)
+
+
 def _to_wav(src, wav):
     subprocess.run(["ffmpeg", "-y", "-i", str(src), "-ar", "44100", "-ac", "2",
                     "-af", f"apad=pad_dur={PAUSE}", str(wav)], check=True, capture_output=True)
@@ -343,7 +407,7 @@ def build_voice(scenes, wd):
                     if not _gemini(s["narration"], src, s.get("emotion"), keys):
                         raise RuntimeError("gemini tts failed")
                 elif engine == "edge":
-                    _edge(s["narration"], src, s.get("emotion"))
+                    _edge_scene(s["narration"], src, s.get("emotion"), hook=(i == 0))
                 _to_wav(src, wav)
                 wavs.append(wav)
                 durs.append(probe(wav))
