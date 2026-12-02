@@ -297,3 +297,36 @@ class VoiceStyleTests(unittest.TestCase):
             voice._edge("Hello there", Path(tmp) / "a.src", "warm")
         self.assertEqual(used[0], "bad-voice")
         self.assertEqual(used[-1], "good-voice")
+
+
+class SentencePauseTests(unittest.TestCase):
+    def test_sentences_and_gaps(self):
+        sents = voice._sentences("It began in 1943. Why? Nobody knew what it would cost. The plant was huge.")
+        self.assertEqual(sents[0], "It began in 1943. Why?")         # one-word fragment stays attached
+        self.assertTrue(sents[1].startswith("Nobody knew"))
+        self.assertGreater(voice._gap_after("Why was it built?", False, False), 0.4)
+        self.assertGreater(voice._gap_after("It began.", False, False), voice._gap_after("The plant was huge and secret.", False, False))
+        self.assertEqual(voice._gap_after("Last one here.", True, False), 0.0)
+        self.assertLess(voice._gap_after("It began.", False, True), voice._gap_after("It began.", False, False))
+
+    def test_scene_is_joined_with_pauses_and_word_times_offset(self):
+        import shutil, subprocess
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg missing")
+
+        def fake_edge(text, out, emotion):
+            n = len(text.split())
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"sine=f=220:d={n * 0.4}", "-c:a", "libmp3lame",
+                            "-f", "mp3", str(out)], check=True, capture_output=True)
+            Path(str(out) + ".words.json").write_text(
+                json.dumps([[i * 0.4, i * 0.4 + 0.35, w] for i, w in enumerate(text.split())]))
+
+        text = "It began in 1943. Nobody knew what it would cost? The plant was huge, secret, and costly."
+        with tempfile.TemporaryDirectory() as tmp, patch.object(voice, "_edge", fake_edge), \
+                patch.object(voice, "cfg", return_value={"video": {"sentence_pauses": True}}):
+            out = Path(tmp) / "v00.src"
+            voice._edge_scene(text, out, "warm")
+            words = json.loads(Path(str(out) + ".words.json").read_text())
+            total = voice.probe(out)
+        self.assertGreater(total, 0.4 * len(text.split()) + 0.5)       # pauses were added
+        self.assertAlmostEqual(words[4][0], 2.0, places=1)              # 4 words (1.6 s) + 0.4 s pause
