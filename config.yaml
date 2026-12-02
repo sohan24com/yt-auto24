@@ -4,30 +4,26 @@ channel:
 
 start_date: "2026-11-30"   # reporting anchor (UTC)
 days: 0                    # 0 = recurring schedule with no end date; positive value = bounded run
-videos_per_day: 2
+videos_per_day: 3
 
 # Equal exploration across broad factual subjects; analytics can tune performance over time.
 category_mix:
-  history: 1
-  ancient_civilization: 1
-  war: 1
-  science: 1
   space: 1
-  technology: 1
-  ai: 1
-  nature: 1
-  wildlife: 1
+  ancient_history: 1
   ocean: 1
-  biography: 1
-  geography: 1
-  travel: 1
-  inventions: 1
-  engineering: 1
-  architecture: 1
-  environment: 1
-  education: 1
-  culture: 1
-  health_science: 1
+  technology: 1
+  wildlife: 1
+  war: 1
+  lost_places: 1
+  business: 1
+  natural_disasters: 1
+  unsolved_mysteries: 1
+
+# Which categories each daily slot draws from (slot = order of the day's runs, UTC day).
+slot_categories:
+  1: [ocean, wildlife, technology]                                   # 00:00 UTC = 06:00 Dhaka = 7 PM US Eastern
+  2: [space, natural_disasters]                                      # 15:00 UTC = 21:00 Dhaka = 10 AM US Eastern
+  3: [ancient_history, war, lost_places, unsolved_mysteries, business]  # 19:00 UTC = 01:00 Dhaka = 2 PM US Eastern
 
 gemini_model: "gemini-2.5-flash"
 gemini_fallbacks: ["gemini-2.5-flash-lite", "gemini-2.0-flash"] # discovered Gemini Flash text models
@@ -101,4 +97,4 @@ localization:                  # translated titles/descriptions shown to viewers
 
 footage:
   illustrations: true        # AI illustration only for shots with no matching real footage (disclosed in description)
-  illustration_cap: 60       # max image requests per video (free Cloudflare allocation ~170/day)
+  illustration_cap: 40       # max image requests per video (free Cloudflare allocation ~170/day)
