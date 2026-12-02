@@ -348,3 +348,39 @@ class RescueCardTests(unittest.TestCase):
         self.assertFalse(any(a.get("is_context_fallback") for a in flat))
         self.assertEqual(flat[0]["asset_id"], "commons-9")
         self.assertTrue(flat[1]["reused"])
+
+
+class OpenArchiveProviderTests(unittest.TestCase):
+    def test_commons_video_keeps_only_open_small_clips(self):
+        pages = {"1": {"pageid": 1, "title": "File:Nyos.webm", "imageinfo": [{"mime": "video/webm", "size": 5 << 20,
+                  "url": "https://x/a.webm", "extmetadata": {"LicenseShortName": {"value": "CC BY 4.0"}}}]},
+                 "2": {"pageid": 2, "title": "File:Big.webm", "imageinfo": [{"mime": "video/webm", "size": 90 << 20,
+                  "url": "https://x/b.webm", "extmetadata": {"LicenseShortName": {"value": "CC BY 4.0"}}}]},
+                 "3": {"pageid": 3, "title": "File:Sa.webm", "imageinfo": [{"mime": "video/webm", "size": 1 << 20,
+                  "url": "https://x/c.webm", "extmetadata": {"LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}}
+        with patch.object(footage, "_get", return_value={"query": {"pages": pages}}):
+            got = footage._commons_videos("lake nyos")
+        self.assertEqual([c[1] for c in got], ["commonsvideo-1"])
+        self.assertEqual(got[0][5]["license_status"], "allowed_attribution")
+
+    def test_keyed_providers_skip_without_key_and_filter_rights(self):
+        with patch.dict("os.environ", {"SMITHSONIAN_API_KEY": "", "EUROPEANA_API_KEY": ""}):
+            self.assertEqual(footage._smithsonian("x"), [])
+            self.assertEqual(footage._europeana("x"), [])
+        si = {"response": {"rows": [
+            {"id": "a", "content": {"descriptiveNonRepeating": {"title": {"content": "Lake"}, "record_link": "r",
+             "online_media": {"media": [{"type": "Images", "content": "https://i/1.jpg", "usage": {"access": "CC0"}}]}}}},
+            {"id": "b", "content": {"descriptiveNonRepeating": {"title": {"content": "Closed"},
+             "online_media": {"media": [{"type": "Images", "content": "https://i/2.jpg", "usage": {"access": "Usage conditions apply"}}]}}}}]}}
+        eu = {"items": [
+            {"id": "/1/a", "title": ["Open"], "edmIsShownBy": ["https://e/1.jpg"],
+             "rights": ["http://creativecommons.org/publicdomain/mark/1.0/"]},
+            {"id": "/1/b", "title": ["Closed"], "edmIsShownBy": ["https://e/2.jpg"],
+             "rights": ["http://creativecommons.org/licenses/by-nc/4.0/"]}]}
+        with patch.dict("os.environ", {"SMITHSONIAN_API_KEY": "k", "EUROPEANA_API_KEY": "k"}):
+            with patch.object(footage, "_get", return_value=si):
+                self.assertEqual([c[2] for c in footage._smithsonian("lake")], ["https://i/1.jpg"])
+            with patch.object(footage, "_get", return_value=eu):
+                got = footage._europeana("lake")
+        self.assertEqual([c[2] for c in got], ["https://e/1.jpg"])
+        self.assertEqual(got[0][5]["license_status"], "allowed_public_domain")
