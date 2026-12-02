@@ -216,3 +216,18 @@ def upload_captions(video_id, srt_path, language="en", name="English"):
     except Exception as exc:
         print(f"English captions not uploaded ({type(exc).__name__}); YouTube auto-captions still apply")
         return False
+
+
+def strip_internal_tags(vid):
+    """Remove the private upload-recovery tag once the upload is recorded; failure is harmless."""
+    try:
+        snippet = yt().videos().list(part="snippet", id=vid).execute()["items"][0]["snippet"]
+        tags = snippet.get("tags", [])
+        kept = [t for t in tags if not str(t).startswith("yt-auto24-id-")]
+        if kept != tags:
+            snippet["tags"] = kept
+            yt().videos().update(part="snippet", body={"id": vid, "snippet": snippet}).execute()
+        return True
+    except Exception as exc:
+        print(f"internal tag not removed ({type(exc).__name__})")
+        return False

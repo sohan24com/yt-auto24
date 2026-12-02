@@ -1,3 +1,4 @@
+import re
 import time
 from .common import cfg, gemini, load_insights
 
@@ -345,8 +346,8 @@ def _title_matches(story_blueprint, title):
     """Same promise-overlap rule as story.validate_packaging, for ranking candidates."""
     if not story_blueprint:
         return True
-    from .story import _tokens
-    terms = _tokens(story_blueprint.get("title_promise", ""))
+    from .story import _tokens, packaging_terms
+    terms = packaging_terms(story_blueprint)
     return len(terms & _tokens(title)) >= min(2, len(terms))
 
 
@@ -460,7 +461,7 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
         "title_b": str((titles[1] if len(titles) > 1 else titles[0]).get("title") or topic.get("topic", "Documentary"))[:100],
         "thumb_texts": thumb_texts,
         "description": desc[:4900],
-        "tags": m.get("tags", ["documentary", "research"])[:15],
+        "tags": seo_tags(topic, m.get("tags", ["documentary", "research"])),
     }
     if story_blueprint:
         from .story import validate_packaging
@@ -476,6 +477,62 @@ Return JSON: {{"titles":[{{"title":"","curiosity":0,"clarity":0,"honesty":0}}],"
     packaged["description"] = (packaged["description"][:4800].rstrip() + "\n\n"
                                + " ".join(hashtags(topic)))[:4900]
     return packaged
+
+
+_HISTORY_WORDS = re.compile(
+    r"world war|\bww[12i]+\b|cold war|manhattan project|ancient|medieval|empire|dynasty|pharaoh|roman|"
+    r"viking|renaissance|revolution|century|\bb\.?c\.?e?\b|civil war|crusade|colonial|victorian|"
+    r"industrial age|apollo|titanic|pearl harbor|holocaust|nazi|soviet|samurai", re.I)
+
+
+def is_historical(topic, script=None):
+    """True when the story is set in the past, so modern stock footage cannot illustrate it."""
+    if str(topic.get("category") or "") in ("war", "ancient_history", "lost_places"):
+        return True
+    text = " ".join(str(x) for x in (topic.get("topic", ""), topic.get("angle", ""),
+                                     (script or {}).get("setting", "") if isinstance(script, dict) else "",
+                                     (script or {}).get("title", "") if isinstance(script, dict) else ""))
+    if _HISTORY_WORDS.search(text):
+        return True
+    return any(int(y) <= 1995 for y in re.findall(r"\b(1[0-9]{3})s?\b", text))
+
+
+SEARCH_PHRASES = {
+    "space": ["space documentary", "universe", "astronomy"],
+    "ancient_history": ["ancient history documentary", "ancient civilizations", "history"],
+    "ocean": ["ocean documentary", "deep sea", "underwater mystery"],
+    "technology": ["technology documentary", "science and technology", "inventions"],
+    "wildlife": ["wildlife documentary", "nature documentary", "animals"],
+    "war": ["war documentary", "military history", "world war"],
+    "lost_places": ["lost places", "lost civilizations", "abandoned places"],
+    "business": ["business documentary", "billionaires", "company history"],
+    "natural_disasters": ["natural disasters", "disaster documentary", "earth science"],
+    "unsolved_mysteries": ["unsolved mysteries", "mystery documentary", "history mystery"],
+}
+
+
+def seo_tags(topic, generated, limit=500):
+    """Search-friendly tags: the main subject first, category phrases, then the model's tags.
+
+    YouTube reads the first tags most; the list stays under its 500-character limit.
+    """
+    subject = " ".join(str(topic.get("topic", "")).replace(":", " ").split())
+    main = " ".join(_fallback_terms(subject, 4)).lower()
+    ordered = [main] if main else []
+    ordered += SEARCH_PHRASES.get(str(topic.get("category") or ""), [])
+    ordered += ["documentary", "full documentary", "explained"]
+    ordered += [str(t).strip() for t in (generated or [])]
+    out, total = [], 0
+    for tag in ordered:
+        tag = tag.strip()[:60]
+        key = tag.lower()
+        if not tag or key in {t.lower() for t in out} or "#" in tag:
+            continue
+        if total + len(tag) + 1 > limit or len(out) >= 20:
+            break
+        out.append(tag)
+        total += len(tag) + 1
+    return out
 
 
 HASHTAG_BY_CATEGORY = {

@@ -25,6 +25,18 @@ _loc_catalog = None
 _loc_cache = {}
 
 
+_historical_flag = [False]
+
+
+def set_historical(flag):
+    """Historical topics never use modern stock footage (it cannot show the past)."""
+    _historical_flag[0] = bool(flag)
+
+
+def historical():
+    return _historical_flag[0]
+
+
 def reset():
     """Call at the start of every build: drop state from an earlier attempt (its files are deleted)."""
     credits.clear()
@@ -32,6 +44,7 @@ def reset():
     _all.clear()
     _content_hashes.clear()
     _wiki_used[0] = 0
+    _historical_flag[0] = False
 
 
 def _key(name):
@@ -624,7 +637,8 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             if a:
                 return a
     # Licensed stock is a later fallback under the same semantic match floor.
-    for query in queries:
+    # A historical story skips it: modern stock cannot show 1940s Oak Ridge.
+    for query in ([] if _historical_flag[0] else queries):
         a = _try(_stock(query, False), query, used, wd, 1)
         if a:
             return a
@@ -632,7 +646,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
         if a:
             return a
     # Before reuse or a text card, accept licensed stock sharing one query word.
-    for query in (q, alt):
+    for query in ((q, alt) if not _historical_flag[0] else ()):
         if query:
             for with_photos in (False, True):
                 a = _try(_stock(query, with_photos), query, used, wd, 1, strict=False)

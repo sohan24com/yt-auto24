@@ -436,6 +436,9 @@ def build_once(wd, validation_feedback=None):
     else:
         plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
                               scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
+        F.set_historical(S.is_historical(topic, script))
+        if F.historical():
+            print("historical topic: modern stock footage is off; archives and period illustrations only")
         beats_ = S.beats(scenes, durs, plans)
         try:
             spoken = V.word_times(wd, scenes)
@@ -555,7 +558,8 @@ def build_once(wd, validation_feedback=None):
             ILL.fill_weak(flat, [beats_[si][bi] for si, bi in positions],
                           [_query_fields(queries[si][bi])[3] for si, bi in positions], wd,
                           script.get("setting") or "", replaced, verifier=vf,
-                          cap=int(fcfg.get("illustration_cap", 60)))
+                          cap=int(fcfg.get("historical_illustration_cap", 50) if F.historical()
+                                    else fcfg.get("illustration_cap", 40)))
     except Exception as exc:
         print(f"illustrations skipped after an internal error ({type(exc).__name__})")
     if any(a.get("is_illustration") for a in flat):
@@ -723,6 +727,7 @@ def _resume_pending_job(job):
             job["state"] = "long_uploaded"
             job["record"] = record
             _write_job_state(job)
+            Y.strip_internal_tags(video_id)
 
         if job.get("shorts_enabled") and not record.get("short_id"):
             _begin_short_attempt(job)
@@ -934,6 +939,7 @@ def main():
         job["record"] = rec
         _write_job_state(job)
         save_video(rec)
+        Y.strip_internal_tags(vid)
 
         if c.get("localization", {}).get("enabled"):          # titles/descriptions in the viewer's language
             try:

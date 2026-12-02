@@ -469,9 +469,15 @@ def validate_timing(blueprint, actual_durations, min_scene=20.0, max_scene=45.0,
     return issues
 
 
+def packaging_terms(blueprint):
+    """Key words of the documented story: its promise, central question and spoken opening hook."""
+    return (_tokens(blueprint.get("title_promise", "")) | _tokens(blueprint.get("central_question", ""))
+            | _tokens(blueprint.get("hook_text", "")))
+
+
 def validate_packaging(blueprint, metadata):
     """Ensure the selected title and thumbnail text echo the documented story promise."""
-    terms = _tokens(blueprint.get("title_promise", ""))
+    terms = packaging_terms(blueprint)
     title = str(metadata.get("title", ""))
     if len(terms & _tokens(title)) < min(2, len(terms)):
         return ["hook: selected title does not match the supported story promise"]
