@@ -304,6 +304,9 @@ def _stock(q, with_photos):
 
 
 # ---------------- Wikimedia Commons: real photos of real places/objects ----------------
+_commons_stats = {"hits": 0, "small_or_type": 0, "license": 0}
+
+
 def _commons_photos(term, wd, limit=3):
     """Download up to ``limit`` licence-safe Commons photos for one search term (CC0 / PD / CC BY only)."""
     wd = Path(wd)
@@ -312,13 +315,16 @@ def _commons_photos(term, wd, limit=3):
              params={"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": term,
                      "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
                      "iiurlwidth": 1920, "format": "json"})
+    _commons_stats["hits"] += len((d.get("query") or {}).get("pages", {}))
     for pg in (d.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
-        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 1200:
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 900:
+            _commons_stats["small_or_type"] += 1
             continue
         md = ii.get("extmetadata", {})
         lic = md.get("LicenseShortName", {}).get("value", "")
         if not re.match(r"(?i)^(cc0|public domain|pd\b|cc by \d)", lic):
+            _commons_stats["license"] += 1
             continue
         artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60] or "unknown"
         title = pg.get("title", "").replace("File:", "")[:70]
@@ -345,7 +351,8 @@ def wiki_pool(terms, wd):
     _wiki_used[0] = 0
     for term in list(terms or [])[:8]:
         pool.extend(_commons_photos(term, wd, limit=4))
-    print(f"wiki photos: {len(pool)}")
+    print(f"wiki photos: {len(pool)} (search hits {_commons_stats['hits']}, "
+          f"too small {_commons_stats['small_or_type']}, licence not allowed {_commons_stats['license']})")
     return pool
 
 

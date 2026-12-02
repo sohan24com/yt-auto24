@@ -98,5 +98,6 @@ localization:                  # translated titles/descriptions shown to viewers
 
 footage:
   illustrations: true        # AI illustration only for shots with no matching real footage (disclosed in description)
+  max_card_share: 0.45      # hold publishing if more shots than this are plain graphic cards
   illustration_cap: 40       # max image requests per video (free Cloudflare allocation ~170/day)
   historical_illustration_cap: 50  # history topics use no modern stock, so more period illustrations are allowed
