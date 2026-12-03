@@ -568,3 +568,33 @@ class ThumbnailHeadlineFirstTests(unittest.TestCase):
             report = res["report"]
             lead = next(c for c in report["candidates"] if c["id"] == report["selected"][0])
             self.assertTrue(lead["text"], "lead thumbnail must carry the headline")
+
+
+class CloudflareSecondAccountTests(unittest.TestCase):
+    def test_switches_to_spare_account_when_first_is_out_of_quota(self):
+        from src import illustrate
+        import base64, io
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (640, 640), (30, 60, 90))
+        ImageDraw.Draw(im).ellipse((100, 100, 500, 500), fill=(200, 120, 40))
+        buf = io.BytesIO(); im.save(buf, "JPEG")
+        ok_body = {"result": {"image": base64.b64encode(buf.getvalue()).decode()}}
+
+        class R:
+            def __init__(self, code, body=None):
+                self.status_code, self._b = code, body or {}
+            def json(self): return self._b
+        seen = []
+
+        def fake_post(url, **kw):
+            seen.append(url)
+            return R(429) if "acc1" in url else R(200, ok_body)
+        env = {"CLOUDFLARE_ACCOUNT_ID": "acc1", "CLOUDFLARE_API_TOKEN": "t1",
+               "CLOUDFLARE_ACCOUNT_ID_2": "acc2", "CLOUDFLARE_API_TOKEN_2": "t2"}
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env), \
+                patch.object(illustrate.requests, "post", side_effect=fake_post), \
+                patch.object(illustrate.time, "sleep"):
+            state = illustrate.State(5)
+            self.assertTrue(illustrate.generate("p", Path(td) / "x.jpg", state))
+            self.assertFalse(state.stopped)
+            self.assertTrue(any("acc2" in u for u in seen))

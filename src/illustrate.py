@@ -42,12 +42,19 @@ def build_prompt(draw, setting="", beat=""):
     return (STYLE + "Scene: " + subject + "." + where + RULES)[:1500]
 
 
-def generate(prompt, dest, state, token=None, account=None):
-    """Write one illustration to ``dest``. True on success; sets state.stopped on quota/auth errors."""
-    token = (os.environ.get("CLOUDFLARE_API_TOKEN", "") if token is None else token).strip()
-    account = (os.environ.get("CLOUDFLARE_ACCOUNT_ID", "") if account is None else account).strip()
-    if not token or not account or state.stopped or state.calls >= state.cap:
-        return False
+def credentials():
+    """Cloudflare (account, token) pairs from the environment; the second pair is a spare quota."""
+    pairs = []
+    for suffix in ("", "_2"):
+        account = os.environ.get(f"CLOUDFLARE_ACCOUNT_ID{suffix}", "").strip()
+        token = os.environ.get(f"CLOUDFLARE_API_TOKEN{suffix}", "").strip()
+        if account and token:
+            pairs.append((account, token))
+    return pairs
+
+
+def _call(prompt, dest, state, token, account):
+    """True on success, False on an ordinary failure, "quota" when this account is out of allocation."""
     url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{MODEL}"
     for attempt in range(2):
         state.calls += 1
@@ -65,18 +72,41 @@ def generate(prompt, dest, state, token=None, account=None):
                 time.sleep(25)              # a burst limit often clears; a daily limit will not
                 continue
             if r.status_code in (401, 403, 429):
-                state.stopped = True        # no key rights or daily allocation used up
                 try:
                     reason = "; ".join(str(e.get("message", ""))[:140] for e in (r.json().get("errors") or [])[:2])
                 except Exception:
                     reason = ""
-                print(f"illustrations stopped: HTTP {r.status_code} {reason}".strip())
-                return False
+                print(f"illustrations: account unavailable, HTTP {r.status_code} {reason}".strip())
+                return "quota"
             print(f"illustration attempt {attempt + 1}/2 failed: HTTP {r.status_code}")
         except Exception as exc:                # never print bodies or headers
             print(f"illustration attempt {attempt + 1}/2 failed ({type(exc).__name__})")
         time.sleep(2)
     return False
+
+
+def generate(prompt, dest, state, token=None, account=None):
+    """Write one illustration to ``dest``. True on success; sets state.stopped when every account is spent."""
+    if token is not None or account is not None:
+        creds = [((account or "").strip(), (token or "").strip())]
+    else:
+        creds = credentials()
+    creds = [c for c in creds if c[0] and c[1]]
+    if not creds or state.stopped or state.calls >= state.cap:
+        return False
+    while True:
+        index = min(getattr(state, "account", 0), len(creds) - 1)
+        account_id, api_token = creds[index]
+        result = _call(prompt, dest, state, api_token, account_id)
+        if result != "quota":
+            return bool(result)
+        if index + 1 < len(creds):
+            state.account = index + 1       # switch to the spare account and retry this shot
+            print("illustrations: switching to the second Cloudflare account")
+            continue
+        state.stopped = True
+        print("illustrations stopped: every Cloudflare account is out of allocation")
+        return False
 
 
 def make_asset(draw, beat, setting, wd, state):
