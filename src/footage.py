@@ -328,7 +328,7 @@ def _commons_photos(term, wd, limit=3):
     _commons_stats["hits"] += len((d.get("query") or {}).get("pages", {}))
     for pg in (d.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
-        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 600:
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 400:
             _commons_stats["small_or_type"] += 1
             continue
         md = ii.get("extmetadata", {})
@@ -349,7 +349,7 @@ def _commons_photos(term, wd, limit=3):
                          "license": lic,
                          "license_url": md.get("LicenseUrl", {}).get("value", ""),
                          "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
-                         "illustrative": False})
+                         "illustrative": False, "width": ii.get("width", 0)})
         if len(pool) >= limit:
             break
     return pool
@@ -361,6 +361,7 @@ def wiki_pool(terms, wd):
     _wiki_used[0] = 0
     for term in list(terms or [])[:8]:
         pool.extend(_commons_photos(term, wd, limit=4))
+    pool.sort(key=lambda a: a.get("width", 0), reverse=True)     # sharper pictures are offered first
     print(f"wiki photos: {len(pool)} (search hits {_commons_stats['hits']}, "
           f"too small {_commons_stats['small_or_type']}, licence not allowed {_commons_stats['license']}, "
           f"download failures {dict(_download_failures) or 0})")
