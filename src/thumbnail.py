@@ -294,31 +294,34 @@ def _ai_prompt(topic, title, no_people=False):
 
 def _ai_image(topic, title, no_people=False):
     """Return an AI illustration from Cloudflare's free daily allocation, or None."""
-    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
-    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    if not token or not account:
+    from .illustrate import credentials
+    creds = credentials()
+    if not creds:
         print("AI thumbnail skipped: Cloudflare credentials are not configured")
         return None
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{AI_IMAGE_MODEL}"
-    for attempt in range(3):
-        try:
-            response = requests.post(url, headers={"Authorization": f"Bearer {token}"},
-                                     json={"prompt": _ai_prompt(topic, title, no_people), "steps": 6},
-                                     timeout=60)
-            if response.status_code == 200:
-                data = base64.b64decode(response.json()["result"]["image"])
-                image = Image.open(io.BytesIO(data)).convert("RGB")
-                if min(image.size) < 512 or ImageStat.Stat(image.convert("L")).stddev[0] < 8:
-                    raise ValueError("blank or undersized image")
-                return image
-            print(f"AI thumbnail attempt {attempt + 1}/3 failed: HTTP {response.status_code}")
-            if response.status_code < 500 and response.status_code != 429:
-                break
-        except Exception as exc:
-            # Never print response bodies or request headers.
-            print(f"AI thumbnail attempt {attempt + 1}/3 failed ({type(exc).__name__})")
-        if attempt < 2:
-            time.sleep(2 ** (attempt + 1))
+    for number, (account, token) in enumerate(creds, 1):
+        url = f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{AI_IMAGE_MODEL}"
+        for attempt in range(3):
+            try:
+                response = requests.post(url, headers={"Authorization": f"Bearer {token}"},
+                                         json={"prompt": _ai_prompt(topic, title, no_people), "steps": 6},
+                                         timeout=60)
+                if response.status_code == 200:
+                    data = base64.b64decode(response.json()["result"]["image"])
+                    image = Image.open(io.BytesIO(data)).convert("RGB")
+                    if min(image.size) < 512 or ImageStat.Stat(image.convert("L")).stddev[0] < 8:
+                        raise ValueError("blank or undersized image")
+                    return image
+                print(f"AI thumbnail account {number} attempt {attempt + 1}/3 failed: HTTP {response.status_code}")
+                if response.status_code < 500 and response.status_code != 429:
+                    break
+                if response.status_code == 429 and attempt >= 1:
+                    break                       # quota-like: try the next account instead of waiting
+            except Exception as exc:
+                # Never print response bodies or request headers.
+                print(f"AI thumbnail attempt {attempt + 1}/3 failed ({type(exc).__name__})")
+            if attempt < 2:
+                time.sleep(2 ** (attempt + 1))
     return None
 
 
