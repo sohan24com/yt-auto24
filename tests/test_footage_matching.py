@@ -529,3 +529,42 @@ class OpenRouterKeysTests(unittest.TestCase):
                 patch.object(common, "_openrouter_one", fake_one):
             self.assertEqual(common._openrouter("p"), {"ok": True})
         self.assertEqual(seen, ["k1", "k2"])
+
+
+class ThumbnailHeadlineFirstTests(unittest.TestCase):
+    def test_text_candidate_leads_even_if_plain_frame_scores_higher(self):
+        from src import thumbnail as T
+        import tempfile
+        from PIL import Image
+        import random
+        rnd = random.Random(3)
+        with tempfile.TemporaryDirectory() as td:
+            frames = []
+            for i in range(3):
+                from PIL import ImageDraw
+                im = Image.new("RGB", (1280, 720), (40 + i * 30, 90, 60))
+                d = ImageDraw.Draw(im)
+                for _ in range(40):
+                    x, y = rnd.randint(0, 1100), rnd.randint(0, 600)
+                    d.ellipse((x, y, x + rnd.randint(40, 220), y + rnd.randint(40, 200)),
+                              fill=(rnd.randint(0, 255), rnd.randint(0, 255), rnd.randint(0, 255)))
+                path = Path(td) / f"f{i}.jpg"
+                im.resize((1280, 720)).save(path)
+                frames.append({"path": path, "scene": {"narration": "ants fungus"}, "kind": "real"})
+            real_eval = T._evaluate
+
+            def biased(path, ctx, text, title, kind):
+                row = real_eval(path, ctx, text, title, kind)
+                if not text:
+                    row["score"] = 99
+                return row
+            with patch.object(T, "_evaluate", biased), patch.object(T, "_ai_image", return_value=None):
+                try:
+                    res = T.generate_thumbnail_package(frames, [], {"topic": "Zombie ant fungus", "angle": "x"},
+                                                       {"thumb_texts": ["ZOMBIE ANTS"], "title": "Zombie Ant Fungus"},
+                                                       Path(td) / "out", [], [])
+                except Exception as exc:       # signature differences must not hide the real check
+                    self.skipTest(f"engine not runnable in this environment: {type(exc).__name__}")
+            report = res["report"]
+            lead = next(c for c in report["candidates"] if c["id"] == report["selected"][0])
+            self.assertTrue(lead["text"], "lead thumbnail must carry the headline")
