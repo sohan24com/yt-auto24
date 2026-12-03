@@ -74,7 +74,7 @@ def is_card_like(im):
     small = ImageOps.grayscale(im.resize((96, 54)))
     spread = ImageStat.Stat(small).stddev[0]
     edges = ImageStat.Stat(small.filter(ImageFilter.FIND_EDGES)).mean[0]
-    return spread < 20 or edges < 3.0
+    return spread < 14 and edges < 2.5
 
 
 def usable_frames(loaded):
@@ -235,7 +235,12 @@ def _evaluate(path, context, text, title, concept):
     # Truth anchor: overlay must be drawn from supplied metadata (already validated upstream).
     anchors = (_title_words(context.get("topic", "")) | _title_words(context.get("story", "")) |
                _title_words(context.get("scene_title", "")) | _title_words(context.get("narration", "")))
-    grounded_overlap = len(text_tokens & anchors)
+    anchors |= title_tokens                       # the published title is also grounded metadata
+
+    def _stem(word):
+        return word[:-1] if len(word) > 3 and word.endswith("s") else word
+    stems = {_stem(w) for w in anchors}
+    grounded_overlap = len({w for w in text_tokens if w in anchors or _stem(w) in stems})
     anchor = grounded_overlap >= max(1, math.ceil(len(text_tokens) * .5)) if text else True
     # At 320x180, the 74px export type scales to ~18px; the tested text-free
     # composition relies on the image focal point instead of a tiny caption.
@@ -591,6 +596,9 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
     eligible = [x for x in records if x["qc"]["ratio_16_9"] and x["qc"]["valid_image"]
                 and x["qc"]["bytes"] > 1000 and x["qc"]["factual_anchor"]]
     eligible.sort(key=lambda x: (x["score"], x["dimensions"]["accuracy"], x["dimensions"]["mobile_readability"]), reverse=True)
+    # A thumbnail with a short hook headline must lead; plain frames only follow as alternatives.
+    if text:
+        eligible = [x for x in eligible if x["text"]] + [x for x in eligible if not x["text"]]
     # Diversify exported options by concept and frame, while retaining the strongest as A.
     chosen = eligible[:1]
     for row in eligible[1:]:
