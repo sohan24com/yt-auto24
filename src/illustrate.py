@@ -66,7 +66,11 @@ def generate(prompt, dest, state, token=None, account=None):
                 continue
             if r.status_code in (401, 403, 429):
                 state.stopped = True        # no key rights or daily allocation used up
-                print(f"illustrations stopped: HTTP {r.status_code}")
+                try:
+                    reason = "; ".join(str(e.get("message", ""))[:140] for e in (r.json().get("errors") or [])[:2])
+                except Exception:
+                    reason = ""
+                print(f"illustrations stopped: HTTP {r.status_code} {reason}".strip())
                 return False
             print(f"illustration attempt {attempt + 1}/2 failed: HTTP {r.status_code}")
         except Exception as exc:                # never print bodies or headers
