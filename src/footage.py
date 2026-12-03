@@ -323,12 +323,12 @@ def _commons_photos(term, wd, limit=3):
     pool = []
     d = _get("https://commons.wikimedia.org/w/api.php", UA,
              params={"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": term,
-                     "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
+                     "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
                      "iiurlwidth": 1920, "format": "json"})
     _commons_stats["hits"] += len((d.get("query") or {}).get("pages", {}))
     for pg in (d.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
-        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 900:
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 600:
             _commons_stats["small_or_type"] += 1
             continue
         md = ii.get("extmetadata", {})
