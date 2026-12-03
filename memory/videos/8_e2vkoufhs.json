@@ -77,6 +77,12 @@
    "averageViewPercentage": 8.22,
    "averageViewDuration": 48,
    "public_views": 110
+  },
+  "7d": {
+   "views": 111,
+   "averageViewPercentage": 7.690000000000001,
+   "averageViewDuration": 45,
+   "public_views": 111
   }
  },
  "localized": [
@@ -97,5 +103,9 @@
   "averageViewPercentage": 7.690000000000001,
   "averageViewDuration": 45,
   "public_views": 111
+ },
+ "drop": {
+  "at_ratio": 0.04,
+  "scene": "The First Anomaly"
  }
 }
