@@ -537,12 +537,15 @@ def _try(cands, q, used, wd, min_score, strict=True):
         if dest.exists() or _download(url, dest):
             if kind == "video":
                 yavg = _video_yavg(dest)
-                if yavg is None or yavg < 23.0:
+                if yavg is None or yavg < 6.0:          # only near-black or unreadable clips are dropped
                     used.add(uid)
                     dest.unlink(missing_ok=True)
-                    reason = "could not measure" if yavg is None else f"YAVG {yavg:.1f} < 23"
+                    reason = "could not measure" if yavg is None else f"YAVG {yavg:.1f} < 6"
                     print(f"video candidate rejected for low visibility: {uid} ({reason})")
                     continue
+                if yavg < 23.0:
+                    if _brighten(dest, yavg):
+                        print(f"dark video brightened: {uid} (YAVG {yavg:.1f})")
             used.add(uid)
             credits.add(source)
             defaults = {
@@ -581,6 +584,25 @@ def _try(cands, q, used, wd, min_score, strict=True):
             _all.append(a)
             return a
     return None
+
+
+def _brighten(path, yavg):
+    """Lift a dark clip in place with a gamma curve (stronger the darker it is). True on success."""
+    path = Path(path)
+    gamma = 2.0 if yavg < 12 else 1.7 if yavg < 18 else 1.45
+    tmp = path.with_name(path.stem + ".bright.mp4")
+    try:
+        done = subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-vf", f"eq=gamma={gamma}:contrast=1.05",
+             "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", str(tmp)],
+            capture_output=True, text=True, timeout=300)
+        if done.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+            tmp.replace(path)
+            return True
+    except Exception:
+        pass
+    tmp.unlink(missing_ok=True)
+    return False
 
 
 def _video_yavg(path):
