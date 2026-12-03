@@ -97,9 +97,15 @@ def _download(url, dest, headers=None):
             with Image.open(dest) as im:        # an error page or truncated file must never become a shot
                 im.load()
         return True
-    except Exception:
+    except Exception as exc:
         dest.unlink(missing_ok=True)
+        status = getattr(getattr(exc, "response", None), "status_code", "")
+        _download_failures[f"{type(exc).__name__} {status}".strip()] = \
+            _download_failures.get(f"{type(exc).__name__} {status}".strip(), 0) + 1
         return False
+
+
+_download_failures = {}
 
 
 def _slug(url):
@@ -356,7 +362,8 @@ def wiki_pool(terms, wd):
     for term in list(terms or [])[:8]:
         pool.extend(_commons_photos(term, wd, limit=4))
     print(f"wiki photos: {len(pool)} (search hits {_commons_stats['hits']}, "
-          f"too small {_commons_stats['small_or_type']}, licence not allowed {_commons_stats['license']})")
+          f"too small {_commons_stats['small_or_type']}, licence not allowed {_commons_stats['license']}, "
+          f"download failures {dict(_download_failures) or 0})")
     return pool
 
 
