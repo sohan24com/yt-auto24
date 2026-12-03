@@ -321,6 +321,21 @@ def _stock(q, with_photos):
 _commons_stats = {"hits": 0, "small_or_type": 0, "license": 0}
 
 
+def _license_url(name, given, page_url):
+    """The licence URL Commons supplied, else the standard deed for the licence name, else the file page."""
+    if given:
+        return given
+    low = (name or "").lower()
+    m = re.match(r"cc by (\d\.\d)", low)
+    if m and "sa" not in low and "nc" not in low and "nd" not in low:
+        return f"https://creativecommons.org/licenses/by/{m.group(1)}/"
+    if low.startswith("cc0"):
+        return "https://creativecommons.org/publicdomain/zero/1.0/"
+    if low.startswith(("public domain", "pd")):
+        return "https://creativecommons.org/publicdomain/mark/1.0/"
+    return page_url
+
+
 def _commons_photos(term, wd, limit=3):
     """Download up to ``limit`` licence-safe Commons photos for one search term (CC0 / PD / CC BY only)."""
     wd = Path(wd)
@@ -351,7 +366,8 @@ def _commons_photos(term, wd, limit=3):
                          "asset_id": f"commons-{pg['pageid']}",
                          "source_url": f"https://commons.wikimedia.org/wiki/{quote(title.replace(' ', '_'))}",
                          "license": lic,
-                         "license_url": md.get("LicenseUrl", {}).get("value", ""),
+                         "license_url": _license_url(lic, md.get("LicenseUrl", {}).get("value", ""),
+                                                     f"https://commons.wikimedia.org/wiki/{quote(title.replace(' ', '_'))}"),
                          "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
                          "illustrative": False, "width": ii.get("width", 0)})
         if len(pool) >= limit:
@@ -423,7 +439,9 @@ def _commons_videos(q):
             title = pg.get("title", "").replace("File:", "")[:90]
             artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60]
             out.append(("video", f"commonsvideo-{pg['pageid']}", ii["url"], "Wikimedia Commons", title, {
-                "license": lic, "license_url": md.get("LicenseUrl", {}).get("value", ""),
+                "license": lic,
+                "license_url": _license_url(lic, md.get("LicenseUrl", {}).get("value", ""),
+                                            f"https://commons.wikimedia.org/wiki/{quote(pg.get('title', '').replace(' ', '_'))}"),
                 "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
                 "creator": artist, "asset_page": f"https://commons.wikimedia.org/wiki/{quote(pg.get('title', '').replace(' ', '_'))}"}))
     except Exception as exc:

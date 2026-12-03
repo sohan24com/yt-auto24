@@ -612,3 +612,13 @@ class DarkClipTests(unittest.TestCase):
             before = footage._video_yavg(clip)
             self.assertTrue(footage._brighten(clip, before))
             self.assertGreater(footage._video_yavg(clip), before + 5)
+
+
+class LicenseUrlTests(unittest.TestCase):
+    def test_missing_licence_url_gets_standard_deed(self):
+        self.assertEqual(footage._license_url("CC BY 4.0", "", "page"), "https://creativecommons.org/licenses/by/4.0/")
+        self.assertEqual(footage._license_url("Public domain", "", "page"),
+                         "https://creativecommons.org/publicdomain/mark/1.0/")
+        self.assertEqual(footage._license_url("CC0", "", "page"), "https://creativecommons.org/publicdomain/zero/1.0/")
+        self.assertEqual(footage._license_url("CC BY-SA 4.0", "", "page"), "page")
+        self.assertEqual(footage._license_url("CC BY 4.0", "given", "page"), "given")
