@@ -1,4 +1,4 @@
-import asyncio, json, os, sys, tempfile, unittest
+import asyncio, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -598,3 +598,17 @@ class CloudflareSecondAccountTests(unittest.TestCase):
             self.assertTrue(illustrate.generate("p", Path(td) / "x.jpg", state))
             self.assertFalse(state.stopped)
             self.assertTrue(any("acc2" in u for u in seen))
+
+
+class DarkClipTests(unittest.TestCase):
+    def test_dark_clip_is_brightened_not_rejected(self):
+        import shutil
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not available")
+        with tempfile.TemporaryDirectory() as td:
+            clip = Path(td) / "dark.mp4"
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+                            "color=c=0x181818:s=320x180:d=1:r=10", "-pix_fmt", "yuv420p", str(clip)], check=True)
+            before = footage._video_yavg(clip)
+            self.assertTrue(footage._brighten(clip, before))
+            self.assertGreater(footage._video_yavg(clip), before + 5)

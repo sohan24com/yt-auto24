@@ -391,7 +391,7 @@ class CheckpointAndSafetyTests(unittest.TestCase):
             self.assertTrue(assemble.called)
             self.assertEqual("replacement", pipeline._load_state(root)["assets"][0]["asset_id"])
 
-    def test_dark_video_candidate_is_discarded_before_accepting_the_next_clip(self):
+    def test_near_black_video_candidate_is_discarded_before_accepting_the_next_clip(self):
         footage.reset()
         candidates = [
             ("video", "dark-clip", "https://example.test/dark.mp4", "Pexels", "Titanic ship black water"),
@@ -403,10 +403,24 @@ class CheckpointAndSafetyTests(unittest.TestCase):
                 Path(dest).write_bytes(url.encode())
                 return True
             with patch("src.footage._download", side_effect=download), \
-                 patch("src.footage._video_yavg", side_effect=[12.0, 72.0]):
+                 patch("src.footage._video_yavg", side_effect=[3.0, 72.0]):
                 asset = footage._try(candidates, "Titanic ship black", used, tmp, 1)
             self.assertEqual("bright-clip", asset["asset_id"])
             self.assertFalse((Path(tmp) / "dark-clip.mp4").exists())
+
+    def test_dim_video_candidate_is_brightened_and_accepted(self):
+        footage.reset()
+        candidates = [("video", "dim-clip", "https://example.test/dim.mp4", "Pexels", "Titanic ship black water")]
+        with tempfile.TemporaryDirectory() as tmp:
+            def download(url, dest, headers=None):
+                Path(dest).write_bytes(url.encode())
+                return True
+            with patch("src.footage._download", side_effect=download), \
+                 patch("src.footage._video_yavg", return_value=12.0), \
+                 patch("src.footage._brighten", return_value=True) as bright:
+                asset = footage._try(candidates, "Titanic ship black", set(), tmp, 1)
+            self.assertEqual("dim-clip", asset["asset_id"])
+            bright.assert_called_once()
 
     def test_invalid_script_retries_with_explicit_word_budget(self):
         with tempfile.TemporaryDirectory() as tmp, \
