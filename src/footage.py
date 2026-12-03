@@ -13,6 +13,10 @@ STOP = set("the and with for from over under into this that were was are his her
            "been will would could then than when what which while about after before video stock footage".split())
 SPACE_WORDS = ("space", "planet", "star", "galaxy", "moon", "mars", "earth", "sun", "astronaut", "rocket",
                "telescope", "nebula", "satellite", "orbit", "comet", "cosmos", "universe", "solar")
+# NASA also holds Earth-observation, ocean, storm and volcano imagery, so those topics may use it too.
+NASA_WORDS = SPACE_WORDS + ("hurricane", "storm", "volcano", "eruption", "earthquake", "tsunami", "wildfire",
+                            "glacier", "ice", "climate", "ocean", "flood", "drought", "aurora", "weather",
+                            "cyclone", "aerial", "coast", "island", "desert", "forest", "rainforest")
 UA = {"User-Agent": "yt-auto24-docbot/1.0 (https://github.com/sohan24com/yt-auto24)"}
 
 credits = set()
@@ -780,7 +784,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                 if a:
                     return a
     for query in (q, alt):
-        if query and any(w in query.lower() for w in SPACE_WORDS):
+        if query and any(w in query.lower() for w in NASA_WORDS):
             a = _try(_nasa(query), query, used, wd, 1)
             if a:
                 return a
