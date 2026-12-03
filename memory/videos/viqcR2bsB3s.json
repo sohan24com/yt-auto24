@@ -2295,5 +2295,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Unresolved Frontier"
+ "short_scene": "The Unresolved Frontier",
+ "latest": {
+  "public_views": 3
+ }
 }

@@ -2085,5 +2085,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Final Horizon"
+ "short_scene": "The Final Horizon",
+ "latest": {
+  "public_views": 3
+ }
 }

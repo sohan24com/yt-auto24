@@ -2177,7 +2177,11 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 27
+  }
+ },
  "localized": [
   "ar",
   "bn",
@@ -2192,6 +2196,6 @@
  ],
  "short_scene": "Feeding the Beast",
  "latest": {
-  "public_views": 15
+  "public_views": 27
  }
 }

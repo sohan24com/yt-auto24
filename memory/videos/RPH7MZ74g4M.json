@@ -77,6 +77,12 @@
    "averageViewPercentage": 43.33,
    "averageViewDuration": 268,
    "public_views": 9
+  },
+  "7d": {
+   "views": 7,
+   "averageViewPercentage": 38.43,
+   "averageViewDuration": 238,
+   "public_views": 9
   }
  },
  "localized": [
@@ -101,5 +107,6 @@
  "active_thumbnail_drive_id": "1DA8rL8AhWp9ZiM2JsG9n4nmNfgLjPeIi",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "বিকল্প thumbnail",
- "active_thumbnail_heuristic_score": null
+ "active_thumbnail_heuristic_score": null,
+ "drop": null
 }

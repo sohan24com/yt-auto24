@@ -65,6 +65,12 @@
    "averageViewPercentage": 24.96,
    "averageViewDuration": 137,
    "public_views": 20
+  },
+  "7d": {
+   "views": 30,
+   "averageViewPercentage": 15.990000000000002,
+   "averageViewDuration": 87,
+   "public_views": 32
   }
  },
  "localized": [
@@ -84,10 +90,14 @@
   "views": 30,
   "averageViewPercentage": 15.990000000000002,
   "averageViewDuration": 87,
-  "public_views": 30
+  "public_views": 32
  },
  "active_thumbnail_drive_id": "1emN6gbuhhmc7z9zyQ4qAK_QvViQJMHk9",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "বিকল্প thumbnail",
- "active_thumbnail_heuristic_score": null
+ "active_thumbnail_heuristic_score": null,
+ "drop": {
+  "at_ratio": 0.04,
+  "scene": "The Silent Horizon"
+ }
 }
