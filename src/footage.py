@@ -13,6 +13,10 @@ STOP = set("the and with for from over under into this that were was are his her
            "been will would could then than when what which while about after before video stock footage".split())
 SPACE_WORDS = ("space", "planet", "star", "galaxy", "moon", "mars", "earth", "sun", "astronaut", "rocket",
                "telescope", "nebula", "satellite", "orbit", "comet", "cosmos", "universe", "solar")
+# NASA also holds Earth-observation, ocean, storm and volcano imagery, so those topics may use it too.
+NASA_WORDS = SPACE_WORDS + ("hurricane", "storm", "volcano", "eruption", "earthquake", "tsunami", "wildfire",
+                            "glacier", "ice", "climate", "ocean", "flood", "drought", "aurora", "weather",
+                            "cyclone", "aerial", "coast", "island", "desert", "forest", "rainforest")
 UA = {"User-Agent": "yt-auto24-docbot/1.0 (https://github.com/sohan24com/yt-auto24)"}
 
 credits = set()
@@ -323,12 +327,12 @@ def _commons_photos(term, wd, limit=3):
     pool = []
     d = _get("https://commons.wikimedia.org/w/api.php", UA,
              params={"action": "query", "generator": "search", "gsrnamespace": 6, "gsrsearch": term,
-                     "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
+                     "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime",
                      "iiurlwidth": 1920, "format": "json"})
     _commons_stats["hits"] += len((d.get("query") or {}).get("pages", {}))
     for pg in (d.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
-        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 900:
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 400:
             _commons_stats["small_or_type"] += 1
             continue
         md = ii.get("extmetadata", {})
@@ -349,7 +353,7 @@ def _commons_photos(term, wd, limit=3):
                          "license": lic,
                          "license_url": md.get("LicenseUrl", {}).get("value", ""),
                          "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
-                         "illustrative": False})
+                         "illustrative": False, "width": ii.get("width", 0)})
         if len(pool) >= limit:
             break
     return pool
@@ -361,6 +365,7 @@ def wiki_pool(terms, wd):
     _wiki_used[0] = 0
     for term in list(terms or [])[:8]:
         pool.extend(_commons_photos(term, wd, limit=4))
+    pool.sort(key=lambda a: a.get("width", 0), reverse=True)     # sharper pictures are offered first
     print(f"wiki photos: {len(pool)} (search hits {_commons_stats['hits']}, "
           f"too small {_commons_stats['small_or_type']}, licence not allowed {_commons_stats['license']}, "
           f"download failures {dict(_download_failures) or 0})")
@@ -779,7 +784,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                 if a:
                     return a
     for query in (q, alt):
-        if query and any(w in query.lower() for w in SPACE_WORDS):
+        if query and any(w in query.lower() for w in NASA_WORDS):
             a = _try(_nasa(query), query, used, wd, 1)
             if a:
                 return a
