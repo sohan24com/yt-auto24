@@ -622,3 +622,20 @@ class LicenseUrlTests(unittest.TestCase):
         self.assertEqual(footage._license_url("CC0", "", "page"), "https://creativecommons.org/publicdomain/zero/1.0/")
         self.assertEqual(footage._license_url("CC BY-SA 4.0", "", "page"), "page")
         self.assertEqual(footage._license_url("CC BY 4.0", "given", "page"), "given")
+
+
+class VoiceBackupTests(unittest.TestCase):
+    def test_gemini_used_when_edge_is_unreachable_and_not_preferred(self):
+        from src import voice
+        scenes = [{"narration": "A short narration.", "emotion": "calm"}]
+        cfg = {"video": {"gemini_tts": False, "rate": "+0"}}
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(voice, "cfg", return_value=cfg), \
+                patch.object(voice, "env", side_effect=lambda n, r=False: "k" if n == "GEMINI_API_KEY" else ""), \
+                patch.object(voice, "_edge_scene", side_effect=RuntimeError("closed")), \
+                patch.object(voice, "_gemini", return_value=True) as gem, \
+                patch.object(voice, "_to_wav"), patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
+                patch.object(voice, "probe", return_value=2.0):
+            out, durs, engine = voice.build_voice(scenes, td)
+        self.assertEqual(engine, "gemini")
+        gem.assert_called()

@@ -397,7 +397,9 @@ def build_voice(scenes, wd):
         env("GEMINI_API_KEY_5", False),
     ) if k and k.strip()]
     # Fail before publication if free natural-voice providers are unavailable.
-    engines = (["gemini"] if cfg()["video"].get("gemini_tts") and keys else []) + ["edge"]
+    prefer_gemini = bool(cfg()["video"].get("gemini_tts") and keys)
+    # Gemini is also the last-resort backup when edge-tts is unreachable from the runner.
+    engines = (["gemini"] if prefer_gemini else []) + ["edge"] + (["gemini"] if keys and not prefer_gemini else [])
     for engine in engines:
         try:
             wavs, durs = [], []
