@@ -2022,6 +2022,12 @@
  "snapshots": {
   "24h": {
    "public_views": 1
+  },
+  "72h": {
+   "views": 1,
+   "averageViewPercentage": 18.06,
+   "averageViewDuration": 117,
+   "public_views": 1
   }
  },
  "localized": [

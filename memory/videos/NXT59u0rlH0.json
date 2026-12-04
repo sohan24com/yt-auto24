@@ -73,6 +73,12 @@
    "averageViewPercentage": 40.99,
    "averageViewDuration": 226,
    "public_views": 106
+  },
+  "7d": {
+   "views": 101,
+   "averageViewPercentage": 22.15,
+   "averageViewDuration": 122,
+   "public_views": 106
   }
  },
  "localized": [
@@ -93,5 +99,9 @@
   "averageViewPercentage": 22.15,
   "averageViewDuration": 122,
   "public_views": 106
+ },
+ "drop": {
+  "at_ratio": 0.04,
+  "scene": "The Signal from Sagittarius"
  }
 }

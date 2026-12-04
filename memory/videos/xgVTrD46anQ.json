@@ -77,6 +77,12 @@
    "averageViewPercentage": 36.86,
    "averageViewDuration": 238,
    "public_views": 153
+  },
+  "7d": {
+   "views": 151,
+   "averageViewPercentage": 21.81,
+   "averageViewDuration": 141,
+   "public_views": 152
   }
  },
  "localized": [
@@ -93,9 +99,13 @@
  ],
  "short_scene": "The Scorched Wilderness",
  "latest": {
-  "views": 154,
+  "views": 151,
   "averageViewPercentage": 21.81,
   "averageViewDuration": 141,
   "public_views": 152
+ },
+ "drop": {
+  "at_ratio": 0.04,
+  "scene": "The Scorched Wilderness"
  }
 }
