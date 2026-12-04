@@ -2146,7 +2146,7 @@
   }
  ],
  "fact_check_changes": [],
- "swapped": false,
+ "swapped": true,
  "snapshots": {
   "24h": {
    "public_views": 3
@@ -2166,6 +2166,13 @@
  ],
  "short_scene": "Thermodynamics Loop Payoff",
  "latest": {
+  "views": 2,
+  "averageViewPercentage": 9.99,
+  "averageViewDuration": 57,
   "public_views": 4
- }
+ },
+ "active_thumbnail_drive_id": "1FWnzn4gKtE_C799dac0yW7w4_jLUTHj6",
+ "active_thumbnail_candidate_id": null,
+ "active_thumbnail_concept": "split_evidence",
+ "active_thumbnail_heuristic_score": 77
 }

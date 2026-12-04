@@ -1957,6 +1957,12 @@
  "snapshots": {
   "24h": {
    "public_views": 16
+  },
+  "72h": {
+   "views": 16,
+   "averageViewPercentage": 24.29,
+   "averageViewDuration": 149,
+   "public_views": 17
   }
  },
  "localized": [
@@ -1973,9 +1979,9 @@
  ],
  "short_scene": "Przewalski's Unexpected Guests",
  "latest": {
-  "views": 5,
-  "averageViewPercentage": 9.83,
-  "averageViewDuration": 60,
+  "views": 16,
+  "averageViewPercentage": 24.29,
+  "averageViewDuration": 149,
   "public_views": 17
  },
  "active_thumbnail_drive_id": "1r1TKQ0rpaK2CWaYI9EtBKUb-57Siw7RJ",

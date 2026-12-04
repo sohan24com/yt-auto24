@@ -1921,6 +1921,9 @@
  ],
  "short_scene": "Conceptualizing the 4004",
  "latest": {
-  "public_views": 42
+  "views": 30,
+  "averageViewPercentage": 23,
+  "averageViewDuration": 131,
+  "public_views": 43
  }
 }
