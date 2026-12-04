@@ -4,7 +4,19 @@ from .common import cfg, gemini, load_insights
 
 
 def words(scenes):
-    return sum(len(s["narration"].split()) for s in scenes)
+    return sum(len(str(s.get("narration") or "").split()) for s in scenes if isinstance(s, dict))
+
+
+def _clean_scenes(script):
+    """Drop non-dict scene entries and make sure every scene has a string narration."""
+    if isinstance(script, dict) and isinstance(script.get("scenes"), list):
+        cleaned = []
+        for scene in script["scenes"]:
+            if isinstance(scene, dict):
+                scene["narration"] = str(scene.get("narration") or "")
+                cleaned.append(scene)
+        script["scenes"] = cleaned
+    return script
 
 
 # Slow, somber narration runs near two words per second; keep scenes close to 45 seconds.
@@ -156,7 +168,7 @@ Lessons from channel analytics (apply only when consistent with evidence):
         prompt += ("\n\nREPAIR THIS PREVIOUS DRAFT. Keep its researched subject, evidence boundaries, and useful story structure. "
                    "Fix EVERY validation item; do not invent facts. Return the complete JSON.\nPREVIOUS DRAFT:\n" +
                    json.dumps(previous_draft, ensure_ascii=False))
-    result = gemini(prompt, temperature=0.75)
+    result = _clean_scenes(gemini(prompt, temperature=0.75))
     if isinstance(result, dict):
         from .story import align_visual_anchors, normalize_act_labels, reconcile_loop_references
         result = normalize_act_labels(result)
@@ -287,11 +299,15 @@ SCENES:
 
 def valid(script):
     v = cfg()["video"]
+    _clean_scenes(script)
     sc = script.get("scenes", [])
     w = words(sc) if sc else 0
     problems = []
     if len(sc) < 8:
         problems.append("too few scenes")
+    empty = [str(i) for i, scene in enumerate(sc, 1) if not scene["narration"].strip()]
+    if empty:
+        problems.append("scenes with no narration: " + ", ".join(empty[:6]))
     if not (v["words_min"] * 0.9 <= w <= v["words_max"] * 1.1):
         problems.append(f"word count {w}")
     # The hook is the opening sentence. Later narration in Scene 1 must not

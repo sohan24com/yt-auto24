@@ -657,3 +657,14 @@ class HookSpeedFitTests(unittest.TestCase):
                 durs, changed = voice.fit_timing(wd, [6.09, 30.0, 10.0])
             self.assertTrue(changed)
             self.assertLessEqual(durs[0], 5.0)
+
+
+class MissingNarrationTests(unittest.TestCase):
+    def test_scene_without_narration_is_reported_not_a_crash(self):
+        from src import script as S
+        scenes = [{"narration": "word " * 100} for _ in range(10)]
+        scenes[3] = {"title": "no narration here"}
+        scenes.append("not a dict")
+        with patch.object(S, "cfg", return_value={"video": {"words_min": 800, "words_max": 1400}}):
+            problems = S.valid({"scenes": scenes, "hook_text": "ONE TWO THREE"})
+        self.assertTrue(any("no narration: 4" in p for p in problems))
