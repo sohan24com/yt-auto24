@@ -101,3 +101,7 @@ footage:
   max_card_share: 0.35      # hold publishing if more shots than this are plain graphic cards
   illustration_cap: 40       # max image requests per video (free Cloudflare allocation ~170/day)
   historical_illustration_cap: 50  # history topics use no modern stock, so more period illustrations are allowed
+
+focus:
+  enabled: true        # zoom / ring / arrow on a few real photos (needs GEMINI_VISION_KEY)
+  max_marks: 6

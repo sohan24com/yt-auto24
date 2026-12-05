@@ -734,3 +734,49 @@ class ExplainerTests(unittest.TestCase):
         scenes = [{"title": "A", "narration": "Hello world again."}]
         with patch.object(explain, "gemini", side_effect=RuntimeError("down")):
             self.assertEqual(explain.plan(scenes, "t"), 0)
+
+
+class FocusMarkTests(unittest.TestCase):
+    def test_box_maps_to_cropped_frame_and_rejects_bad_boxes(self):
+        from src import focus
+        # 4:3 picture is cropped top/bottom to 16:9; a centred box stays centred
+        px = focus.frame_box((0.4, 0.4, 0.6, 0.6), 1600, 1200)
+        self.assertTrue(abs((px[0] + px[2]) / 2 - 960) < 2 and abs((px[1] + px[3]) / 2 - 540) < 2)
+        self.assertIsNone(focus.frame_box((0.0, 0.0, 0.05, 0.05), 1600, 1200))   # too small
+        self.assertIsNone(focus.frame_box((0.0, 0.0, 1.0, 1.0), 1600, 1200))     # fills the screen
+        self.assertIsNone(focus.frame_box((0.4, 0.95, 0.6, 1.0), 1600, 1200))    # cropped out
+        self.assertIsNone(focus.frame_box("bad", 1600, 1200))
+
+    def test_choose_skips_illustrations_cards_reuse_and_the_hook(self):
+        from src import focus
+        good = {"kind": "image", "path": "a"}
+        flat = [dict(good, path=str(i)) for i in range(12)]
+        flat[5]["is_illustration"] = True
+        flat[6]["kind"] = "video"
+        flat[7]["reused"] = True
+        picks = focus.choose(flat, 3)
+        self.assertEqual(len(picks), 3)
+        self.assertTrue(all(i >= 3 and i not in (5, 6, 7) for i in picks))
+
+    def test_shots_render_with_each_style(self):
+        import tempfile
+        from pathlib import Path
+        from PIL import Image
+        from src import edit, focus
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "p.jpg"
+            Image.new("RGB", (1600, 1200), (90, 110, 140)).save(img)
+            box = focus.frame_box((0.35, 0.35, 0.6, 0.65), 1600, 1200)
+            for style in focus.STYLES:
+                out = Path(d) / f"{style}.mp4"
+                edit.render_shot({"path": str(img), "kind": "image", "focus": {"box": box, "style": style}},
+                                 3.2, out, 5)
+                self.assertGreater(out.stat().st_size, 5000, style)
+
+    def test_plan_without_vision_key_changes_nothing(self):
+        from src import focus
+        flat = [{"kind": "image", "path": str(i)} for i in range(8)]
+        class V:
+            enabled = False
+        self.assertEqual(focus.plan(flat, ["x"] * 8, V()), 0)
+        self.assertFalse(any("focus" in a for a in flat))

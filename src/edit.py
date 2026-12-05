@@ -52,6 +52,7 @@ def plan_shots(d, fast=0.0, scene=None, scene_index=0, scene_count=10):
 
 def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None):
     p = str(asset["path"])
+    focus = asset.get("focus") if isinstance(asset.get("focus"), dict) and asset.get("kind") != "video" else None
     if camera_movement:
         requested = str(camera_movement).lower().replace("-", "_").replace(" ", "_")
         movement = {"pan_left": "drift_left", "pan_right": "drift_right",
@@ -82,8 +83,15 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         frames = int(d * FPS) + 2
         if punch:
             movement = "push_in"
+        if focus:
+            movement = "zoom_focus" if focus.get("style") == "zoom" else "hold"
         zoom = 1.08 if movement in ("pull_out", "drift_left", "drift_right") else 1.0
-        if movement == "pull_out":
+        fx, fy = 0.5, 0.5
+        if movement == "zoom_focus":
+            from . import focus as FOCUS
+            fx, fy, zmax = FOCUS.zoom_target(focus["box"])
+            z = f"1+{zmax - 1:.3f}*min(on/{max(1, int(frames * 0.85))},1)"
+        elif movement == "pull_out":
             z = f"max({zoom}-on*{(zoom-1.0)/frames:.8f},1.0)"
         elif movement == "push_in":
             z = f"min(1+on*{0.08/frames:.8f},1.08)"
@@ -93,11 +101,35 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
             x = f"(iw-iw/zoom)*(1-on/{max(1,frames-1)})"
         elif movement == "drift_right":
             x = f"(iw-iw/zoom)*on/{max(1,frames-1)}"
+        elif movement == "zoom_focus":
+            x = f"min(max({fx:.4f}*iw-iw/zoom/2,0),iw-iw/zoom)"
         else:
             x = "iw/2-(iw/zoom/2)"
+        y = (f"min(max({fy:.4f}*ih-ih/zoom/2,0),ih-ih/zoom)" if movement == "zoom_focus"
+             else "ih/2-(ih/zoom/2)")
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
-              f"zoompan=z='{z}':x='{x}':y='ih/2-(ih/zoom/2)':d={frames}:s=1920x1080:fps={FPS},{grade}")
+              f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{grade}")
         run(["ffmpeg", "-y", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
+        if focus and focus.get("style") in ("ring", "arrow") and d >= 3.0:
+            _overlay_mark(out, focus, d)
+
+
+def _overlay_mark(out, focus, d):
+    """Fade a ring/arrow onto an already rendered shot. A failure keeps the plain shot."""
+    from . import focus as FOCUS
+    out = Path(out)
+    png, tmp = Path(str(out) + ".mark.png"), Path(str(out) + ".marked.mp4")
+    try:
+        FOCUS.mark_png(focus["box"], focus["style"], png)
+        start = min(0.9, d / 3)
+        run(["ffmpeg", "-y", "-i", str(out), "-loop", "1", "-i", str(png), "-filter_complex",
+             f"[1:v]format=rgba,fade=t=in:st={start:.2f}:d=0.45:alpha=1,"
+             f"fade=t=out:st={max(start + 1, d - 0.5):.2f}:d=0.4:alpha=1[m];"
+             "[0:v][m]overlay=0:0:shortest=1,format=yuv420p", "-t", f"{d}", *X264, str(tmp)])
+        tmp.replace(out)
+    except Exception as exc:
+        print(f"highlight mark skipped ({type(exc).__name__})", flush=True)
+        tmp.unlink(missing_ok=True)
 
 
 def ass_time(t):
