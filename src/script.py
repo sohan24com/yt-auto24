@@ -119,6 +119,9 @@ STORY CONTRACT
   occasional longer one for rhythm; contractions (it's, didn't, here's); address the viewer as "you" now and then; ask a real
   question at moments of tension; use concrete, sensory detail and cause-and-effect ("so", "but", "which meant"). Use commas and
   dashes where a speaker would breathe. No lists, brackets, abbreviations, semicolons or stock phrases such as "Interestingly".
+- PLAIN LANGUAGE FOR EVERY VIEWER: short, concrete sentences; when a technical or unfamiliar term is needed, explain it in
+  a few everyday words right where it first appears (e.g. "the boiling point, the temperature where water turns to steam");
+  prefer common words over jargon; keep every fact exactly as researched, never simplify by changing a number, date or cause.
 - FIRST 30 SECONDS (scenes 1-2) decide whether people keep watching. Scene 2 must open by deepening the hook with the single
   most striking source-supported fact or consequence, then say in one plain sentence exactly what the viewer will learn by the end
   (specific, never vague, never more than the chapters deliver), and finish with a small unanswered question that scene 3 answers.

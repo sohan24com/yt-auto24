@@ -16,6 +16,42 @@ def run(cmd, cwd=None):
         raise RuntimeError("ffmpeg failed:\n" + r.stderr[-1500:])
 
 
+CATEGORY_STYLE = {
+    # fade colour, fade-in / fade-out seconds at scene boundaries, film grain strength (0 = none)
+    "history": {"color": "black", "fade_in": 0.5, "fade_out": 0.35, "grain": 7},
+    "mystery": {"color": "black", "fade_in": 0.55, "fade_out": 0.4, "grain": 8},
+    "science": {"color": "black", "fade_in": 0.25, "fade_out": 0.2, "grain": 0},
+    "technology": {"color": "black", "fade_in": 0.25, "fade_out": 0.2, "grain": 0},
+    "space": {"color": "black", "fade_in": 0.4, "fade_out": 0.3, "grain": 3},
+    "nature": {"color": "black", "fade_in": 0.35, "fade_out": 0.3, "grain": 0},
+    "natural": {"color": "black", "fade_in": 0.35, "fade_out": 0.3, "grain": 3},
+    "geography": {"color": "black", "fade_in": 0.3, "fade_out": 0.25, "grain": 0},
+    "biography": {"color": "black", "fade_in": 0.45, "fade_out": 0.35, "grain": 5},
+    "business": {"color": "black", "fade_in": 0.3, "fade_out": 0.25, "grain": 2},
+}
+DEFAULT_STYLE = {"color": "black", "fade_in": 0.35, "fade_out": 0.25, "grain": 3}
+
+
+def style_for(category):
+    c = str(category or "").lower()
+    for key, style in CATEGORY_STYLE.items():
+        if key in c:
+            return style
+    return DEFAULT_STYLE
+
+
+def _post_fx(vf, d, fade_in=0.0, fade_out=0.0, grain=0, color="black"):
+    """Optional film grain and dip-through-colour at scene boundaries (timing never changes)."""
+    if grain:
+        vf += f",noise=alls={int(grain)}:allf=t"
+    if fade_in > 0:
+        vf += f",fade=t=in:st=0:d={min(fade_in, d / 3):.2f}:color={color}"
+    if fade_out > 0 and d > 1.0:
+        fo = min(fade_out, d / 3)
+        vf += f",fade=t=out:st={max(0.0, d - fo):.2f}:d={fo:.2f}:color={color}"
+    return vf
+
+
 def grade_for(emotion):
     """Restrained scene-aware grade variation with no added runtime dependencies."""
     e = (emotion or "").lower()
@@ -50,7 +86,7 @@ def plan_shots(d, fast=0.0, scene=None, scene_index=0, scene_count=10):
     return planned
 
 
-def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None):
+def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None, post=None):
     p = str(asset["path"])
     focus = asset.get("focus") if isinstance(asset.get("focus"), dict) and asset.get("kind") != "video" else None
     if camera_movement:
@@ -65,6 +101,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         # Preserve real camera movement in footage; do not add a synthetic zoom to every clip.
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
               f"scale=1920:1080,fps={FPS},{grade}")
+        vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
     else:
         try:
@@ -109,6 +146,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
              else "ih/2-(ih/zoom/2)")
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
               f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{grade}")
+        vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
         if focus and focus.get("style") in ("ring", "arrow") and d >= 3.0:
             _overlay_mark(out, focus, d)
@@ -233,6 +271,44 @@ def _ass_safe(text):
     return str(text).replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
+def _circle(x, y, r):
+    k = r * 0.5523
+    return (f"m {x - r:.0f} {y:.0f} b {x - r:.0f} {y - k:.0f} {x - k:.0f} {y - r:.0f} {x:.0f} {y - r:.0f} "
+            f"b {x + k:.0f} {y - r:.0f} {x + r:.0f} {y - k:.0f} {x + r:.0f} {y:.0f} "
+            f"b {x + r:.0f} {y + k:.0f} {x + k:.0f} {y + r:.0f} {x:.0f} {y + r:.0f} "
+            f"b {x - k:.0f} {y + r:.0f} {x - r:.0f} {y + k:.0f} {x - r:.0f} {y:.0f}")
+
+
+def _timeline_lines(events, begin, end):
+    """Animated timeline: a line, then one dot + date + label per event as it is reached."""
+    n = len(events)
+    x0, x1, y = 330, 1590, 720
+    years = []
+    for ev in events:
+        m = re.search(r"\b(\d{4})\b", ev["date"])
+        years.append(int(m.group(1)) if m else None)
+    if all(years) and years == sorted(years) and years[-1] > years[0]:
+        xs = [x0 + (x1 - x0) * (v - years[0]) / (years[-1] - years[0]) for v in years]
+        if min(b - a for a, b in zip(xs, xs[1:])) < 420:             # keep labels from touching
+            xs = [x0 + (x1 - x0) * k / (n - 1) for k in range(n)]
+    else:
+        xs = [x0 + (x1 - x0) * k / (n - 1) for k in range(n)]
+    out = [f"Dialogue: 2,{ass_time(begin)},{ass_time(end)},Event,,0,0,0,,"
+           "{\\fad(300,300)\\an7\\pos(0,0)\\bord0\\shad0\\1c&HCCFFFFFF&\\p1}"
+           f"m {x0 - 20} {y - 3} l {x1 + 20} {y - 3} l {x1 + 20} {y + 3} l {x0 - 20} {y + 3}{{\\p0}}"]
+    step = (end - begin) / n
+    for k, (ev, x) in enumerate(zip(events, xs)):
+        start = begin + step * k * 0.9
+        out.append(f"Dialogue: 3,{ass_time(start)},{ass_time(end)},Event,,0,0,0,,"
+                   "{\\fad(200,300)\\an7\\pos(0,0)\\bord2\\3c&H000000&\\1c&H00D6FF&\\p1}"
+                   + _circle(x, y, 15) + "{\\p0}")
+        out.append(f"Dialogue: 3,{ass_time(start)},{ass_time(end)},Event,,0,0,0,,"
+                   f"{{\\fad(200,300)\\an2\\pos({x:.0f},{y - 28})}}" + _ass_safe(ev["label"]))
+        out.append(f"Dialogue: 3,{ass_time(start)},{ass_time(end)},Event,,0,0,0,,"
+                   f"{{\\fad(200,300)\\an8\\pos({x:.0f},{y + 26})\\fs40\\c&H00D6FF&}}" + _ass_safe(ev["date"]))
+    return out
+
+
 def explain_events(scenes, durs, hook_text=""):
     """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
     from .explain import _key
@@ -255,6 +331,24 @@ def explain_events(scenes, durs, hook_text=""):
                                      "{\\fad(120,350)\\fscx80\\fscy80\\t(0,260,\\fscx100\\fscy100)}"
                                      + _ass_safe(callout.upper()))
                     break
+        scale = ex.get("scale") if isinstance(ex.get("scale"), dict) else None
+        if scale:
+            wanted = f" {_key(scale['value'])} "
+            for text, cue_start, cue_end in caption_schedule(sc.get("narration", ""), d, t0):
+                if wanted in f" {_key(text)} ":
+                    shown_at = max(cue_start, 5.2) if i == 0 else cue_start
+                    end = min(t0 + d, shown_at + 4.8)
+                    if end - shown_at > 0.8:
+                        lines.append(f"Dialogue: 3,{ass_time(shown_at)},{ass_time(end)},Scale,,0,0,0,,"
+                                     "{\\fad(200,400)}" + _ass_safe(scale["value"].upper()) + "\\N{\\fs30\\c&HFFFFFF&}"
+                                     + _ass_safe(scale["note"]))
+                    break
+        events = ex.get("timeline") or []
+        if 2 <= len(events) <= 4:
+            begin = t0 + (5.4 if i == 0 else 3.9)
+            end = t0 + d - 0.4
+            if end - begin >= 2.0 * len(events):
+                lines += _timeline_lines(events, begin, end)
         chain = ex.get("chain") or []
         if 2 <= len(chain) <= 4:
             begin = t0 + (5.4 if i == 0 else 3.9)
@@ -284,6 +378,8 @@ Style: Chapter,DejaVu Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,
 Style: Place,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,2,0,3,12,0,9,90,90,60,1
 Style: Callout,DejaVu Sans,86,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,7,2,8,120,120,170,1
 Style: Chain,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,8,120,120,80,1
+Style: Event,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,1,7,0,0,0,1
+Style: Scale,DejaVu Sans,46,&H0000D6FF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,4,90,90,0,1
 Style: Source,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H80000000,&H80000000,1,0,0,0,100,100,0,0,3,2,0,7,90,90,50,1
 
 [Events]
@@ -757,7 +853,7 @@ def _source_label(asset):
     return f"ILLUSTRATIVE • {source.upper()}" if source else "ILLUSTRATIVE"
 
 
-def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None):
+def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
     shots, n, clock = [], 0, 0.0
@@ -774,7 +870,11 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                 visual_plan = scene.get("visual_plan")
                 camera_movement = (visual_plan.get("camera_movement")
                                    if isinstance(visual_plan, dict) else None)
-                render_shot(a, l, o, n, punch=clock < 10.0,
+                st = style_for(category)
+                fx = {"grain": st["grain"], "color": st["color"],
+                      "fade_in": st["fade_in"] if shot_i == 0 and scene_i > 0 else 0.0,
+                      "fade_out": st["fade_out"] if shot_i == len(plan) - 1 and scene_i < len(scenes) - 1 else 0.0}
+                render_shot(a, l, o, n, punch=clock < 10.0, post=fx,
                             emotion=scene.get("emotion", ""),
                             movement=decision.get("movement", "push_in"),
                             camera_movement=camera_movement)

@@ -606,7 +606,8 @@ def build_once(wd, validation_feedback=None):
                                        max_calls=8, time_budget=300),
                        limit=int(marks.get("max_marks", 6)))
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
-                             hook_text=script.get("hook_text", ""), shot_decisions=queries)
+                             hook_text=script.get("hook_text", ""), shot_decisions=queries,
+                             category=(topic.get("category", "") if isinstance(topic, dict) else ""))
     problems = gate(final, total, reuse, script["_asset_manifest"],
                     music_path=Path(wd) / "music_normalized.wav",
                     voice_path=Path(wd) / "voice_normalized.wav")

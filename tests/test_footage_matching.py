@@ -804,3 +804,46 @@ class FocusMarkTests(unittest.TestCase):
             enabled = False
         self.assertEqual(focus.plan(flat, ["x"] * 8, V()), 0)
         self.assertFalse(any("focus" in a for a in flat))
+
+
+class BatchOneExplainerTests(unittest.TestCase):
+    N = "In 1919 the tank burst. By 1920 the company lost the case. The wave ran 352 km fast."
+
+    def test_scale_comparison_comes_from_the_table_only(self):
+        from src import explain
+        self.assertIn("London to Paris", explain.compare(352, "distance_km"))
+        self.assertEqual(explain.compare(352, "weird_kind"), "")
+        self.assertEqual(explain.compare(1e12, "distance_km"), "")        # no sensible comparison
+        clean = explain.sanitize({"scale": {"value": "352 km", "number": 352, "kind": "distance_km"}}, self.N, self.N)
+        self.assertIn("note", clean["scale"])
+        # a measurement the voice never says is dropped
+        self.assertNotIn("scale", explain.sanitize(
+            {"scale": {"value": "900 km", "number": 900, "kind": "distance_km"}}, self.N, self.N))
+
+    def test_timeline_needs_two_grounded_dates(self):
+        from src import explain
+        ok = explain.sanitize({"timeline": [{"date": "1919", "label": "Tank burst"},
+                                            {"date": "1920", "label": "Company lost case"}]}, self.N, self.N)
+        self.assertEqual(len(ok["timeline"]), 2)
+        bad = explain.sanitize({"timeline": [{"date": "1919", "label": "Tank burst"},
+                                             {"date": "1999", "label": "Invented event"}]}, self.N, self.N)
+        self.assertNotIn("timeline", bad)
+
+    def test_timeline_and_scale_lines_are_generated(self):
+        from src import edit
+        sc = [{"title": "A", "narration": self.N * 3,
+               "explain": {"timeline": [{"date": "1919", "label": "Tank burst"}, {"date": "1920", "label": "Case lost"}],
+                           "scale": {"value": "352 km", "note": "about the same as London to Paris"}}}] * 2
+        lines = "\n".join(edit.explain_events(sc, [40.0, 40.0]))
+        self.assertIn("1919", lines)
+        self.assertIn(",Scale,", lines)
+
+    def test_category_style_and_fades(self):
+        from src import edit
+        self.assertEqual(edit.style_for("history")["grain"], 7)
+        self.assertEqual(edit.style_for("Natural_Disasters")["fade_in"], 0.35)
+        self.assertEqual(edit.style_for("")["color"], "black")
+        vf = edit._post_fx("null", 4.0, fade_in=0.5, fade_out=0.3, grain=7)
+        self.assertIn("noise=alls=7", vf)
+        self.assertIn("fade=t=in", vf)
+        self.assertIn("fade=t=out:st=3.70", vf)
