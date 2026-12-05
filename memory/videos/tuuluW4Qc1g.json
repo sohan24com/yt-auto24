@@ -2265,5 +2265,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Missing Chronometer"
+ "short_scene": "The Missing Chronometer",
+ "latest": {
+  "public_views": 3
+ }
 }
