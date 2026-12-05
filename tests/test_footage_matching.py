@@ -639,3 +639,21 @@ class VoiceBackupTests(unittest.TestCase):
             out, durs, engine = voice.build_voice(scenes, td)
         self.assertEqual(engine, "gemini")
         gem.assert_called()
+
+
+class HookSpeedFitTests(unittest.TestCase):
+    def test_hook_over_limit_is_sped_up(self):
+        import tempfile, subprocess
+        from pathlib import Path
+        from unittest import mock
+        from src import voice
+        with tempfile.TemporaryDirectory() as d:
+            wd = Path(d)
+            for i in range(3):
+                subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                                "-t", "6.09" if i == 0 else "30", str(wd / f"v{i:02d}.wav")],
+                               check=True, capture_output=True)
+            with mock.patch.object(voice, "_join"), mock.patch.object(voice, "_rescale_words"):
+                durs, changed = voice.fit_timing(wd, [6.09, 30.0, 10.0])
+            self.assertTrue(changed)
+            self.assertLessEqual(durs[0], 5.0)

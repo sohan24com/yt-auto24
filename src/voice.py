@@ -281,6 +281,7 @@ def _join(wd, wavs):
 
 # Largest tempo changes that still sound natural.
 MIN_TEMPO, MAX_TEMPO = 0.88, 1.15
+HOOK_MAX_TEMPO = 1.25  # a punchier hook may be sped up a little more than other scenes
 
 
 def _rescale_words(wd, index, factor):
@@ -371,7 +372,7 @@ def fit_timing(wd, durations):
             continue
         margin = min(0.5, high * 0.04)
         target = high - margin if dur > high else low + margin
-        tempo = min(max(dur / target, MIN_TEMPO), MAX_TEMPO)
+        tempo = min(max(dur / target, MIN_TEMPO), HOOK_MAX_TEMPO if i == 0 else MAX_TEMPO)
         if not low <= dur / tempo <= high - 0.05:
             print(f"voice fit: scene {i + 1} is {dur:.2f}s, too far from {low:.0f}-{high:.0f}s to adjust")
             continue
