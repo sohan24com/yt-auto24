@@ -634,7 +634,7 @@ class VoiceBackupTests(unittest.TestCase):
                 patch.object(voice, "env", side_effect=lambda n, r=False: "k" if n == "GEMINI_API_KEY" else ""), \
                 patch.object(voice, "_edge_scene", side_effect=RuntimeError("closed")), \
                 patch.object(voice, "_gemini", return_value=True) as gem, \
-                patch.object(voice, "_to_wav"), patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
+                patch.object(voice, "_to_wav", side_effect=lambda src, wav: (Path(src).write_bytes(b"s"), Path(wav).write_bytes(b"x"))), patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
                 patch.object(voice, "probe", return_value=2.0):
             out, durs, engine = voice.build_voice(scenes, td)
         self.assertEqual(engine, "gemini")
@@ -688,21 +688,45 @@ class LongSceneSpeedFitTests(unittest.TestCase):
 
 
 class EdgeBudgetTests(unittest.TestCase):
-    def test_slow_edge_switches_to_gemini(self):
+    @staticmethod
+    def _wav(src, wav):
+        Path(src).write_bytes(b"s")
+        Path(wav).write_bytes(b"x" * 10)
+
+    def _run(self, scenes, td, edge, gemini, budget=1500):
         from src import voice
-        scenes = [{"narration": "One.", "emotion": "calm"}, {"narration": "Two.", "emotion": "calm"}]
         cfg = {"video": {"gemini_tts": False, "rate": "+0"}}
-        clock = iter([0, 0, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000])
-        with tempfile.TemporaryDirectory() as td, \
-                patch.object(voice, "cfg", return_value=cfg), \
+        with patch.object(voice, "cfg", return_value=cfg), \
                 patch.object(voice, "env", side_effect=lambda n, r=False: "k" if n == "GEMINI_API_KEY" else ""), \
-                patch.object(voice, "_edge_scene"), patch.object(voice, "_gemini", return_value=True) as gem, \
-                patch.object(voice.time, "time", side_effect=lambda: next(clock)), \
-                patch.object(voice, "_to_wav"), patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
+                patch.object(voice, "EDGE_BUDGET_SECONDS", budget), \
+                patch.object(voice, "_edge_scene", side_effect=edge) as e, \
+                patch.object(voice, "_gemini", side_effect=gemini) as g, \
+                patch.object(voice, "_to_wav", side_effect=self._wav), \
+                patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
                 patch.object(voice, "probe", return_value=2.0):
-            _, _, engine = voice.build_voice(scenes, td)
+            return voice.build_voice(scenes, td), e, g
+
+    def test_slow_edge_switches_to_gemini(self):
+        scenes = [{"narration": "One.", "emotion": "calm"}, {"narration": "Two.", "emotion": "calm"}]
+        with tempfile.TemporaryDirectory() as td:
+            (_, _, engine), e, g = self._run(scenes, td, lambda *a, **k: None, lambda *a, **k: True, budget=-1)
         self.assertEqual(engine, "gemini")
-        gem.assert_called()
+        g.assert_called()
+
+    def test_finished_edge_scenes_are_kept_when_edge_gets_another_go(self):
+        scenes = [{"narration": f"Scene {i}.", "emotion": "calm"} for i in range(4)]
+        calls = []
+
+        def edge(text, out, emotion, hook=False):
+            calls.append(text)
+            if text == "Scene 2." and calls.count("Scene 2.") == 1:
+                raise RuntimeError("closed")          # first pass fails on one scene only
+
+        with tempfile.TemporaryDirectory() as td:
+            (_, _, engine), e, g = self._run(scenes, td, edge, lambda *a, **k: False)
+        self.assertEqual(engine, "edge")
+        # scene 0, 1, 3 were done once; only scene 2 was repeated
+        self.assertEqual(sorted(calls), ["Scene 0.", "Scene 1.", "Scene 2.", "Scene 2.", "Scene 3."])
 
 
 class ExplainerTests(unittest.TestCase):

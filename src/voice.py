@@ -2,7 +2,8 @@
 Engine 1: Gemini TTS - style is steered by a plain-English direction ("Say in a hushed, suspenseful tone: ...").
 Engine 2 (fallback, free, always works): edge-tts with rate/pitch/volume changed per scene emotion.
 All scenes of one video use ONE engine so the voice never changes mid-video."""
-import asyncio, base64, json, re, subprocess, time, wave
+import asyncio, base64, hashlib, json, re, shutil, subprocess, time, wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
 from .common import cfg, env
@@ -78,7 +79,8 @@ async def _edge_stream(text, voice, rate, pitch, vol, out, timings=True):
 
 
 EDGE_REQUEST_TIMEOUT = 30    # seconds; a hung connection counts as a failed attempt
-EDGE_BUDGET_SECONDS = 540    # if edge-tts is still not done after this, switch to the Gemini voice
+EDGE_BUDGET_SECONDS = 1500   # if edge-tts is still not done after this, switch to the Gemini voice
+EDGE_WORKERS = 3             # scenes spoken in parallel (about 3x faster when the connection is flaky)
 
 
 def _edge(text, out, emotion):
@@ -405,30 +407,65 @@ def build_voice(scenes, wd):
     ) if k and k.strip()]
     # Fail before publication if free natural-voice providers are unavailable.
     prefer_gemini = bool(cfg()["video"].get("gemini_tts") and keys)
-    # Gemini is also the last-resort backup when edge-tts is unreachable from the runner.
-    engines = (["gemini"] if prefer_gemini else []) + ["edge"] + (["gemini"] if keys and not prefer_gemini else [])
+    # Gemini is the backup when edge-tts is unreachable; edge then gets one more go and
+    # only redoes the scenes that are still missing (finished scenes are kept per engine).
+    engines = ((["gemini"] if prefer_gemini else []) + ["edge"]
+               + (["gemini"] if keys and not prefer_gemini else [])
+               + (["edge"] if keys and not prefer_gemini else []))
+
+    def mark(i, engine):
+        return wd / f"v{i:02d}.{engine}.done"
+
+    def stamp(engine, text):
+        return f"{engine}:{hashlib.sha1(str(text).encode()).hexdigest()[:12]}"
+
+    def files(engine, i):
+        return (wd / f"v{i:02d}.{engine}.src", wd / f"v{i:02d}.{engine}.wav")
+
+    def make_scene(engine, i, s, started):
+        src, wav = files(engine, i)
+        if wav.is_file() and mark(i, engine).is_file() and mark(i, engine).read_text() == stamp(engine, s["narration"]):
+            return                                           # finished by this engine earlier
+        mark(i, engine).unlink(missing_ok=True)
+        if engine == "gemini":
+            if not _gemini(s["narration"], src, s.get("emotion"), keys):
+                raise RuntimeError("gemini tts failed")
+        else:
+            if time.time() - started > EDGE_BUDGET_SECONDS:
+                raise RuntimeError(f"edge-tts too slow (over {EDGE_BUDGET_SECONDS}s)")
+            _edge_scene(s["narration"], src, s.get("emotion"), hook=(i == 0))
+        _to_wav(src, wav)
+        mark(i, engine).write_text(stamp(engine, s["narration"]))
+        print(f"voice {engine}: scene {i + 1}/{len(scenes)} done ({time.time() - started:.0f}s)", flush=True)
+
+    def adopt(engine):
+        """One engine finished every scene: make its files the ones the rest of the pipeline reads."""
+        for i in range(len(scenes)):
+            src, wav = files(engine, i)
+            shutil.copyfile(wav, wd / f"v{i:02d}.wav")
+            shutil.copyfile(src, wd / f"v{i:02d}.src") if src.is_file() else None
+            words, target = Path(str(src) + ".words.json"), wd / f"v{i:02d}.src.words.json"
+            if words.is_file():
+                shutil.copyfile(words, target)
+            else:
+                target.unlink(missing_ok=True)
+
     for engine in engines:
         try:
-            wavs, durs = [], []
             started = time.time()
-            for i, s in enumerate(scenes):
-                if engine == "edge" and (keys and time.time() - started > EDGE_BUDGET_SECONDS):
-                    raise RuntimeError(f"edge-tts too slow ({i}/{len(scenes)} scenes in {EDGE_BUDGET_SECONDS}s)")
-                src, wav = wd / f"v{i:02d}.src", wd / f"v{i:02d}.wav"
-                if engine == "gemini":
-                    if not _gemini(s["narration"], src, s.get("emotion"), keys):
-                        raise RuntimeError("gemini tts failed")
-                elif engine == "edge":
-                    _edge_scene(s["narration"], src, s.get("emotion"), hook=(i == 0))
-                _to_wav(src, wav)
-                wavs.append(wav)
-                durs.append(probe(wav))
-                print(f"voice {engine}: scene {i + 1}/{len(scenes)} done ({time.time() - started:.0f}s)")
+            if engine == "edge":
+                with ThreadPoolExecutor(max_workers=EDGE_WORKERS) as pool:
+                    for future in [pool.submit(make_scene, engine, i, s, started) for i, s in enumerate(scenes)]:
+                        future.result()
+            else:
+                for i, s in enumerate(scenes):
+                    make_scene(engine, i, s, started)
+            adopt(engine)
+            wavs = [wd / f"v{i:02d}.wav" for i in range(len(scenes))]
+            durs = [probe(w) for w in wavs]
             out = _join(wd, wavs)
             print(f"voice engine: {engine}")
             return out, durs, engine
         except Exception as e:
             print(f"voice engine '{engine}' failed ({e}); trying next")
     raise RuntimeError("no voice engine worked")
-
-
