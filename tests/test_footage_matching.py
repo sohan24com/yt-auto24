@@ -668,3 +668,20 @@ class MissingNarrationTests(unittest.TestCase):
         with patch.object(S, "cfg", return_value={"video": {"words_min": 800, "words_max": 1400}}):
             problems = S.valid({"scenes": scenes, "hook_text": "ONE TWO THREE"})
         self.assertTrue(any("no narration: 4" in p for p in problems))
+
+
+class LongSceneSpeedFitTests(unittest.TestCase):
+    def test_scene_slightly_over_45s_is_sped_up(self):
+        import tempfile, subprocess
+        from pathlib import Path
+        from unittest import mock
+        from src import voice
+        with tempfile.TemporaryDirectory() as d:
+            wd = Path(d)
+            for i, t in enumerate(["4", "53.77", "10"]):
+                subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+                                "-t", t, str(wd / f"v{i:02d}.wav")], check=True, capture_output=True)
+            with mock.patch.object(voice, "_join"), mock.patch.object(voice, "_rescale_words"):
+                durs, changed = voice.fit_timing(wd, [4.0, 53.77, 10.0])
+            self.assertTrue(changed)
+            self.assertLessEqual(durs[1], 45.0)

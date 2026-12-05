@@ -280,7 +280,7 @@ def _join(wd, wavs):
 
 
 # Largest tempo changes that still sound natural.
-MIN_TEMPO, MAX_TEMPO = 0.88, 1.15
+MIN_TEMPO, MAX_TEMPO = 0.88, 1.20
 HOOK_MAX_TEMPO = 1.25  # a punchier hook may be sped up a little more than other scenes
 
 
