@@ -2150,6 +2150,12 @@
  "snapshots": {
   "24h": {
    "public_views": 3
+  },
+  "72h": {
+   "views": 3,
+   "averageViewPercentage": 6.909999999999999,
+   "averageViewDuration": 39,
+   "public_views": 5
   }
  },
  "localized": [
@@ -2166,10 +2172,10 @@
  ],
  "short_scene": "Thermodynamics Loop Payoff",
  "latest": {
-  "views": 2,
-  "averageViewPercentage": 9.99,
-  "averageViewDuration": 57,
-  "public_views": 4
+  "views": 3,
+  "averageViewPercentage": 6.909999999999999,
+  "averageViewDuration": 39,
+  "public_views": 5
  },
  "active_thumbnail_drive_id": "1FWnzn4gKtE_C799dac0yW7w4_jLUTHj6",
  "active_thumbnail_candidate_id": null,

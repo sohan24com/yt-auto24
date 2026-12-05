@@ -2445,5 +2445,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "Operation Fishbowl"
+ "short_scene": "Operation Fishbowl",
+ "latest": {
+  "public_views": 0
+ }
 }
