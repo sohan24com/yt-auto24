@@ -78,10 +78,12 @@ class OfflineVoiceFallbackTests(unittest.TestCase):
                 if len(attempts) < 3:
                     coro.close()
                     raise RuntimeError("secret-token")
+                import asyncio as _aio
+                loop = _aio.new_event_loop()
                 try:
-                    coro.send(None)
-                except StopIteration:
-                    return None
+                    return loop.run_until_complete(coro)
+                finally:
+                    loop.close()
 
             with patch.dict(sys.modules, {"edge_tts": SimpleNamespace(Communicate=Communicate)}), \
                  patch.object(voice, "cfg", return_value=config), \

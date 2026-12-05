@@ -685,3 +685,21 @@ class LongSceneSpeedFitTests(unittest.TestCase):
                 durs, changed = voice.fit_timing(wd, [4.0, 53.77, 10.0])
             self.assertTrue(changed)
             self.assertLessEqual(durs[1], 45.0)
+
+
+class EdgeBudgetTests(unittest.TestCase):
+    def test_slow_edge_switches_to_gemini(self):
+        from src import voice
+        scenes = [{"narration": "One.", "emotion": "calm"}, {"narration": "Two.", "emotion": "calm"}]
+        cfg = {"video": {"gemini_tts": False, "rate": "+0"}}
+        clock = iter([0, 0, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000])
+        with tempfile.TemporaryDirectory() as td, \
+                patch.object(voice, "cfg", return_value=cfg), \
+                patch.object(voice, "env", side_effect=lambda n, r=False: "k" if n == "GEMINI_API_KEY" else ""), \
+                patch.object(voice, "_edge_scene"), patch.object(voice, "_gemini", return_value=True) as gem, \
+                patch.object(voice.time, "time", side_effect=lambda: next(clock)), \
+                patch.object(voice, "_to_wav"), patch.object(voice, "_join", return_value=Path(td) / "v.wav"), \
+                patch.object(voice, "probe", return_value=2.0):
+            _, _, engine = voice.build_voice(scenes, td)
+        self.assertEqual(engine, "gemini")
+        gem.assert_called()

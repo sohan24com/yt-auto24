@@ -77,6 +77,10 @@ async def _edge_stream(text, voice, rate, pitch, vol, out, timings=True):
     return words
 
 
+EDGE_REQUEST_TIMEOUT = 30    # seconds; a hung connection counts as a failed attempt
+EDGE_BUDGET_SECONDS = 540    # if edge-tts is still not done after this, switch to the Gemini voice
+
+
 def _edge(text, out, emotion):
     v = cfg()["video"]
     rate, pitch, vol = prosody(emotion, v["rate"], seed=str(text)[:40])
@@ -85,9 +89,11 @@ def _edge(text, out, emotion):
     words_file.unlink(missing_ok=True)
     for i in range(4):
         try:
-            words = asyncio.run(_edge_stream(_clean(text), voices[min(len(voices) - 1, i * len(voices) // 4)],
-                                             rate, pitch, vol, str(out),
-                                            timings=i < 3))   # last try: plain save, no word timings
+            words = asyncio.run(asyncio.wait_for(
+                _edge_stream(_clean(text), voices[min(len(voices) - 1, i * len(voices) // 4)],
+                             rate, pitch, vol, str(out),
+                             timings=i < 3),               # last try: plain save, no word timings
+                EDGE_REQUEST_TIMEOUT))
             if Path(out).stat().st_size > 2000:
                 try:
                     words_file.write_text(json.dumps(words))
@@ -404,7 +410,10 @@ def build_voice(scenes, wd):
     for engine in engines:
         try:
             wavs, durs = [], []
+            started = time.time()
             for i, s in enumerate(scenes):
+                if engine == "edge" and (keys and time.time() - started > EDGE_BUDGET_SECONDS):
+                    raise RuntimeError(f"edge-tts too slow ({i}/{len(scenes)} scenes in {EDGE_BUDGET_SECONDS}s)")
                 src, wav = wd / f"v{i:02d}.src", wd / f"v{i:02d}.wav"
                 if engine == "gemini":
                     if not _gemini(s["narration"], src, s.get("emotion"), keys):
@@ -414,6 +423,7 @@ def build_voice(scenes, wd):
                 _to_wav(src, wav)
                 wavs.append(wav)
                 durs.append(probe(wav))
+                print(f"voice {engine}: scene {i + 1}/{len(scenes)} done ({time.time() - started:.0f}s)")
             out = _join(wd, wavs)
             print(f"voice engine: {engine}")
             return out, durs, engine
