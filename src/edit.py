@@ -197,6 +197,47 @@ def caption_schedule(narration, duration, start=0.0):
     return cues
 
 
+def _ass_safe(text):
+    return str(text).replace("{", "(").replace("}", ")").replace("\n", " ")
+
+
+def explain_events(scenes, durs, hook_text=""):
+    """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
+    from .explain import _key
+    lines, t0, last_place = [], 0.0, None
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        place = " · ".join(x for x in (ex.get("place"), ex.get("date")) if x)
+        if place and place != last_place:
+            lines.append(f"Dialogue: 2,{ass_time(t0 + 0.6)},{ass_time(min(t0 + d, t0 + 6.0))},Place,,0,0,0,,"
+                         "{\\fad(250,400)}" + _ass_safe(place.upper()))
+            last_place = place
+        for callout in ex.get("callouts") or []:
+            wanted = f" {_key(callout)} "
+            for text, cue_start, cue_end in caption_schedule(sc.get("narration", ""), d, t0):
+                if wanted in f" {_key(text)} ":
+                    shown_at = max(cue_start, 5.2) if i == 0 else cue_start   # keep clear of the hook title
+                    end = min(t0 + d, shown_at + 3.4)
+                    if end - shown_at > 0.5:
+                        lines.append(f"Dialogue: 3,{ass_time(shown_at)},{ass_time(end)},Callout,,0,0,0,,"
+                                     "{\\fad(120,350)\\fscx80\\fscy80\\t(0,260,\\fscx100\\fscy100)}"
+                                     + _ass_safe(callout.upper()))
+                    break
+        chain = ex.get("chain") or []
+        if 2 <= len(chain) <= 4:
+            begin = t0 + (5.4 if i == 0 else 3.9)
+            end = t0 + d - 0.4
+            if end - begin >= 2.0 * len(chain):
+                step = (end - begin) / len(chain)
+                for k in range(len(chain)):
+                    shown = [_ass_safe(x) for x in chain[:k + 1]]
+                    text = "  →  ".join(shown[:-1] + ["{\\c&H0000D6FF&}" + shown[-1]])
+                    lines.append(f"Dialogue: 2,{ass_time(begin + step * k)},{ass_time(end if k == len(chain) - 1 else begin + step * (k + 1))},"
+                                 "Chain,,0,0,0,,{\\fad(200,0)}" + text)
+        t0 += d
+    return lines
+
+
 def make_ass(scenes, durs, path, hook_text="", shot_labels=None):
     head = """[Script Info]
 ScriptType: v4.00+
@@ -208,6 +249,9 @@ Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackC
 Style: Main,DejaVu Sans,62,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,1,2,120,120,90,1
 Style: Hook,DejaVu Sans,150,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,9,2,5,120,120,60,1
 Style: Chapter,DejaVu Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,6,0,1,3,1,7,110,110,80,1
+Style: Place,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,2,0,3,12,0,9,90,90,60,1
+Style: Callout,DejaVu Sans,86,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,7,2,8,120,120,170,1
+Style: Chain,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,8,120,120,80,1
 Style: Source,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H80000000,&H80000000,1,0,0,0,100,100,0,0,3,2,0,7,90,90,50,1
 
 [Events]
@@ -244,6 +288,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
                 lines.append(f"Dialogue: 2,{ass_time(reveal_start)},{ass_time(reveal_end)},Chapter,,0,0,0,,"
                              "{\\fad(150,500)\\fscx92\\fscy92\\t(0,250,\\fscx100\\fscy100)}" + reveal)
         t0 += d
+    lines += explain_events(scenes, durs, hook_text)
     for start, end, label in (shot_labels or []):
         safe = str(label).replace("{", "(").replace("}", ")")
         if safe:

@@ -2,7 +2,7 @@
 -> quality gate -> thumbnails -> Drive -> YouTube -> Short -> memory."""
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, traceback
 from pathlib import Path
-from . import topic as T, script as S, voice as V, footage as F, edit as E
+from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
@@ -598,6 +598,7 @@ def build_once(wd, validation_feedback=None):
             starts.append(cursor)
             cursor += duration
     else:
+        EX.plan(scenes, topic)
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries)
     problems = gate(final, total, reuse, script["_asset_manifest"],
