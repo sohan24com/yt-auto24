@@ -13,6 +13,47 @@ import re
 from .common import cfg, gemini
 
 PLACE_MAX, DATE_MAX, CALLOUT_MAX, STEP_MAX = 40, 24, 28, 26
+EVENT_LABEL_MAX = 22
+
+# Well-known reference sizes (kind -> [(value, name)]). The model only extracts the number from the
+# narration; the comparison itself always comes from this table, so it cannot be invented.
+REFERENCES = {
+    "distance_km": [(0.105, "a football pitch"), (0.33, "the Eiffel Tower laid on its side"), (344, "London to Paris"),
+                    (1100, "London to Rome"), (3940, "New York to Los Angeles"), (5570, "London to New York"),
+                    (40075, "the distance around the Earth"), (384400, "Earth to the Moon")],
+    "height_m": [(12, "a school bus"), (93, "the Statue of Liberty"), (330, "the Eiffel Tower"),
+                 (443, "the Empire State Building"), (828, "the Burj Khalifa"), (8849, "Mount Everest")],
+    "speed_kmh": [(5, "a walking person"), (45, "Usain Bolt at top speed"), (110, "a cheetah"),
+                  (320, "a bullet train"), (900, "a passenger jet"), (1235, "the speed of sound")],
+    "area_km2": [(0.007, "a football pitch"), (0.49, "Vatican City"), (59, "Manhattan"), (1572, "London")],
+    "mass_t": [(6, "an African elephant"), (150, "a blue whale")],
+}
+
+
+def compare(value, kind):
+    """'about 3x the Eiffel Tower' from the reference table, or '' when no sensible comparison exists."""
+    refs = REFERENCES.get(kind)
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if not refs or value <= 0:
+        return ""
+    ref_value, name = min(refs, key=lambda r: abs(__import__("math").log(value / r[0])))
+    ratio = value / ref_value
+    if ratio < 0.25 or ratio > 40:
+        return ""
+    if 0.85 <= ratio <= 1.15:
+        return f"about the same as {name}"
+    if ratio < 1:
+        return f"about {round(ratio * 100 / 5) * 5:.0f}% of {name}"
+    return f"about {ratio:.1f}x {name}" if ratio < 10 else f"about {ratio:.0f}x {name}"
+
+
+def _number(text):
+    import re as _re
+    m = _re.search(r"\d[\d,]*\.?\d*", str(text))
+    return float(m.group(0).replace(",", "")) if m else None
 
 
 def _text(value):
@@ -63,6 +104,22 @@ def sanitize(raw, narration, corpus):
     narration_words = _words(narration)
     if 2 <= len(chain) <= 4 and all(_words(step) & narration_words for step in chain):
         out["chain"] = chain
+    events = []
+    for ev in (raw.get("timeline") or [])[:4]:
+        if not isinstance(ev, dict):
+            continue
+        date, label = _text(ev.get("date"))[:12], _text(ev.get("label"))[:EVENT_LABEL_MAX]
+        if date and label and _grounded_date(date, narration) and _words(label) & narration_words:
+            events.append({"date": date, "label": label})
+    if len(events) >= 2:
+        out["timeline"] = events
+    sc = raw.get("scale")
+    if isinstance(sc, dict) and sc.get("kind") in REFERENCES:
+        shown = _text(sc.get("value"))[:CALLOUT_MAX]
+        number = _number(shown)
+        note = compare(sc.get("number", number), sc["kind"]) if number else ""
+        if shown and note and f" {_key(shown)} " in key_narration:
+            out["scale"] = {"value": shown, "note": note}
     return out
 
 
@@ -80,11 +137,15 @@ def plan(scenes, topic=""):
             f"Topic: {topic}\n"
             "For each scene return: place (where it happens), date (when), callouts (1-2 key numbers or names "
             "copied EXACTLY as they appear in that scene's narration), chain (2-4 very short steps showing "
-            "cause -> effect, only for scenes whose narration explains why/how something happened).\n"
+            "cause -> effect, only for scenes whose narration explains why/how something happened), "
+            "timeline (2-4 dated events in order, each {date, label<=22 chars}, only when the narration states those dates), "
+            "scale ({value: the measurement copied EXACTLY from the narration, number: its numeric value, "
+            "kind: one of distance_km/height_m/speed_kmh/area_km2/mass_t}, only for one striking measurement; do NOT "
+            "write any comparison yourself).\n"
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[]}]}\n'
+            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -96,13 +157,14 @@ def plan(scenes, topic=""):
                 except (TypeError, ValueError):
                     pass
         corpus = " ".join(f"{s.get('title', '')} {s.get('narration', '')}" for s in scenes) + f" {topic}"
-        counts = {"place": 0, "callouts": 0, "chain": 0}
+        counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0}
         for i, scene in enumerate(scenes):
             clean = sanitize(by_number.get(i + 1), scene.get("narration", ""), corpus)
             scene["explain"] = clean
             for k in counts:
                 counts[k] += 1 if clean.get(k) else 0
-        print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}")
+        print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
+              f"timelines {counts['timeline']}, scale comparisons {counts['scale']}")
         return sum(counts.values())
     except Exception as exc:
         print(f"explainers skipped ({type(exc).__name__})")
