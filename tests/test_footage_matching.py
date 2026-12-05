@@ -703,3 +703,34 @@ class EdgeBudgetTests(unittest.TestCase):
             _, _, engine = voice.build_voice(scenes, td)
         self.assertEqual(engine, "gemini")
         gem.assert_called()
+
+
+class ExplainerTests(unittest.TestCase):
+    NARR = "The tornado traveled 352 km across Missouri, Illinois and Indiana in March 1925. Warm air fed a strong storm."
+
+    def test_only_grounded_items_survive(self):
+        from src import explain
+        raw = {"place": "Missouri", "date": "18 March 1925", "callouts": ["352 km", "900 km"],
+               "chain": ["Warm air", "Strong storm", "Tornado"]}
+        clean = explain.sanitize(raw, self.NARR, self.NARR)
+        self.assertEqual(clean["place"], "Missouri")
+        self.assertEqual(clean["callouts"], ["352 km"])          # 900 km is not spoken
+        self.assertEqual(len(clean["chain"]), 3)
+        bad = explain.sanitize({"place": "Atlantis", "date": "1066", "chain": ["x y", "z w"]}, self.NARR, self.NARR)
+        self.assertEqual(bad, {})
+
+    def test_ass_lines_are_timed_inside_the_scene(self):
+        from src import edit
+        sc = [{"title": "A", "narration": self.NARR * 3,
+               "explain": {"place": "Missouri", "callouts": ["352 km"], "chain": ["Warm air", "Strong storm"]}}] * 2
+        lines = edit.explain_events(sc, [30.0, 30.0])
+        self.assertTrue(any(",Place," in l for l in lines))
+        self.assertTrue(any(",Callout," in l for l in lines))
+        self.assertTrue(any(",Chain," in l for l in lines))
+        self.assertEqual(sum(",Place," in l for l in lines), 1)   # same place is not repeated
+
+    def test_plan_failure_is_silent(self):
+        from src import explain
+        scenes = [{"title": "A", "narration": "Hello world again."}]
+        with patch.object(explain, "gemini", side_effect=RuntimeError("down")):
+            self.assertEqual(explain.plan(scenes, "t"), 0)
