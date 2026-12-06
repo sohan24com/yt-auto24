@@ -428,14 +428,15 @@ PlayResY: 1080
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
 Style: Main,DejaVu Sans,62,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,1,2,120,120,90,1
 Style: Hook,DejaVu Sans,150,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,9,2,5,120,120,60,1
-Style: Chapter,DejaVu Sans,40,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,6,0,1,3,1,7,110,110,80,1
-Style: Place,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,2,0,3,12,0,9,90,90,60,1
-Style: Callout,DejaVu Sans,86,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,7,2,8,120,120,170,1
-Style: Chain,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,8,120,120,80,1
+Style: Chapter,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,10,0,7,60,60,110,1
+Style: Reveal,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,8,260,260,120,1
+Style: Place,DejaVu Sans,30,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,10,0,9,60,60,36,1
+Style: Callout,DejaVu Sans,66,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,6,2,8,120,120,290,1
+Style: Chain,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,2,8,120,120,400,1
 Style: Event,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,1,7,0,0,0,1
-Style: Scale,DejaVu Sans,46,&H0000D6FF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,4,90,90,0,1
-Style: Context,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HC0000000,&H80000000,1,0,0,0,100,100,0,0,3,16,0,4,90,90,0,1
-Style: Source,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H80000000,&H80000000,1,0,0,0,100,100,0,0,3,2,0,7,90,90,50,1
+Style: Scale,DejaVu Sans,48,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,2,4,90,90,0,1
+Style: Context,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,4,90,90,0,1
+Style: Source,DejaVu Sans,24,&H00FFFFFF,&H000000FF,&HA0000000,&H80000000,1,0,0,0,100,100,0,0,3,8,0,7,60,60,36,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
@@ -464,12 +465,17 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         visual_plan = sc.get("visual_plan") if isinstance(sc.get("visual_plan"), dict) else {}
         if reveal and visual_plan.get("animation"):
             # Restrained callouts are reserved for explicit, story-grounded reveals.
-            reveal = reveal.upper().replace("{", "(").replace("}", ")")
-            reveal_start = min(t0 + 1.0, t0 + max(0.2, d * 0.45))
-            reveal_end = min(t0 + d, reveal_start + 4.5)
-            if reveal_end > reveal_start:
-                lines.append(f"Dialogue: 2,{ass_time(reveal_start)},{ass_time(reveal_end)},Chapter,,0,0,0,,"
-                             "{\\fad(150,500)\\fscx92\\fscy92\\t(0,250,\\fscx100\\fscy100)}" + reveal)
+            reveal = _ass_safe(_wrap(reveal, 44))
+            if i == 0:
+                reveal_start = t0 + 5.2                      # after the hook title
+            elif d > 10:
+                reveal_start = t0 + 3.8                      # after the chapter label has gone
+            else:
+                reveal_start = t0 + max(0.2, d * 0.45)
+            reveal_end = min(t0 + d - 0.3, reveal_start + 4.5)
+            if reveal_end - reveal_start > 1.0:
+                lines.append(f"Dialogue: 2,{ass_time(reveal_start)},{ass_time(reveal_end)},Reveal,,0,0,0,,"
+                             "{\\fad(150,400)}" + reveal)
         t0 += d
     lines += explain_events(scenes, durs, hook_text)
     for start, end, label in (shot_labels or []):
