@@ -209,7 +209,7 @@ def upload_captions(video_id, srt_path, language="en", name="English"):
     """Attach an English caption track. Needs the youtube.force-ssl scope; failure is never fatal."""
     try:
         media = MediaFileUpload(str(srt_path), mimetype="application/octet-stream", resumable=False)
-        yt().captions().insert(
+        comments_api().captions().insert(      # this client asks for the youtube.force-ssl scope
             part="snippet",
             body={"snippet": {"videoId": video_id, "language": language, "name": name, "isDraft": False}},
             media_body=media).execute()

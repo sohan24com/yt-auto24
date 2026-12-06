@@ -449,6 +449,68 @@ def _commons_videos(q):
     return out
 
 
+def _commons_maps(q):
+    """Maps on Wikimedia Commons whose own title says 'map' (CC0 / public domain / CC BY only)."""
+    out = []
+    try:
+        d = _get("https://commons.wikimedia.org/w/api.php", UA,
+                 params={"action": "query", "generator": "search", "gsrnamespace": 6,
+                         "gsrsearch": f"{q} map", "gsrlimit": 12, "prop": "imageinfo",
+                         "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1920, "format": "json"})
+        for pg in (d.get("query") or {}).get("pages", {}).values():
+            ii = (pg.get("imageinfo") or [{}])[0]
+            title = pg.get("title", "").replace("File:", "")[:90]
+            if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 800:
+                continue
+            if not re.search(r"(?i)\bmaps?\b|\bkarte\b|\bcarte\b|\bmapa\b", title):
+                continue
+            md = ii.get("extmetadata", {})
+            lic = md.get("LicenseShortName", {}).get("value", "")
+            if not re.match(r"(?i)^(cc0|public domain|pd\b|cc by \d)", lic):
+                continue
+            artist = re.sub(r"<[^>]+>", "", html.unescape(md.get("Artist", {}).get("value", ""))).strip()[:60]
+            page = f"https://commons.wikimedia.org/wiki/{quote(pg.get('title', '').replace(' ', '_'))}"
+            out.append(("image", f"commonsmap-{pg['pageid']}", ii.get("thumburl") or ii["url"], "Wikimedia Commons",
+                        title + " map", {"license": lic, "license_url": _license_url(lic, md.get("LicenseUrl", {}).get("value", ""), page),
+                                         "license_status": "allowed_attribution" if lic.lower().startswith("cc by") else "allowed_public_domain",
+                                         "creator": artist, "asset_page": page}))
+    except Exception as exc:
+        print(f"commons map search failed ({type(exc).__name__})")
+    return out
+
+
+def _chronicling(q):
+    """Chronicling America newspaper pages (Library of Congress) published 1929 or earlier, i.e. public domain."""
+    years = [int(y) for y in re.findall(r"\b(1[789]\d\d)\b", str(q))]
+    year = min((y for y in years if y <= 1929), default=None)
+    if year is None:
+        return []
+    words = " ".join(w for w in re.findall(r"[A-Za-z]{4,}", re.sub(r"\b1[789]\d\d\b", " ", str(q)))[:5])
+    if not words:
+        return []
+    out = []
+    try:
+        d = _get("https://www.loc.gov/collections/chronicling-america/", UA,
+                 params={"q": words, "dates": f"{year}/{min(year + 1, 1929)}", "fo": "json", "c": 6})
+        for row in (d.get("results") or [])[:6]:
+            urls = [u for u in (row.get("image_url") or []) if str(u).lower().split("#")[0].endswith((".jpg", ".jpeg"))]
+            date = str(row.get("date") or "")[:4]
+            if not urls or not date.isdigit() or int(date) > 1929:
+                continue
+            url = str(urls[-1]).split("#")[0]
+            url = re.sub(r"/full/pct:[\d.]+/0/default\.jpg", "/full/pct:30/0/default.jpg", url)
+            title = str(row.get("title") or "")[:120]
+            out.append(("image", "chronam-" + hashlib.sha1(url.encode()).hexdigest()[:16], url,
+                        "Library of Congress - Chronicling America", f"{title} {date} newspaper " + str(row.get("description") or "")[:200],
+                        {"asset_page": str(row.get("url") or row.get("id") or ""),
+                         "license": "Public domain (US newspaper published " + date + ")",
+                         "license_url": "https://chroniclingamerica.loc.gov/about/",
+                         "license_status": "allowed_public_domain", "creator": title}))
+    except Exception as exc:
+        print(f"chronicling america search failed ({type(exc).__name__})")
+    return out
+
+
 def _smithsonian(q):
     """Smithsonian Open Access images marked CC0 (needs the free SMITHSONIAN_API_KEY; skipped without it)."""
     key = _key("SMITHSONIAN_API_KEY")
@@ -819,7 +881,12 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             a = _try(_loc_free_to_use(query), query, used, wd, 1)
             if a:
                 return a
-            for provider in (_commons_videos, _smithsonian, _europeana, _dvids):
+            providers = [_commons_videos, _smithsonian, _europeana, _dvids]
+            if re.search(r"\b(?:map|located|border|route|region|territory|path|across|spread)\b", str(beat), re.I):
+                providers.insert(0, _commons_maps)
+            if _historical_flag[0] or re.search(r"\b1[789]\d\d\b", query):
+                providers.append(_chronicling)
+            for provider in providers:
                 a = _try(provider(query), query, used, wd, 1)
                 if a:
                     return a
