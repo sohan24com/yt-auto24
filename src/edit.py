@@ -29,6 +29,28 @@ CATEGORY_STYLE = {
     "biography": {"color": "black", "fade_in": 0.45, "fade_out": 0.35, "grain": 5},
     "business": {"color": "black", "fade_in": 0.3, "fade_out": 0.25, "grain": 2},
 }
+CATEGORY_MOVES = {            # camera rhythm per topic type when the shot plan names no movement
+    "history": ["push_in", "hold", "drift_left", "push_in"],
+    "mystery": ["pull_out", "push_in", "hold", "push_in"],
+    "science": ["drift_right", "push_in", "drift_left", "hold"],
+    "technology": ["drift_right", "push_in", "drift_left", "hold"],
+    "space": ["push_in", "pull_out", "push_in", "hold"],
+    "nature": ["drift_left", "drift_right", "push_in", "pull_out"],
+    "natural": ["push_in", "drift_left", "pull_out", "push_in"],
+    "geography": ["drift_right", "drift_left", "push_in", "hold"],
+    "biography": ["push_in", "hold", "push_in", "pull_out"],
+    "business": ["push_in", "drift_right", "hold", "push_in"],
+}
+
+
+def moves_for(category):
+    c = str(category or "").lower()
+    for key, moves in CATEGORY_MOVES.items():
+        if key in c:
+            return moves
+    return ["push_in", "drift_left", "hold", "drift_right"]
+
+
 DEFAULT_STYLE = {"color": "black", "fade_in": 0.35, "fade_out": 0.25, "grain": 3}
 
 
@@ -381,7 +403,7 @@ def explain_events(scenes, durs, hook_text=""):
             end = t0 + d - 0.4
             if end - begin >= 2.0 * len(events):
                 lines += _timeline_lines(events, begin, end)
-        chain = ex.get("chain") or []
+        chain = [] if ex.get("flow") else (ex.get("chain") or [])
         if 2 <= len(chain) <= 4:
             begin = t0 + (5.4 if i == 0 else 3.9)
             end = t0 + d - 0.4
@@ -886,6 +908,24 @@ def _source_label(asset):
     return f"ILLUSTRATIVE • {source.upper()}" if source else "ILLUSTRATIVE"
 
 
+def flow_windows(scenes, durs):
+    """[(png, start, end, x, y)] - one PNG per stage of a cause -> effect diagram, shown in turn."""
+    out, t0 = [], 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        pngs = [p for p in (ex.get("flow") or []) if Path(p).is_file()]
+        if len(pngs) >= 2:
+            begin, end = t0 + (5.6 if i == 0 else 3.9), t0 + d - 0.4
+            if end - begin >= 2.0 * len(pngs):
+                from .diagram import size_for
+                x = (1920 - size_for(len(pngs))[0]) // 2
+                step = (end - begin) / len(pngs)
+                for k, png in enumerate(pngs):
+                    out.append((png, begin + step * k, end if k == len(pngs) - 1 else begin + step * (k + 1), x, 70))
+        t0 += d
+    return out
+
+
 def map_windows(scenes, durs):
     """[(png, start, end)] for location maps, one per scene that has one (never during the hook)."""
     out, t0 = [], 0.0
@@ -896,7 +936,7 @@ def map_windows(scenes, durs):
             start = max(t0 + 0.8, 5.6 if i == 0 else 0)
             end = min(t0 + d - 0.3, start + 7.0)
             if end - start >= 2.5:
-                out.append((str(png), start, end))
+                out.append((str(png), start, end, 1270, 150))
         t0 += d
     return out
 
@@ -924,7 +964,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                       "fade_out": st["fade_out"] if shot_i == len(plan) - 1 and scene_i < len(scenes) - 1 else 0.0}
                 render_shot(a, l, o, n, punch=clock < 10.0, post=fx,
                             emotion=scene.get("emotion", ""),
-                            movement=decision.get("movement", "push_in"),
+                            movement=decision.get("movement") or moves_for(category)[n % 4],
                             camera_movement=camera_movement)
             shots.append(o)
             shot_labels.append((clock, clock + l, _source_label(a)))
@@ -964,17 +1004,17 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
     if (cfg().get("video") or {}).get("burn_subtitles", True):
-        maps = map_windows(scenes, durs)[:6]
+        maps = (map_windows(scenes, durs)[:6] + flow_windows(scenes, durs))[:14]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
                 graph, last = [], "0:v"
-                for k, (png, a, b) in enumerate(maps):
-                    graph.append(f"[{k + 2}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.45:alpha=1,"
-                                 f"fade=t=out:st={b - 0.45:.2f}:d=0.4:alpha=1[m{k}]")
-                    graph.append(f"[{last}][m{k}]overlay=1270:150:enable='between(t,{a:.2f},{b:.2f})'[v{k}]")
+                for k, (png, a, b, ox, oy) in enumerate(maps):
+                    graph.append(f"[{k + 2}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.3:alpha=1,"
+                                 f"fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1[m{k}]")
+                    graph.append(f"[{last}][m{k}]overlay={ox}:{oy}:enable='between(t,{a:.2f},{b:.2f})'[v{k}]")
                     last = f"v{k}"
                 graph.append(f"[{last}]subtitles=subs.ass[vout]")
-                inputs = [x for png, a, b in maps for x in ("-loop", "1", "-i", png)]
+                inputs = [x for png, *_ in maps for x in ("-loop", "1", "-i", png)]
                 cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", *inputs,
                        "-filter_complex", ";".join(graph), "-map", "[vout]", "-map", "1:a"] + tail
                 run(cmd, cwd=wd)

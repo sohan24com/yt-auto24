@@ -13,6 +13,7 @@ import re
 from .common import cfg, gemini
 
 PLACE_MAX, DATE_MAX, CALLOUT_MAX, STEP_MAX = 40, 24, 28, 26
+CUE_RE = re.compile(r"\b(before|after|then|now|today|used to|once|later|earlier)\b", re.I)
 EVENT_LABEL_MAX = 22
 
 # Well-known reference sizes (kind -> [(value, name)]). The model only extracts the number from the
@@ -113,6 +114,12 @@ def sanitize(raw, narration, corpus):
             events.append({"date": date, "label": label})
     if len(events) >= 2:
         out["timeline"] = events
+    cmp_ = raw.get("compare")
+    if isinstance(cmp_, dict) and CUE_RE.search(str(narration)):
+        left, right = _text(cmp_.get("left"))[:16], _text(cmp_.get("right"))[:16]
+        low = str(narration).lower()
+        if left and right and left.lower() != right.lower() and left.lower() in low and right.lower() in low:
+            out["compare"] = {"left": left, "right": right}
     ctx = raw.get("context")
     if isinstance(ctx, dict):
         title, text = _text(ctx.get("title"))[:18], _text(ctx.get("text"))[:120]
@@ -148,6 +155,8 @@ def plan(scenes, topic=""):
             "scale ({value: the measurement copied EXACTLY from the narration, number: its numeric value, "
             "kind: one of distance_km/height_m/speed_kmh/area_km2/mass_t}, only for one striking measurement; do NOT "
             "write any comparison yourself), "
+            "compare ({left, right: two short labels such as '1919' and 'Today' ONLY when the narration itself contrasts the "
+            "situation before and after an event; copy the words from the narration}, at most 1 scene), "
             "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
             "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
             "Be generous but truthful: give a chain for at least 4 scenes that explain why/how, a timeline for every scene "
@@ -155,7 +164,7 @@ def plan(scenes, topic=""):
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null}]}\n'
+            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result

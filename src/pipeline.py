@@ -2,7 +2,7 @@
 -> quality gate -> thumbnails -> Drive -> YouTube -> Short -> memory."""
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, traceback
 from pathlib import Path
-from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS
+from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
@@ -585,6 +585,7 @@ def build_once(wd, validation_feedback=None):
     all_assets = [a for sc in assets for a in sc]
     reuse = sum(a["reused"] for a in all_assets) / len(all_assets)
     script["_asset_manifest"] = manifest_rows(all_assets)
+    REPORT.write(scenes, assets, wd)
 
     final = Path(wd) / "final.mp4"
     audio_ready = (final.is_file() and (wd / "audio_report.json").is_file()
@@ -600,6 +601,9 @@ def build_once(wd, validation_feedback=None):
     else:
         EX.plan(scenes, topic)
         MAPS.attach(scenes, wd)
+        DIAG.attach(scenes, wd)
+        if (cfg().get("before_after") or {}).get("enabled", True):
+            SPLIT.apply(scenes, assets, wd)
         marks = cfg().get("focus") or {}
         if marks.get("enabled", True) and int(marks.get("max_marks", 6)) > 0:
             FOCUS.plan(flat, [beats_[si][bi] for si, bi in positions],
@@ -963,7 +967,15 @@ def main():
             try:                                               # English subtitles (CC); never blocks publishing
                 srt = CAP.build_srt(scenes, durs, V.word_times(wd, scenes), Path(wd) / "captions_en.srt")
                 if srt:
-                    Y.upload_captions(vid, srt)
+                    english_ok = Y.upload_captions(vid, srt)
+                    langs = list((c.get("captions") or {}).get("languages") or [])[:int((c.get("captions") or {}).get("max_tracks", 2))]
+                    if english_ok and langs:
+                        cues = CAP.cue_list(scenes, durs, V.word_times(wd, scenes))
+                        tracks = CAP.translate_cues(cues, langs, lambda prompt: S.gemini(prompt, temperature=0.2, tries=2, total_timeout=120))
+                        for code, texts in tracks.items():
+                            path = CAP.write_srt(cues, texts, Path(wd) / f"captions_{code}.srt")
+                            Y.upload_captions(vid, path, language=code, name=CAP.LANGUAGE_NAMES.get(code, code))
+                        print(f"subtitle tracks: en + {', '.join(tracks) or 'none'}")
             except Exception as exc:
                 print(f"captions skipped ({type(exc).__name__})")
         rec["video_id"] = vid

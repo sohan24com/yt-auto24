@@ -1,4 +1,5 @@
 """English subtitle (SRT) file built from the narration and its measured word timings."""
+import json
 import re
 from pathlib import Path
 
@@ -37,6 +38,55 @@ def _wrap(text):
     mid = len(text) // 2
     cut = min((i for i, ch in enumerate(text) if ch == " "), key=lambda i: abs(i - mid), default=None)
     return text if cut is None else text[:cut] + "\n" + text[cut + 1:]
+
+
+def cue_list(scenes, durs, word_times):
+    rows, offset = [], 0.0
+    for i, scene in enumerate(scenes):
+        words = re.sub(r"[*_#`]", "", scene.get("narration", "")).split()
+        times = word_times[i] if i < len(word_times) else None
+        rows += _cues(words, times, offset, float(durs[i]))
+        offset += float(durs[i])
+    return rows
+
+
+LANGUAGE_NAMES = {"bn": "Bangla", "hi": "Hindi", "es": "Spanish", "ar": "Arabic", "pt": "Portuguese", "fr": "French",
+                  "de": "German", "id": "Indonesian", "ru": "Russian", "ja": "Japanese", "tr": "Turkish", "ur": "Urdu"}
+
+
+def translate_cues(cues, languages, ask, chunk=70):
+    """{language: [translated text per cue]} - a language is dropped unless every cue came back."""
+    result = {}
+    texts = [c[2] for c in cues]
+    for code in languages:
+        name = LANGUAGE_NAMES.get(code, code)
+        out = []
+        for start in range(0, len(texts), chunk):
+            part = texts[start:start + chunk]
+            prompt = (f"Translate these {len(part)} English subtitle lines into natural, easy {name} for a documentary. "
+                      "Keep each line short, keep names, numbers and dates exactly, add no facts. "
+                      f"Return ONLY JSON: {{\"lines\": [exactly {len(part)} strings in the same order]}}\n"
+                      + json.dumps(part, ensure_ascii=False))
+            try:
+                lines = ask(prompt).get("lines")
+            except Exception:
+                lines = None
+            if not isinstance(lines, list) or len(lines) != len(part) or not all(isinstance(x, str) and x.strip() for x in lines):
+                out = None
+                break
+            out += [x.strip() for x in lines]
+        if out and len(out) == len(texts):
+            result[code] = out
+    return result
+
+
+def write_srt(cues, texts, path):
+    out = []
+    for n, ((a, b, _), text) in enumerate(zip(cues, texts), 1):
+        b = max(b, a + 0.4)
+        out.append(f"{n}\n{_stamp(a)} --> {_stamp(b)}\n{_wrap(text)}\n")
+    Path(path).write_text("\n".join(out), encoding="utf-8")
+    return Path(path)
 
 
 def build_srt(scenes, durs, word_times, path):

@@ -932,3 +932,132 @@ class MapAndContextTests(unittest.TestCase):
             p = focus.mark_png((600, 300, 900, 600), "ring", Path(td) / "m.png", label="the tank")
             from PIL import Image
             self.assertEqual(Image.open(p).size, (1920, 1080))
+
+
+class SubtitleTracksTests(unittest.TestCase):
+    def test_translation_keeps_every_cue_or_drops_the_language(self):
+        from src import captions
+        cues = [(0.0, 2.0, "Hello there."), (2.0, 4.0, "It burst in 1919.")]
+
+        def ask(prompt):
+            if "Bangla" in prompt:
+                return {"lines": ["নমস্কার।", "১৯১৯ সালে ফাটে।"]}
+            return {"lines": ["only one"]}                      # wrong length -> Hindi dropped
+        out = captions.translate_cues(cues, ["bn", "hi"], ask)
+        self.assertEqual(list(out), ["bn"])
+        with tempfile.TemporaryDirectory() as td:
+            p = captions.write_srt(cues, out["bn"], Path(td) / "bn.srt")
+            self.assertIn("00:00:02,000 --> 00:00:04,000", p.read_text(encoding="utf-8"))
+
+    def test_translation_errors_are_silent(self):
+        from src import captions
+
+        def boom(prompt):
+            raise RuntimeError("down")
+        self.assertEqual(captions.translate_cues([(0, 1, "x")], ["bn"], boom), {})
+
+    def test_caption_upload_uses_the_force_ssl_client(self):
+        from src import youtube
+        calls = []
+
+        class Caps:
+            def insert(self, **kw):
+                calls.append(kw["body"]["snippet"]["language"])
+
+                class R:
+                    def execute(self_inner): return {}
+                return R()
+
+        class Api:
+            def captions(self): return Caps()
+        with tempfile.TemporaryDirectory() as td, patch.object(youtube, "comments_api", return_value=Api()), \
+                patch.object(youtube, "MediaFileUpload"):
+            p = Path(td) / "a.srt"
+            p.write_text("1\n")
+            self.assertTrue(youtube.upload_captions("vid", p, language="bn", name="Bangla"))
+        self.assertEqual(calls, ["bn"])
+
+
+class NewSourcesTests(unittest.TestCase):
+    def test_chronicling_only_before_1930_and_with_a_jpg(self):
+        from src import footage
+        body = {"results": [
+            {"title": "The Boston Globe", "date": "1919-01-16", "image_url": ["https://x/a/full/pct:6.25/0/default.jpg"],
+             "url": "https://www.loc.gov/item/1/"},
+            {"title": "Late paper", "date": "1951-01-16", "image_url": ["https://x/b.jpg"], "url": "u"},
+            {"title": "No image", "date": "1919-02-01", "image_url": [], "url": "u"}]}
+        with patch.object(footage, "_get", return_value=body) as g:
+            out = footage._chronicling("Boston molasses tank 1919")
+            self.assertEqual(len(out), 1)
+            self.assertIn("pct:30", out[0][2])
+            self.assertEqual(out[0][5]["license_status"], "allowed_public_domain")
+            self.assertEqual(g.call_args.kwargs["params"]["dates"], "1919/1920")
+        with patch.object(footage, "_get", return_value=body):
+            self.assertEqual(footage._chronicling("Boston molasses tank 1950"), [])   # no pre-1930 year
+            self.assertEqual(footage._chronicling("modern tank"), [])
+
+    def test_commons_maps_need_map_in_title_and_safe_licence(self):
+        from src import footage
+        def page(i, title, lic, w=1600):
+            return {"pageid": i, "title": "File:" + title, "imageinfo": [{"mime": "image/png", "width": w, "url": "https://u/%d.png" % i,
+                    "extmetadata": {"LicenseShortName": {"value": lic}, "Artist": {"value": "A"}}}]}
+        body = {"query": {"pages": {"1": page(1, "Boston map 1919.png", "Public domain"),
+                                    "2": page(2, "Boston harbour.png", "Public domain"),
+                                    "3": page(3, "Boston map.png", "CC BY-SA 4.0"),
+                                    "4": page(4, "Boston map small.png", "CC0", w=300)}}}
+        with patch.object(footage, "_get", return_value=body):
+            out = footage._commons_maps("Boston")
+        self.assertEqual([o[1] for o in out], ["commonsmap-1"])
+
+
+class FlowSplitReportTests(unittest.TestCase):
+    def test_flow_png_sizes_and_attach(self):
+        from src import diagram
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            scenes = [{"explain": {"chain": ["Warm air", "Storm", "Tornado"]}}, {"explain": {"chain": ["x"]}}, {}]
+            self.assertEqual(diagram.attach(scenes, td), 1)
+            files = scenes[0]["explain"]["flow"]
+            self.assertEqual(len(files), 3)
+            self.assertEqual({Image.open(f).size for f in files}, {diagram.size_for(3)})
+
+    def test_flow_replaces_text_chain_and_windows_are_timed(self):
+        from src import diagram, edit
+        with tempfile.TemporaryDirectory() as td:
+            sc = [{"narration": "a b c d. " * 10, "explain": {"chain": ["Warm air", "Storm", "Tornado"]}}] * 2
+            diagram.attach(sc, td)
+            self.assertFalse(any(",Chain," in l for l in edit.explain_events(sc, [40.0, 40.0])))
+            wins = edit.flow_windows(sc, [40.0, 40.0])
+            self.assertEqual(len(wins), 6)
+            self.assertTrue(all(b > a for _, a, b, _, _ in wins))
+
+    def test_split_screen_needs_two_distinct_real_images(self):
+        from src import split
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            pa, pb = Path(td) / "a.jpg", Path(td) / "b.jpg"
+            Image.new("RGB", (1600, 1200), (200, 80, 60)).save(pa)
+            Image.new("RGB", (1200, 1200), (60, 80, 200)).save(pb)
+            scenes = [{"explain": {"compare": {"left": "1919", "right": "Today"}}}]
+            good = [[{"kind": "image", "path": pa}, {"kind": "image", "path": pb, "source": "S"}]]
+            self.assertEqual(split.apply(scenes, good, td), 1)
+            self.assertTrue(good[0][1].get("is_split"))
+            self.assertEqual(Image.open(good[0][1]["path"]).size, (1920, 1080))
+            illu = [[{"kind": "image", "path": pa, "is_illustration": True}, {"kind": "image", "path": pb}]]
+            self.assertEqual(split.apply(scenes, illu, td), 0)
+
+    def test_compare_must_be_in_the_narration(self):
+        from src import explain
+        n = "Before 1919 the street was quiet. Today a plaque marks the place."
+        ok = explain.sanitize({"compare": {"left": "1919", "right": "Today"}}, n, n)
+        self.assertIn("compare", ok)
+        self.assertNotIn("compare", explain.sanitize({"compare": {"left": "1950", "right": "Today"}}, n, n))
+        self.assertNotIn("compare", explain.sanitize({"compare": {"left": "1919", "right": "Today"}}, "A quiet street.", "x"))
+
+    def test_report_flags_weak_scenes_and_category_moves(self):
+        from src import report, edit
+        rows = report.build([{"evidence_ids": ["a"]}, {}], [[{"is_context_fallback": True}], [{"is_illustration": True}]])
+        self.assertTrue(rows[0]["warnings"] and rows[1]["warnings"])
+        self.assertIn("graphic card", rows[0]["warnings"][0])
+        self.assertEqual(len(edit.moves_for("history")), 4)
+        self.assertEqual(edit.moves_for("")[0], "push_in")
