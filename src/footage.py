@@ -603,6 +603,122 @@ def _europeana(q):
     return out
 
 
+def _openverse(q):
+    """Openverse (keyless, anonymous): images licensed CC0, public domain mark or CC BY only; never scraped."""
+    out = []
+    try:
+        d = _get("https://api.openverse.org/v1/images/", UA,
+                 params={"q": q, "license": "cc0,pdm,by", "page_size": 12, "mature": "false"})
+        for row in (d.get("results") or [])[:12]:
+            lic = str(row.get("license") or "").lower()
+            url = row.get("url")
+            if lic not in ("cc0", "pdm", "by") or not url or int(row.get("width") or 0) < 1000:
+                continue
+            title = str(row.get("title") or "")[:120]
+            tags = " ".join(str(t.get("name", "")) for t in (row.get("tags") or [])[:8] if isinstance(t, dict))
+            out.append(("image", "ov-" + str(row.get("id", hashlib.sha1(url.encode()).hexdigest()[:16])), url,
+                        "Openverse / " + str(row.get("source") or row.get("provider") or "")[:30], f"{title} {tags}", {
+                "license": f"{lic.upper()} (Openverse)", "license_url": row.get("license_url") or "",
+                "license_status": "allowed_attribution" if lic == "by" else "allowed_public_domain",
+                "creator": str(row.get("creator") or "")[:60],
+                "asset_page": row.get("foreign_landing_url") or url}))
+    except Exception as exc:
+        print(f"openverse search failed ({type(exc).__name__})")
+    return out
+
+
+def _pd_meta(source, title, creator, page, uid, url, text, license_name, license_url):
+    return ("image", uid, url, source, text or title, {
+        "license": license_name, "license_url": license_url, "license_status": "allowed_public_domain",
+        "creator": str(creator or "")[:60], "asset_page": page or url})
+
+
+def _met(q):
+    """Metropolitan Museum Open Access (keyless, CC0): only objects flagged public domain."""
+    out = []
+    try:
+        d = _get("https://collectionapi.metmuseum.org/public/collection/v1/search", UA,
+                 params={"q": q, "hasImages": "true", "isPublicDomain": "true"})
+        for oid in (d.get("objectIDs") or [])[:4]:
+            o = _get(f"https://collectionapi.metmuseum.org/public/collection/v1/objects/{int(oid)}", UA)
+            if not o.get("isPublicDomain") or not o.get("primaryImage"):
+                continue
+            title = str(o.get("title") or "")[:120]
+            out.append(_pd_meta("Metropolitan Museum of Art", title, o.get("artistDisplayName"),
+                                o.get("objectURL"), f"met-{int(oid)}", o["primaryImage"],
+                                f"{title} {o.get('culture', '')} {o.get('period', '')} {o.get('objectName', '')}",
+                                "CC0 (Met Open Access)", "https://creativecommons.org/publicdomain/zero/1.0/"))
+    except Exception as exc:
+        print(f"met museum search failed ({type(exc).__name__})")
+    return out
+
+
+def _artic(q):
+    """Art Institute of Chicago (keyless): public-domain artworks only, served over IIIF."""
+    out = []
+    try:
+        d = _get("https://api.artic.edu/api/v1/artworks/search", UA,
+                 params={"q": q, "query[term][is_public_domain]": "true", "limit": 8,
+                         "fields": "id,title,image_id,artist_display,place_of_origin,subject_titles"})
+        for row in d.get("data") or []:
+            if not row.get("image_id"):
+                continue
+            title = str(row.get("title") or "")[:120]
+            out.append(_pd_meta("Art Institute of Chicago", title, row.get("artist_display"),
+                                f"https://www.artic.edu/artworks/{row.get('id')}", f"artic-{row.get('id')}",
+                                f"https://www.artic.edu/iiif/2/{row['image_id']}/full/1200,/0/default.jpg",
+                                f"{title} {row.get('place_of_origin') or ''} {' '.join(row.get('subject_titles') or [])}",
+                                "CC0 (Art Institute of Chicago public domain)",
+                                "https://creativecommons.org/publicdomain/zero/1.0/"))
+    except Exception as exc:
+        print(f"art institute search failed ({type(exc).__name__})")
+    return out
+
+
+def _cleveland(q):
+    """Cleveland Museum of Art Open Access (keyless, CC0 filter)."""
+    out = []
+    try:
+        d = _get("https://openaccess-api.clevelandart.org/api/artworks/", UA,
+                 params={"q": q, "cc0": 1, "has_image": 1, "limit": 8})
+        for row in d.get("data") or []:
+            url = ((row.get("images") or {}).get("web") or {}).get("url")
+            if not url or str(row.get("share_license_status")) != "CC0":
+                continue
+            title = str(row.get("title") or "")[:120]
+            creators = ", ".join(str(c.get("description", "")) for c in row.get("creators") or [] if isinstance(c, dict))
+            out.append(_pd_meta("Cleveland Museum of Art", title, creators, row.get("url"),
+                                f"cma-{row.get('id')}", url, f"{title} {row.get('culture') or ''} {row.get('type') or ''}",
+                                "CC0 (Cleveland Museum of Art Open Access)",
+                                "https://creativecommons.org/publicdomain/zero/1.0/"))
+    except Exception as exc:
+        print(f"cleveland museum search failed ({type(exc).__name__})")
+    return out
+
+
+def _wellcome(q):
+    """Wellcome Collection (keyless): images with public-domain mark or CC0 only (history of science and medicine)."""
+    out = []
+    try:
+        d = _get("https://api.wellcomecollection.org/catalogue/v2/images", UA,
+                 params={"query": q, "locations.license": "pdm,cc0", "pageSize": 8})
+        for row in d.get("results") or []:
+            loc = next((l for l in (row.get("locations") or []) if l.get("url")), None)
+            lic = str(((loc or {}).get("license") or {}).get("id") or "").lower()
+            if not loc or lic not in ("pdm", "cc-0", "cc0"):
+                continue
+            url = str(loc["url"])
+            if url.endswith("/info.json"):
+                url = url[:-len("info.json")] + "full/1200,/0/default.jpg"
+            title = str((row.get("source") or {}).get("title") or "")[:120]
+            out.append(_pd_meta("Wellcome Collection", title, "", f"https://wellcomecollection.org/works/{(row.get('source') or {}).get('id', '')}",
+                                f"wellcome-{row.get('id')}", url, title,
+                                "Public domain (Wellcome Collection)", "https://creativecommons.org/publicdomain/mark/1.0/"))
+    except Exception as exc:
+        print(f"wellcome search failed ({type(exc).__name__})")
+    return out
+
+
 def _try(cands, q, used, wd, min_score, strict=True):
     # Strict searches require two shared words for specific multi-word queries.
     # The later non-strict pass accepts one, only to avoid a text card.
@@ -881,11 +997,12 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             a = _try(_loc_free_to_use(query), query, used, wd, 1)
             if a:
                 return a
-            providers = [_commons_videos, _smithsonian, _europeana, _dvids]
+            providers = [_commons_videos, _smithsonian, _europeana, _dvids, _openverse]
             if re.search(r"\b(?:map|located|border|route|region|territory|path|across|spread)\b", str(beat), re.I):
                 providers.insert(0, _commons_maps)
             if _historical_flag[0] or re.search(r"\b1[789]\d\d\b", query):
                 providers.append(_chronicling)
+            providers += [_wellcome, _met, _artic, _cleveland]
             for provider in providers:
                 a = _try(provider(query), query, used, wd, 1)
                 if a:
