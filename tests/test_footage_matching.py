@@ -1153,10 +1153,8 @@ class OverlayCapTests(unittest.TestCase):
 
 
 class SourceLabelTests(unittest.TestCase):
-    def test_real_footage_has_no_on_screen_tag_but_generated_images_do(self):
+    def test_no_on_screen_source_tags_at_all(self):
         from src import edit
-        for src in ("Wikimedia Commons", "Internet Archive", "NASA", "Openverse / flickr", "Met Museum", "Pexels"):
+        for src in ("Wikimedia Commons", "Internet Archive", "NASA", "Generated illustrations",
+                    "Generated context card", "Generated timeline", ""):
             self.assertEqual(edit._source_label({"source": src}), "")
-        self.assertEqual(edit._source_label({"source": "Generated illustrations"}), "ILLUSTRATIVE • GENERATED ILLUSTRATIONS")
-        self.assertEqual(edit._source_label({"source": "Generated context card"}), "ILLUSTRATIVE • CONTEXT")
-        self.assertTrue(edit._source_label({"source": "Generated timeline"}).startswith("TIMELINE"))

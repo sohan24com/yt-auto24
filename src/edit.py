@@ -932,18 +932,11 @@ def mix_audio(voice, music, whoosh, impact, starts, total, out, ambience=None, r
 
 
 def _source_label(asset):
-    """On-screen tag only where the viewer must be told the picture is not a real photo or clip.
+    """No on-screen source or "illustrative" tags: the picture stays clean.
 
-    Real footage (Wikimedia, archives, NASA, museums, stock...) carries no on-screen tag; its credit stays in
-    the video description.
+    Credits and the AI-illustration disclosure are in the video description, and YouTube's synthetic-media
+    flag is controlled by `synthetic_disclosure` in config.yaml.
     """
-    source = str(asset.get("source", ""))
-    if "timeline" in source.lower():
-        return "TIMELINE • DATES FROM NARRATION"
-    if "Generated context" in source:
-        return "ILLUSTRATIVE • CONTEXT"
-    if source.startswith("Generated"):
-        return f"ILLUSTRATIVE • {source.upper()}"
     return ""
 
 
