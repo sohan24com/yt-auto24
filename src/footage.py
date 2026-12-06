@@ -719,6 +719,45 @@ def _wellcome(q):
     return out
 
 
+def _rijks_follow(uri, field):
+    """Resolve one Rijksmuseum Linked Art URI and return the first id under `field` (host swapped to data.*)."""
+    rec = _get(str(uri).replace("id.rijksmuseum.nl", "data.rijksmuseum.nl"), UA, params={"_profile": "la-framed"})
+    items = rec.get(field) or []
+    first = items[0] if items else None
+    return (first.get("id") if isinstance(first, dict) else None), rec
+
+
+def _rijksmuseum(q):
+    """Rijksmuseum (keyless, public-domain collection data): object -> VisualItem -> DigitalObject -> IIIF image.
+
+    The chain exposes no per-image licence field; the museum publishes its open data under CC0 / public domain
+    (data.rijksmuseum.nl/policy), so that is what is recorded. Title search only, at most 3 objects, never raises.
+    """
+    words = " ".join(sorted(_words(q))[:2])
+    if not words:
+        return []
+    out = []
+    try:
+        d = _get("https://data.rijksmuseum.nl/search/collection", UA, params={"title": words, "imageAvailable": "true"})
+        for item in (d.get("orderedItems") or [])[:3]:
+            oid = str(item.get("id") or "")
+            visual, rec = _rijks_follow(oid, "shows")
+            digital, _ = _rijks_follow(visual, "digitally_shown_by") if visual else (None, {})
+            access, _ = _rijks_follow(digital, "access_point") if digital else (None, {})
+            if not access or "iiif.micr.io/" not in access:
+                continue
+            ident = access.split("iiif.micr.io/")[1].split("/")[0]
+            title = next((str(n.get("content")) for n in rec.get("identified_by") or []
+                          if isinstance(n, dict) and n.get("type") == "Name" and n.get("content")), words)[:120]
+            out.append(_pd_meta("Rijksmuseum", title, "", oid.replace("id.rijksmuseum.nl", "data.rijksmuseum.nl"),
+                                "rijks-" + oid.rstrip("/").split("/")[-1], f"https://iiif.micr.io/{ident}/full/max/0/default.jpg",
+                                f"{title} {words}", "CC0 / public domain (Rijksmuseum open data)",
+                                "https://data.rijksmuseum.nl/policy/"))
+    except Exception as exc:
+        print(f"rijksmuseum search failed ({type(exc).__name__})")
+    return out
+
+
 def _try(cands, q, used, wd, min_score, strict=True):
     # Strict searches require two shared words for specific multi-word queries.
     # The later non-strict pass accepts one, only to avoid a text card.
@@ -1002,7 +1041,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                 providers.insert(0, _commons_maps)
             if _historical_flag[0] or re.search(r"\b1[789]\d\d\b", query):
                 providers.append(_chronicling)
-            providers += [_wellcome, _met, _artic, _cleveland]
+            providers += [_wellcome, _met, _artic, _cleveland, _rijksmuseum]
             for provider in providers:
                 a = _try(provider(query), query, used, wd, 1)
                 if a:

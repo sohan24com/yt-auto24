@@ -1108,3 +1108,28 @@ class KeylessSourcesTests(unittest.TestCase):
         with patch.object(footage, "_get", side_effect=RuntimeError("x")):
             for fn in (footage._openverse, footage._met, footage._artic, footage._cleveland, footage._wellcome):
                 self.assertEqual(fn("q"), [])
+
+
+class RijksmuseumTests(unittest.TestCase):
+    def test_chain_to_iiif_image_and_failures_are_silent(self):
+        from src import footage
+        def fake(url, headers=None, **kw):
+            if "search/collection" in url:
+                return {"orderedItems": [{"id": "https://id.rijksmuseum.nl/200107928"}]}
+            if url.endswith("/200107928"):
+                return {"shows": [{"id": "https://id.rijksmuseum.nl/202107928"}],
+                        "identified_by": [{"type": "Name", "content": "Night Watch"}]}
+            if url.endswith("/202107928"):
+                return {"digitally_shown_by": [{"id": "https://id.rijksmuseum.nl/5007"}]}
+            if url.endswith("/5007"):
+                return {"access_point": [{"id": "https://iiif.micr.io/PJEZO/full/max/0/default.jpg"}]}
+            return {}
+        with patch.object(footage, "_get", side_effect=fake):
+            out = footage._rijksmuseum("night watch painting")
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][2], "https://iiif.micr.io/PJEZO/full/max/0/default.jpg")
+        self.assertEqual(out[0][5]["license_status"], "allowed_public_domain")
+        with patch.object(footage, "_get", return_value={}):
+            self.assertEqual(footage._rijksmuseum("night watch"), [])
+        with patch.object(footage, "_get", side_effect=RuntimeError("x")):
+            self.assertEqual(footage._rijksmuseum("night watch"), [])
