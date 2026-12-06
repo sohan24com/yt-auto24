@@ -2252,7 +2252,11 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 6
+  }
+ },
  "localized": [
   "ar",
   "bn",
@@ -2267,6 +2271,6 @@
  ],
  "short_scene": "The Missing Chronometer",
  "latest": {
-  "public_views": 3
+  "public_views": 6
  }
 }

@@ -1451,6 +1451,12 @@
    "averageViewPercentage": 34.86,
    "averageViewDuration": 201,
    "public_views": 3
+  },
+  "7d": {
+   "views": 3,
+   "averageViewPercentage": 34.86,
+   "averageViewDuration": 201,
+   "public_views": 3
   }
  },
  "short_scene": "Identifying Carl Webb",
@@ -1463,5 +1469,6 @@
  "active_thumbnail_drive_id": "1okNbWKSJ2xBg_2ThO2778CXXvVw3Og8K",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "clean_frame",
- "active_thumbnail_heuristic_score": 77
+ "active_thumbnail_heuristic_score": 77,
+ "drop": null
 }
