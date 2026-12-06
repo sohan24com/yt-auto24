@@ -418,6 +418,37 @@ def explain_events(scenes, durs, hook_text=""):
     return lines
 
 
+CAPPED_STYLES = ("Callout", "Scale", "Reveal", "Chain", "Context", "Chapter")   # highest priority first
+MAX_CONCURRENT_OVERLAYS = 2
+
+
+def _parse_ass_time(text):
+    h, m, sec = text.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def cap_overlays(lines, limit=MAX_CONCURRENT_OVERLAYS):
+    """Never show more than `limit` explainer texts at once: lower-priority ones that would crowd the frame are dropped."""
+    parsed = {}
+    for idx, line in enumerate(lines):
+        parts = line.split(",", 9)
+        if line.startswith("Dialogue:") and len(parts) > 9 and parts[3] in CAPPED_STYLES:
+            try:
+                parsed[idx] = (CAPPED_STYLES.index(parts[3]), _parse_ass_time(parts[1]), _parse_ass_time(parts[2]))
+            except ValueError:
+                pass
+    kept = []
+    for idx in sorted(parsed, key=lambda i: (parsed[i][0], parsed[i][1])):
+        _, a, b = parsed[idx]
+        points = [a] + [x for _, x, _ in (parsed[k] for k in kept) if a <= x < b]
+        if all(sum(1 for k in kept if parsed[k][1] <= t < parsed[k][2]) < limit for t in points):
+            kept.append(idx)
+    dropped = set(parsed) - set(kept)
+    if dropped:
+        print(f"overlay cap: dropped {len(dropped)} of {len(parsed)} explainer texts to keep the frame uncluttered")
+    return [l for i, l in enumerate(lines) if i not in dropped]
+
+
 def make_ass(scenes, durs, path, hook_text="", shot_labels=None):
     head = """[Script Info]
 ScriptType: v4.00+
@@ -482,6 +513,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         safe = str(label).replace("{", "(").replace("}", ")")
         if safe:
             lines.append(f"Dialogue: 2,{ass_time(start)},{ass_time(end)},Source,,0,0,0,,{safe}")
+    lines = cap_overlays(lines)
     Path(path).write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
 
 

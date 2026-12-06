@@ -1133,3 +1133,20 @@ class RijksmuseumTests(unittest.TestCase):
             self.assertEqual(footage._rijksmuseum("night watch"), [])
         with patch.object(footage, "_get", side_effect=RuntimeError("x")):
             self.assertEqual(footage._rijksmuseum("night watch"), [])
+
+
+class OverlayCapTests(unittest.TestCase):
+    def test_at_most_two_explainer_texts_at_once_by_priority(self):
+        from src import edit
+        def d(style, a, b):
+            return f"Dialogue: 2,0:00:{a:05.2f},0:00:{b:05.2f},{style},,0,0,0,,x"
+        lines = [d("Context", 1, 8), d("Reveal", 1, 8), d("Callout", 2, 5), d("Chain", 3, 6),
+                 "Dialogue: 0,0:00:00.00,0:00:09.00,Main,,0,0,0,,sub", d("Chapter", 9, 12)]
+        out = edit.cap_overlays(lines)
+        styles = [l.split(",")[3] for l in out]
+        self.assertIn("Main", styles)                       # subtitles are never touched
+        self.assertIn("Callout", styles)                    # highest priority survives
+        self.assertIn("Reveal", styles)
+        self.assertNotIn("Chain", styles)
+        self.assertNotIn("Context", styles)
+        self.assertIn("Chapter", styles)                    # later, no clash
