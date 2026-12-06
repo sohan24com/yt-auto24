@@ -105,7 +105,7 @@ footage:
 
 focus:
   enabled: true        # zoom / ring / arrow on a few real photos (needs GEMINI_VISION_KEY)
-  max_marks: 6
+  max_marks: 10
 
 captions:
   languages: [bn, hi]    # extra subtitle tracks uploaded to YouTube (each upload costs 400 API quota units)

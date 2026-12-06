@@ -1261,3 +1261,30 @@ class ChartAndIconTests(unittest.TestCase):
             self.assertEqual(len(heights), 2)
             edit.make_ass(scenes, [6.0, 6.0], p)
             self.assertNotIn("PEOPLE KILLED", p.read_text(encoding="utf-8"))
+
+
+class RouteMapTests(unittest.TestCase):
+    NARR = "The flood travelled from Johnstown toward Pittsburgh and on to Philadelphia."
+
+    def test_route_must_name_two_spoken_places(self):
+        from src import explain
+        ok = explain.sanitize({"route": {"from": "Pittsburgh", "to": "Philadelphia"}}, self.NARR, self.NARR)
+        self.assertEqual(ok["route"], {"from": "Pittsburgh", "to": "Philadelphia"})
+        self.assertNotIn("route", explain.sanitize({"route": {"from": "Pittsburgh", "to": "Paris"}}, self.NARR, self.NARR))
+        self.assertNotIn("route", explain.sanitize({"route": {"from": "Pittsburgh", "to": "pittsburgh"}}, self.NARR, self.NARR))
+
+    def test_distance_direction_and_attach_make_a_route_map(self):
+        from src import mapview
+        import tempfile
+        a, b = mapview.resolve("Pittsburgh"), mapview.resolve("Philadelphia")
+        self.assertTrue(a and b)
+        self.assertAlmostEqual(mapview.distance_km(a, b), 410, delta=25)
+        self.assertEqual(mapview.compass(a, b), "east")
+        with tempfile.TemporaryDirectory() as td:
+            scenes = [{"explain": {"route": {"from": "Pittsburgh", "to": "Philadelphia"}}},
+                      {"explain": {"route": {"from": "Pittsburgh", "to": "Atlantis City"}, "place": "Pittsburgh"}}]
+            made = mapview.attach(scenes, td)
+            self.assertEqual(made, 2)
+            self.assertTrue(Path(scenes[0]["explain"]["map_png"]).is_file())
+            self.assertEqual(scenes[0]["explain"]["route_info"]["direction"], "east")
+            self.assertNotIn("route_info", scenes[1]["explain"])          # unresolvable end: falls back to the single pin

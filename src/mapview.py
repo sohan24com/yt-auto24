@@ -80,15 +80,9 @@ def _window(info):
     return lat0, lon0, lon_span, k
 
 
-def render(info, path):
-    """Draw a 560x340 RGBA inset map with a pin and a name tag. Returns the path."""
+def _base(px, lon0, lat0, lon_span, country):
+    """Sea, land and country borders (the named country lightly highlighted) on a fresh RGBA canvas."""
     w, h = SIZE
-    lat0, lon0, lon_span, k = _window(info)
-    scale = w / lon_span
-
-    def px(lon, lat):
-        return ((lon - lon0) * scale + w / 2, h / 2 - (lat - lat0) * scale / k)
-
     img = Image.new("RGBA", (w, h), (16, 30, 48, 255))
     d = ImageDraw.Draw(img)
     for poly in _load("land_50m.json"):
@@ -101,7 +95,7 @@ def render(info, path):
         pts = [px(*p) for p in poly[0]]
         if len(pts) >= 3:
             d.polygon(pts, fill=(72, 86, 98, 255))
-    target = _norm(info.get("country") or "")
+    target = _norm(country or "")
     for row in _load("countries_50m.json"):
         hit = _norm(row["admin"] or "") == target
         for poly in row["polys"]:
@@ -113,6 +107,86 @@ def render(info, path):
                 if hit:
                     d.polygon(pts, fill=(110, 124, 136, 255))
                 d.line(pts + [pts[0]], fill=(150, 162, 172, 255) if hit else (96, 110, 122, 255), width=1)
+    return img, d
+
+
+def _finish(img, path):
+    w, h = SIZE
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=18, fill=255)
+    out.paste(img, (0, 0), mask)
+    ImageDraw.Draw(out).rounded_rectangle([0, 0, w - 1, h - 1], radius=18, outline=(255, 255, 255, 230), width=3)
+    out.save(path)
+    return path
+
+
+def distance_km(a, b):
+    """Great-circle distance between two resolved places."""
+    la1, lo1, la2, lo2 = map(math.radians, (a["lat"], a["lon"], b["lat"], b["lon"]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * 6371.0 * math.asin(math.sqrt(h))
+
+
+def compass(a, b):
+    """'north-east' etc. for the direction from a to b."""
+    la1, la2, dlo = math.radians(a["lat"]), math.radians(b["lat"]), math.radians(b["lon"] - a["lon"])
+    brg = math.degrees(math.atan2(math.sin(dlo) * math.cos(la2),
+                                  math.cos(la1) * math.sin(la2) - math.sin(la1) * math.cos(la2) * math.cos(dlo))) % 360
+    return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int((brg + 22.5) // 45) % 8]
+
+
+def render_route(a, b, path):
+    """Map with two pins, an arrow from a to b, the distance and the direction. Returns the path."""
+    w, h = SIZE
+    lat0, lon0 = (a["lat"] + b["lat"]) / 2, (a["lon"] + b["lon"]) / 2
+    k = math.cos(math.radians(max(-70, min(70, lat0))))
+    lon_span = max(6.0, abs(a["lon"] - b["lon"]) * 1.7, abs(a["lat"] - b["lat"]) * 1.7 * w / h / k)
+    lon_span = min(lon_span, 340.0)
+    scale = w / lon_span
+
+    def px(lon, lat):
+        return ((lon - lon0) * scale + w / 2, h / 2 - (lat - lat0) * scale / k)
+
+    img, d = _base(px, lon0, lat0, lon_span, a.get("country") if a.get("country") == b.get("country") else None)
+    (x1, y1), (x2, y2) = px(a["lon"], a["lat"]), px(b["lon"], b["lat"])
+    ang = math.atan2(y2 - y1, x2 - x1)
+    gap = 14
+    sx, sy, ex, ey = x1 + gap * math.cos(ang), y1 + gap * math.sin(ang), x2 - gap * math.cos(ang), y2 - gap * math.sin(ang)
+    d.line([(sx, sy), (ex, ey)], fill=(0, 0, 0, 255), width=9)
+    d.line([(sx, sy), (ex, ey)], fill=(255, 214, 0, 255), width=5)
+    head = 24
+    tip = (ex + 4 * math.cos(ang), ey + 4 * math.sin(ang))
+    wing = [(tip[0] - head * math.cos(ang) + head * 0.5 * math.sin(ang), tip[1] - head * math.sin(ang) - head * 0.5 * math.cos(ang)),
+            (tip[0] - head * math.cos(ang) - head * 0.5 * math.sin(ang), tip[1] - head * math.sin(ang) + head * 0.5 * math.cos(ang))]
+    d.polygon([tip] + wing, fill=(255, 214, 0, 255), outline=(0, 0, 0, 255))
+    font, small = _font(22), _font(24)
+    for (x, y), name, first in (((x1, y1), a["name"], True), ((x2, y2), b["name"], False)):
+        d.ellipse([x - 9, y - 9, x + 9, y + 9], fill=(255, 255, 255, 255) if first else (255, 214, 0, 255), outline=(0, 0, 0, 255), width=3)
+        label = str(name).upper()
+        tw = d.textlength(label, font=font)
+        lx = min(max(8, x - tw / 2), w - tw - 16)
+        ly = y + 16 if y + 16 + 34 < h - 46 else y - 46
+        d.rounded_rectangle([lx - 6, ly - 3, lx + tw + 6, ly + 30], radius=7, fill=(0, 0, 0, 205))
+        d.text((lx, ly), label, font=font, fill=(255, 255, 255, 255))
+    km = distance_km(a, b)
+    note = f"\u2248 {int(round(km, -1 if km >= 100 else 0)):,} km  {compass(a, b)}"
+    tw = d.textlength(note, font=small)
+    d.rounded_rectangle([(w - tw) / 2 - 10, h - 44, (w + tw) / 2 + 10, h - 8], radius=9, fill=(0, 0, 0, 215))
+    d.text(((w - tw) / 2, h - 41), note, font=small, fill=(255, 214, 0, 255))
+    return _finish(img, path)
+
+
+def render(info, path):
+    """Draw a 560x340 RGBA inset map with a pin and a name tag. Returns the path."""
+    w, h = SIZE
+    lat0, lon0, lon_span, k = _window(info)
+    scale = w / lon_span
+
+    def px(lon, lat):
+        return ((lon - lon0) * scale + w / 2, h / 2 - (lat - lat0) * scale / k)
+
+    img, d = _base(px, lon0, lat0, lon_span, info.get("country"))
     x, y = px(info["lon"], info["lat"])
     if info["kind"] == "city":
         for r, a in ((26, 70), (16, 120)):
@@ -128,13 +202,7 @@ def render(info, path):
         lx = (w - tw - 14) / 2
     d.rounded_rectangle([lx - 8, ly - 4, lx + tw + 8, ly + 36], radius=8, fill=(0, 0, 0, 205))
     d.text((lx, ly), label, font=font, fill=(255, 214, 0, 255))
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mask = Image.new("L", (w, h), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=18, fill=255)
-    out.paste(img, (0, 0), mask)
-    ImageDraw.Draw(out).rounded_rectangle([0, 0, w - 1, h - 1], radius=18, outline=(255, 255, 255, 230), width=3)
-    out.save(path)
-    return path
+    return _finish(img, path)
 
 
 def attach(scenes, wd, limit=6):
@@ -143,8 +211,19 @@ def attach(scenes, wd, limit=6):
     try:
         for i, scene in enumerate(scenes):
             ex = scene.get("explain") if isinstance(scene.get("explain"), dict) else None
-            place = (ex or {}).get("place")
-            if not place or place == last or made >= limit:
+            if not ex or made >= limit:
+                continue
+            route = ex.get("route") if isinstance(ex.get("route"), dict) else None
+            if route:
+                a, b = resolve(route.get("from")), resolve(route.get("to"))
+                if a and b and (a["lat"], a["lon"]) != (b["lat"], b["lon"]):
+                    ex["map_png"] = str(render_route(a, b, Path(wd) / f"map_{i:02d}.png"))
+                    ex["route_info"] = {"km": round(distance_km(a, b)), "direction": compass(a, b)}
+                    made += 1
+                    last = None
+                    continue
+            place = ex.get("place")
+            if not place or place == last:
                 continue
             info = resolve(place)
             if not info:
