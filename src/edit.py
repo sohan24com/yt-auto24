@@ -932,18 +932,19 @@ def mix_audio(voice, music, whoosh, impact, starts, total, out, ambience=None, r
 
 
 def _source_label(asset):
-    source = asset.get("source", "")
+    """On-screen tag only where the viewer must be told the picture is not a real photo or clip.
+
+    Real footage (Wikimedia, archives, NASA, museums, stock...) carries no on-screen tag; its credit stays in
+    the video description.
+    """
+    source = str(asset.get("source", ""))
     if "timeline" in source.lower():
         return "TIMELINE • DATES FROM NARRATION"
     if "Generated context" in source:
         return "ILLUSTRATIVE • CONTEXT"
-    if "Internet Archive" in source:
-        return "ARCHIVAL CLIP • INTERNET ARCHIVE"
-    if "Wikimedia" in source:
-        return "REFERENCE IMAGE • WIKIMEDIA"
-    if "NASA" in source:
-        return "NASA SOURCE"
-    return f"ILLUSTRATIVE • {source.upper()}" if source else "ILLUSTRATIVE"
+    if source.startswith("Generated"):
+        return f"ILLUSTRATIVE • {source.upper()}"
+    return ""
 
 
 def flow_windows(scenes, durs):

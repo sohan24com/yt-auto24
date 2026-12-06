@@ -1150,3 +1150,13 @@ class OverlayCapTests(unittest.TestCase):
         self.assertNotIn("Chain", styles)
         self.assertNotIn("Context", styles)
         self.assertIn("Chapter", styles)                    # later, no clash
+
+
+class SourceLabelTests(unittest.TestCase):
+    def test_real_footage_has_no_on_screen_tag_but_generated_images_do(self):
+        from src import edit
+        for src in ("Wikimedia Commons", "Internet Archive", "NASA", "Openverse / flickr", "Met Museum", "Pexels"):
+            self.assertEqual(edit._source_label({"source": src}), "")
+        self.assertEqual(edit._source_label({"source": "Generated illustrations"}), "ILLUSTRATIVE • GENERATED ILLUSTRATIONS")
+        self.assertEqual(edit._source_label({"source": "Generated context card"}), "ILLUSTRATIVE • CONTEXT")
+        self.assertTrue(edit._source_label({"source": "Generated timeline"}).startswith("TIMELINE"))
