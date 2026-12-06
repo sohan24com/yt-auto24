@@ -40,6 +40,7 @@ video:
   gemini_tts_model: "gemini-3.1-flash-tts-preview"
   gemini_tts_fallback_model: "gemini-2.5-flash-preview-tts"
   gemini_voice: "Schedar"                           # male, even tone (alternatives: Sulafat, Umbriel, Zephyr)
+  burn_subtitles: true      # captions (word highlight), hook title and explainers are drawn into the picture
   max_footage_reuse: 0.45   # real photos re-cropped are better than plain cards
 
 audio:
