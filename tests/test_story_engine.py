@@ -298,8 +298,9 @@ class StoryBlueprintTests(unittest.TestCase):
             ]
             edit.make_ass(scenes, [4.0, 25.0], path)
             text = path.read_text(encoding="utf-8")
-            self.assertIn("THE FULL GEAR COUNT REMAINS UNCERTAIN", text)
-            self.assertIn("150,500", text)
+            self.assertIn("The full gear count remains uncertain", text)
+            self.assertIn(",Reveal,", text)
+            self.assertIn("150,400", text)
 
     def test_story_camera_pan_renders_with_ffmpeg(self):
         import shutil
