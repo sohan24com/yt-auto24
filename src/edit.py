@@ -309,7 +309,7 @@ def _wrap(text, width):
 def _limit_overlays(ex):
     """At most two of timeline / scale / chain / context per scene so the picture never gets crowded."""
     keep, out = 0, dict(ex)
-    for key in ("timeline", "scale", "chain", "context"):
+    for key in ("board", "chart", "timeline", "scale", "chain", "context"):
         if out.get(key):
             keep += 1
             if keep > 2:
@@ -355,6 +355,89 @@ def _timeline_lines(events, begin, end):
     return out
 
 
+BOARD_X, BOARD_Y, BOARD_W = 60, 250, 610
+
+
+def _board_lines(board, begin, end):
+    """A teacher's blackboard: the panel wipes in, then one numbered line is written at a time, the last one
+    (the answer) in yellow with an underline that is drawn after it."""
+    from .explain import icon_for
+    lines_in = board["lines"]
+    n = len(lines_in)
+    row = 58
+    height = 90 + row * n
+    x, y = BOARD_X, BOARD_Y
+    t = lambda a: ass_time(a)
+    out = []
+    frame = (f"m {x - 8} {y - 8} l {x + BOARD_W + 8} {y - 8} l {x + BOARD_W + 8} {y + height + 8} l {x - 8} {y + height + 8}")
+    panel = f"m {x} {y} l {x + BOARD_W} {y} l {x + BOARD_W} {y + height} l {x} {y + height}"
+    out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H3C5A7A&\\fad(300,300)\\p1}}{frame}")
+    out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H33402A&\\1a&H18&\\fad(300,300)"
+               f"\\clip({x},{y},{x},{y + height})\\t(0,500,\\clip({x},{y},{x + BOARD_W},{y + height}))\\p1}}{panel}")
+    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs34\\b1\\c&H00D6FF&\\fad(250,300)}}"
+               + icon_for(board["title"], " ".join(lines_in)) + "  "
+               + _ass_safe(board["title"].upper()))
+    step = max(1.4, (end - begin - 0.8) / (n + 0.5))
+    for k, text in enumerate(lines_in):
+        at = begin + 0.8 + step * k
+        if at >= end - 0.6:
+            break
+        last = k == n - 1
+        color = "\\c&H00D6FF&" if last else "\\c&HFFFFFF&"
+        prefix = "\u2192 " if last else f"{k + 1}.  "
+        ly = y + 76 + row * k
+        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ly})\\fs30{color}\\fad(150,300)"
+                   f"\\clip({x + 24},{ly - 4},{x + 24},{ly + 50})\\t(0,450,\\clip({x + 24},{ly - 4},{x + BOARD_W - 10},{ly + 50}))}}"
+                   + prefix + _ass_safe(text))
+        if last:
+            w = min(BOARD_W - 50, 18 * (len(text) + 2))
+            ul = f"m {x + 24} {ly + 44} l {x + 24 + w} {ly + 44} l {x + 24 + w} {ly + 47} l {x + 24} {ly + 47}"
+            out.append(f"Dialogue: 2,{t(at + 0.5)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H00D6FF&"
+                       f"\\clip({x + 24},{ly + 40},{x + 24},{ly + 50})\\t(0,400,\\clip({x + 24},{ly + 40},{x + 24 + w},{ly + 50}))\\p1}}{ul}")
+    return out
+
+
+CHART_X, CHART_Y, CHART_W, CHART_H = 1250, 250, 610, 400
+BAR_COLOURS = ("&H00D6FF&", "&HFFD24A&", "&H5AA0FF&", "&H8CE06A&")        # yellow, sky, orange, green (BGR)
+
+
+def _chart_lines(chart, begin, end):
+    """Animated bar chart on the right: panel wipes in, bars grow one after another, values fade in on top."""
+    from .explain import icon_for
+    items = chart["items"]
+    n = len(items)
+    t = lambda a: ass_time(a)
+    x, y, w, h = CHART_X, CHART_Y, CHART_W, CHART_H
+    out = []
+    panel = f"m {x} {y} l {x + w} {y} l {x + w} {y + h} l {x} {y + h}"
+    out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H33281C&\\1a&H20&\\fad(300,300)"
+               f"\\clip({x},{y},{x},{y + h})\\t(0,500,\\clip({x},{y},{x + w},{y + h}))\\p1}}{panel}")
+    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs32\\b1\\c&H00D6FF&\\fad(250,300)}}"
+               + icon_for(chart["title"], " ".join(i["label"] for i in items)) + "  " + _ass_safe(chart["title"].upper()))
+    base = y + h - 62                                   # baseline of the bars
+    top = y + 120                                       # tallest bar reaches here (leaves room for the value)
+    slot = (w - 48) / n
+    bar_w = min(110, slot * 0.62)
+    peak = max(i["number"] for i in items)
+    out.append(f"Dialogue: 2,{t(begin + 0.5)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HC8C8C8&\\fad(200,300)\\p1}}"
+               f"m {x + 20} {base} l {x + w - 20} {base} l {x + w - 20} {base + 3} l {x + 20} {base + 3}")
+    for k, it in enumerate(items):
+        bx = x + 24 + slot * k + (slot - bar_w) / 2
+        height = max(14.0, (base - top) * it["number"] / peak)
+        at = begin + 0.9 + 0.55 * k
+        if at >= end - 0.8:
+            break
+        bar = f"m {bx:.0f} {base} l {bx + bar_w:.0f} {base} l {bx + bar_w:.0f} {base - height:.0f} l {bx:.0f} {base - height:.0f}"
+        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{BAR_COLOURS[k % 4]}"
+                   f"\\clip({bx:.0f},{base},{bx + bar_w:.0f},{base})\\t(0,700,\\clip({bx:.0f},{base - height:.0f},{bx + bar_w:.0f},{base}))\\p1}}{bar}")
+        cx = bx + bar_w / 2
+        out.append(f"Dialogue: 3,{t(at + 0.6)},{t(end)},Board,,0,0,0,,{{\\an2\\pos({cx:.0f},{base - height - 6:.0f})\\fs30\\b1\\c&HFFFFFF&"
+                   f"\\fad(200,300)\\fscx70\\fscy70\\t(0,250,\\fscx100\\fscy100)}}" + _ass_safe(it["value"]))
+        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an8\\pos({cx:.0f},{base + 10})\\fs22\\c&HDDDDDD&\\fad(200,300)}}"
+                   + _ass_safe(it["label"]))
+    return out
+
+
 def explain_events(scenes, durs, hook_text=""):
     """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
     from .explain import _key
@@ -378,6 +461,18 @@ def explain_events(scenes, durs, hook_text=""):
                                      + _ass_safe(callout.upper()))
                     break
         ex = _limit_overlays(ex)
+        board = ex.get("board") if isinstance(ex.get("board"), dict) else None
+        if board and len(board.get("lines") or []) >= 3:
+            begin = t0 + (5.6 if i == 0 else 3.9)
+            end = t0 + d - 0.4
+            if end - begin >= 2.4 * len(board["lines"]):
+                lines += _board_lines(board, begin, end)
+        chart = ex.get("chart") if isinstance(ex.get("chart"), dict) else None
+        if chart and len(chart.get("items") or []) >= 2:
+            begin = t0 + (5.6 if i == 0 else 3.9)
+            end = t0 + d - 0.4
+            if end - begin >= 2.0 + 0.55 * len(chart["items"]) + 1.5:
+                lines += _chart_lines(chart, begin, end)
         ctx = ex.get("context") if isinstance(ex.get("context"), dict) else None
         if ctx and not ex.get("scale"):
             begin = t0 + (5.6 if i == 0 else 1.2)
@@ -467,6 +562,7 @@ Style: Chain,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,
 Style: Event,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,1,7,0,0,0,1
 Style: Scale,DejaVu Sans,48,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,2,4,90,90,0,1
 Style: Context,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,4,90,90,0,1
+Style: Board,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,2,0,7,0,0,0,1
 Style: Source,DejaVu Sans,24,&H00FFFFFF,&H000000FF,&HA0000000,&H80000000,1,0,0,0,100,100,0,0,3,8,0,7,60,60,36,1
 
 [Events]

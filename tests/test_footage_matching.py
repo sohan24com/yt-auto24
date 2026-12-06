@@ -1194,3 +1194,70 @@ class PlaylistTests(unittest.TestCase):
         self.assertEqual((calls["inserted_playlist"], calls["items"]), (1, ["NEW"]))
         with patch.object(youtube, "yt", side_effect=RuntimeError("x")):
             self.assertIsNone(youtube.add_to_playlist("v1", "x"))
+
+
+class BoardExplainerTests(unittest.TestCase):
+    NARR = "The club bought the old dam. It skipped repairs. The dam weakened and then it burst after heavy rain."
+
+    def test_board_needs_grounded_lines_and_displaces_overlapping_overlays(self):
+        from src import explain
+        good = {"board": {"title": "How the dam failed",
+                          "lines": ["Club bought the old dam", "Repairs were skipped", "Dam wall weakened", "Rain: the dam burst"]},
+                "chain": ["a dam", "repairs skipped"], "context": {"title": "WHY", "text": "the club bought the old dam and skipped repairs"}}
+        out = explain.sanitize(good, self.NARR, self.NARR)
+        self.assertEqual(len(out["board"]["lines"]), 4)
+        for k in ("chain", "context", "scale"):
+            self.assertNotIn(k, out)
+        invented = {"board": {"title": "T", "lines": ["Aliens landed here", "Gold was hidden", "Kings fled", "Peace followed"]}}
+        self.assertNotIn("board", explain.sanitize(invented, self.NARR, self.NARR))
+        self.assertNotIn("board", explain.sanitize({"board": {"title": "T", "lines": ["dam", "club"]}}, self.NARR, self.NARR))
+
+    def test_board_is_written_line_by_line_and_skipped_when_scene_is_too_short(self):
+        from src import edit
+        import tempfile
+        board = {"title": "How", "lines": ["Club bought dam", "Repairs skipped", "Dam weakened", "Dam burst"]}
+        scenes = [{"title": "Hook", "narration": "x"}, {"title": "S", "narration": self.NARR, "explain": {"board": board}}]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "a.ass"
+            edit.make_ass(scenes, [6.0, 26.0], p)
+            text = p.read_text(encoding="utf-8")
+            self.assertEqual(text.count(",Board,"), 3 + 4 + 1)       # frame+panel+title, 4 lines, 1 underline
+            self.assertIn("→ Dam burst", text)
+            edit.make_ass(scenes, [6.0, 8.0], p)
+            self.assertNotIn(",Board,", p.read_text(encoding="utf-8"))
+
+
+class ChartAndIconTests(unittest.TestCase):
+    NARR = "In 1889 the flood killed 2,209 people. A flood in 1862 killed 40 people and one in 1936 killed 25 people."
+
+    def test_chart_values_must_be_spoken_and_distinct(self):
+        from src import explain
+        good = {"chart": {"title": "People killed", "items": [
+            {"label": "1889", "value": "2,209"}, {"label": "1862", "value": "40"}, {"label": "1936", "value": "25"}]}}
+        out = explain.sanitize(good, self.NARR, self.NARR)
+        self.assertEqual([i["number"] for i in out["chart"]["items"]], [2209.0, 40.0, 25.0])
+        fake = {"chart": {"title": "T", "items": [{"label": "1889", "value": "9,999"}, {"label": "1862", "value": "40"}]}}
+        self.assertNotIn("chart", explain.sanitize(fake, self.NARR, self.NARR))     # 9,999 is never spoken
+        one = {"chart": {"title": "T", "items": [{"label": "1889", "value": "2,209"}]}}
+        self.assertNotIn("chart", explain.sanitize(one, self.NARR, self.NARR))
+
+    def test_icons_follow_keywords_with_neutral_default(self):
+        from src import explain
+        self.assertEqual(explain.icon_for("How the dam failed"), "☔")
+        self.assertEqual(explain.icon_for("nuclear reactor"), "☢")
+        self.assertEqual(explain.icon_for("zzz"), "◆")
+
+    def test_chart_bars_are_proportional_and_skipped_when_scene_is_short(self):
+        from src import edit
+        import tempfile, re
+        chart = {"title": "People killed", "items": [{"label": "A", "value": "100", "number": 100.0},
+                                                    {"label": "B", "value": "50", "number": 50.0}]}
+        scenes = [{"title": "Hook", "narration": "x"}, {"title": "S", "narration": self.NARR, "explain": {"chart": chart}}]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "a.ass"
+            edit.make_ass(scenes, [6.0, 20.0], p)
+            text = p.read_text(encoding="utf-8")
+            heights = [int(re.search(r"l [\d.]+ (\d+) l [\d.]+ (\d+)$", l).group(1)) for l in text.splitlines() if "\\clip" in l and "\\p1" in l and "m " in l and "t(0,700" in l]
+            self.assertEqual(len(heights), 2)
+            edit.make_ass(scenes, [6.0, 6.0], p)
+            self.assertNotIn("PEOPLE KILLED", p.read_text(encoding="utf-8"))
