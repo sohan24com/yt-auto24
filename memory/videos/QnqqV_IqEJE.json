@@ -1231,6 +1231,12 @@
    "averageViewPercentage": 15.629999999999999,
    "averageViewDuration": 71,
    "public_views": 3
+  },
+  "7d": {
+   "views": 4,
+   "averageViewPercentage": 15.629999999999999,
+   "averageViewDuration": 71,
+   "public_views": 4
   }
  },
  "localized": [
@@ -1247,7 +1253,7 @@
  ],
  "short_scene": "The Mathematical Improbability",
  "latest": {
-  "views": 3,
+  "views": 4,
   "averageViewPercentage": 15.629999999999999,
   "averageViewDuration": 71,
   "public_views": 4
@@ -1255,5 +1261,6 @@
  "active_thumbnail_drive_id": "1IxVZ2iEq-d6oa962p9cPxaaDJ0Eyq_aK",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "clean_frame",
- "active_thumbnail_heuristic_score": 76
+ "active_thumbnail_heuristic_score": 76,
+ "drop": null
 }
