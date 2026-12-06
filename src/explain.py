@@ -148,6 +148,12 @@ def sanitize(raw, narration, corpus):
         used = _words(text)
         if title and len(used) >= 4 and len(used & _words(corpus)) >= max(3, int(len(used) * 0.6)):
             out["context"] = {"title": title, "text": text}
+    route = raw.get("route")
+    if isinstance(route, dict):
+        start, end = _text(route.get("from"))[:PLACE_MAX], _text(route.get("to"))[:PLACE_MAX]
+        if start and end and start.lower() != end.lower() and f" {_key(start)} " in key_narration \
+                and f" {_key(end)} " in key_narration:
+            out["route"] = {"from": start, "to": end}
     board = raw.get("board")
     if isinstance(board, dict):
         title = _text(board.get("title"))[:BOARD_TITLE_MAX]
@@ -207,6 +213,9 @@ def plan(scenes, topic=""):
             "idea step by step like a maths teacher - the problem or situation, an example or key fact, the steps, and the final "
             "answer/result as the LAST line; every line must use words from the narration}, only for scenes that explain how/why "
             "or a process, at most 4 scenes in the whole video), "
+            "route ({from, to}: two real place names, each copied EXACTLY as written in that scene's narration, ONLY when the narration "
+            "says something travelled, spread, flowed or moved from one place to the other; the map then shows an arrow, "
+            "pins and the distance; at most 4 scenes), "
             "chart (an animated bar chart: {title<=24 chars, items: 2-4 of {label<=12 chars, value: a number copied EXACTLY as it "
             "is written in the narration}} ONLY when the narration states 2-4 comparable numbers of the same kind, e.g. deaths "
             "per year or heights; at most 3 scenes in the whole video), "
@@ -217,7 +226,7 @@ def plan(scenes, topic=""):
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null}]}\n'
+            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -229,7 +238,7 @@ def plan(scenes, topic=""):
                 except (TypeError, ValueError):
                     pass
         corpus = " ".join(f"{s.get('title', '')} {s.get('narration', '')}" for s in scenes) + f" {topic}"
-        counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0, "board": 0, "chart": 0}
+        counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0, "board": 0, "chart": 0, "route": 0}
         proposed = {k: sum(1 for item in by_number.values() if item.get(k)) for k in ("chain", "timeline", "scale")}
         for i, scene in enumerate(scenes):
             clean = sanitize(by_number.get(i + 1), scene.get("narration", ""), corpus)
@@ -237,7 +246,7 @@ def plan(scenes, topic=""):
             for k in counts:
                 counts[k] += 1 if clean.get(k) else 0
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
-              f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']}, charts {counts['chart']} "
+              f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']}, charts {counts['chart']}, routes {counts['route']} "
               f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")
         return sum(counts.values())
     except Exception as exc:
