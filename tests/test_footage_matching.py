@@ -1160,3 +1160,37 @@ class SourceLabelTests(unittest.TestCase):
         for src in ("Wikimedia Commons", "Internet Archive", "NASA", "Generated illustrations",
                     "Generated context card", "Generated timeline", ""):
             self.assertEqual(edit._source_label({"source": src}), "")
+
+
+class PlaylistTests(unittest.TestCase):
+    def _fake_yt(self, existing):
+        calls = {"inserted_playlist": 0, "items": []}
+        class Req:
+            def __init__(s, v): s.v = v
+            def execute(s): return s.v
+        class Playlists:
+            def list(s, **kw): return Req({"items": existing})
+            def insert(s, **kw):
+                calls["inserted_playlist"] += 1
+                return Req({"id": "NEW"})
+        class Items:
+            def insert(s, **kw):
+                calls["items"].append(kw["body"]["snippet"]["playlistId"])
+                return Req({})
+        class YT:
+            def playlists(s): return Playlists()
+            def playlistItems(s): return Items()
+        return YT(), calls
+
+    def test_reuses_existing_playlist_else_creates_and_never_raises(self):
+        from src import youtube
+        yt, calls = self._fake_yt([{"id": "PL1", "snippet": {"title": "Space Documentaries"}}])
+        with patch.object(youtube, "yt", return_value=yt):
+            self.assertEqual(youtube.add_to_playlist("v1", "space documentaries"), "PL1")
+        self.assertEqual((calls["inserted_playlist"], calls["items"]), (0, ["PL1"]))
+        yt, calls = self._fake_yt([])
+        with patch.object(youtube, "yt", return_value=yt):
+            self.assertEqual(youtube.add_to_playlist("v1", "War Documentaries"), "NEW")
+        self.assertEqual((calls["inserted_playlist"], calls["items"]), (1, ["NEW"]))
+        with patch.object(youtube, "yt", side_effect=RuntimeError("x")):
+            self.assertIsNone(youtube.add_to_playlist("v1", "x"))

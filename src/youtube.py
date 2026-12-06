@@ -227,6 +227,34 @@ def upload_captions(video_id, srt_path, language="en", name="English"):
         return False
 
 
+def add_to_playlist(vid, title, description=""):
+    """Put the video in a playlist named `title` (created once, public). Playlists lift session watch time and
+    give the channel topic pages that search can index. Non-fatal: returns the playlist id or None."""
+    try:
+        playlist_id = None
+        token = None
+        for _ in range(4):                                     # at most 200 playlists scanned
+            page = yt().playlists().list(part="snippet", mine=True, maxResults=50, pageToken=token).execute()
+            for item in page.get("items", []):
+                if str(item["snippet"].get("title", "")).strip().lower() == title.strip().lower():
+                    playlist_id = item["id"]
+                    break
+            token = page.get("nextPageToken")
+            if playlist_id or not token:
+                break
+        if not playlist_id:
+            playlist_id = yt().playlists().insert(part="snippet,status", body={
+                "snippet": {"title": title[:150], "description": description[:4000], "defaultLanguage": "en"},
+                "status": {"privacyStatus": "public"}}).execute()["id"]
+        yt().playlistItems().insert(part="snippet", body={"snippet": {
+            "playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": vid}}}).execute()
+        return playlist_id
+    except Exception as exc:
+        status = getattr(getattr(exc, "resp", None), "status", "")
+        print(f"playlist not updated ({type(exc).__name__} {status})")
+        return None
+
+
 def strip_internal_tags(vid):
     """Remove the private upload-recovery tag once the upload is recorded; failure is harmless."""
     try:
