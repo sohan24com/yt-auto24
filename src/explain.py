@@ -13,6 +13,7 @@ import re
 from .common import cfg, gemini
 
 PLACE_MAX, DATE_MAX, CALLOUT_MAX, STEP_MAX = 40, 24, 28, 26
+BOARD_TITLE_MAX, BOARD_LINE_MAX = 22, 30
 CUE_RE = re.compile(r"\b(before|after|then|now|today|used to|once|later|earlier)\b", re.I)
 EVENT_LABEL_MAX = 22
 
@@ -126,6 +127,13 @@ def sanitize(raw, narration, corpus):
         used = _words(text)
         if title and len(used) >= 4 and len(used & _words(corpus)) >= max(3, int(len(used) * 0.6)):
             out["context"] = {"title": title, "text": text}
+    board = raw.get("board")
+    if isinstance(board, dict):
+        title = _text(board.get("title"))[:BOARD_TITLE_MAX]
+        lines = [_text(x)[:BOARD_LINE_MAX] for x in (board.get("lines") or []) if _text(x)][:5]
+        grounded = sum(1 for line in lines if _words(line) & narration_words)
+        if title and 3 <= len(lines) <= 5 and grounded >= max(3, int(len(lines) * 0.75 + 0.5)):
+            out["board"] = {"title": title, "lines": lines}
     sc = raw.get("scale")
     if isinstance(sc, dict) and sc.get("kind") in REFERENCES:
         shown = _text(sc.get("value"))[:CALLOUT_MAX]
@@ -133,6 +141,9 @@ def sanitize(raw, narration, corpus):
         note = compare(sc.get("number", number), sc["kind"]) if number else ""
         if shown and note and f" {_key(shown)} " in key_narration:
             out["scale"] = {"value": shown, "note": note}
+    if out.get("board"):                      # the board owns the left side of the picture
+        for key in ("chain", "context", "scale"):
+            out.pop(key, None)
     return out
 
 
@@ -157,6 +168,10 @@ def plan(scenes, topic=""):
             "write any comparison yourself), "
             "compare ({left, right: two short labels such as '1919' and 'Today' ONLY when the narration itself contrasts the "
             "situation before and after an event; copy the words from the narration}, at most 1 scene), "
+            "board (a teacher's blackboard: {title<=22 chars, lines: 3-5 very short lines <=30 chars that walk through the "
+            "idea step by step like a maths teacher - the problem or situation, an example or key fact, the steps, and the final "
+            "answer/result as the LAST line; every line must use words from the narration}, only for scenes that explain how/why "
+            "or a process, at most 4 scenes in the whole video), "
             "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
             "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
             "Be generous but truthful: give a chain for at least 4 scenes that explain why/how, a timeline for every scene "
@@ -164,7 +179,7 @@ def plan(scenes, topic=""):
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null}]}\n'
+            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -176,7 +191,7 @@ def plan(scenes, topic=""):
                 except (TypeError, ValueError):
                     pass
         corpus = " ".join(f"{s.get('title', '')} {s.get('narration', '')}" for s in scenes) + f" {topic}"
-        counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0}
+        counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0, "board": 0}
         proposed = {k: sum(1 for item in by_number.values() if item.get(k)) for k in ("chain", "timeline", "scale")}
         for i, scene in enumerate(scenes):
             clean = sanitize(by_number.get(i + 1), scene.get("narration", ""), corpus)
@@ -184,7 +199,7 @@ def plan(scenes, topic=""):
             for k in counts:
                 counts[k] += 1 if clean.get(k) else 0
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
-              f"timelines {counts['timeline']}, scale comparisons {counts['scale']} "
+              f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']} "
               f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")
         return sum(counts.values())
     except Exception as exc:
