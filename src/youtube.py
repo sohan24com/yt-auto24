@@ -1,3 +1,4 @@
+import json
 import time
 import re
 import httplib2
@@ -214,7 +215,15 @@ def upload_captions(video_id, srt_path, language="en", name="English"):
             media_body=media).execute()
         return True
     except Exception as exc:
-        print(f"English captions not uploaded ({type(exc).__name__}); YouTube auto-captions still apply")
+        status = getattr(getattr(exc, "resp", None), "status", "")
+        reason = ""
+        try:
+            reason = json.loads(exc.content.decode("utf-8"))["error"]["errors"][0].get("reason", "")
+        except Exception:
+            pass
+        hint = " (the Google token lacks the youtube.force-ssl scope: re-authorise it)" if status == 403 else ""
+        print(f"English captions not uploaded ({type(exc).__name__} {status} {reason}){hint}; "
+              "captions are also burned into the picture")
         return False
 
 

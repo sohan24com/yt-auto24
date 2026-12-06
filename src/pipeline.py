@@ -2,7 +2,7 @@
 -> quality gate -> thumbnails -> Drive -> YouTube -> Short -> memory."""
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, traceback
 from pathlib import Path
-from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS
+from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
@@ -599,6 +599,7 @@ def build_once(wd, validation_feedback=None):
             cursor += duration
     else:
         EX.plan(scenes, topic)
+        MAPS.attach(scenes, wd)
         marks = cfg().get("focus") or {}
         if marks.get("enabled", True) and int(marks.get("max_marks", 6)) > 0:
             FOCUS.plan(flat, [beats_[si][bi] for si, bi in positions],

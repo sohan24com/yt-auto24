@@ -113,6 +113,12 @@ def sanitize(raw, narration, corpus):
             events.append({"date": date, "label": label})
     if len(events) >= 2:
         out["timeline"] = events
+    ctx = raw.get("context")
+    if isinstance(ctx, dict):
+        title, text = _text(ctx.get("title"))[:18], _text(ctx.get("text"))[:120]
+        used = _words(text)
+        if title and len(used) >= 4 and len(used & _words(corpus)) >= max(3, int(len(used) * 0.6)):
+            out["context"] = {"title": title, "text": text}
     sc = raw.get("scale")
     if isinstance(sc, dict) and sc.get("kind") in REFERENCES:
         shown = _text(sc.get("value"))[:CALLOUT_MAX]
@@ -141,11 +147,13 @@ def plan(scenes, topic=""):
             "timeline (2-4 dated events in order, each {date, label<=22 chars}, only when the narration states those dates), "
             "scale ({value: the measurement copied EXACTLY from the narration, number: its numeric value, "
             "kind: one of distance_km/height_m/speed_kmh/area_km2/mass_t}, only for one striking measurement; do NOT "
-            "write any comparison yourself).\n"
+            "write any comparison yourself), "
+            "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
+            "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null}]}\n'
+            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result

@@ -4,6 +4,7 @@ A vision model says where the subject named in the narration is in the picture; 
 or a slow zoom then draws the viewer's eye there. Marks are rare (a handful per video), only used on
 real photos (never on illustrations or cards), and any failure leaves the shot exactly as before.
 """
+import re
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -34,7 +35,7 @@ def frame_box(box, width, height):
     return tuple(px)
 
 
-def mark_png(box_px, style, path):
+def mark_png(box_px, style, path, label=""):
     """Transparent 1920x1080 overlay with a ring or an arrow around/at the box."""
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -60,6 +61,18 @@ def mark_png(box_px, style, path):
                    (base[0] + (head * 0.55 + outline_pad) * math.sin(ang), base[1] - (head * 0.55 + outline_pad) * math.cos(ang)),
                    (base[0] - (head * 0.55 + outline_pad) * math.sin(ang), base[1] + (head * 0.55 + outline_pad) * math.cos(ang))]
             d.polygon(pts, fill=colour)
+    if label:
+        from PIL import ImageFont
+        try:
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 40)
+        except OSError:
+            font = ImageFont.load_default()
+        text = label.upper()
+        tw = d.textlength(text, font=font)
+        lx = min(max(20, cx - tw / 2), W - tw - 40)
+        ly = y1 + 26 if y1 + 90 < H else max(20, y0 - 80)
+        d.rounded_rectangle([lx - 14, ly - 8, lx + tw + 14, ly + 52], radius=10, fill=(0, 0, 0, 215))
+        d.text((lx, ly), text, font=font, fill=YELLOW)
     layer.save(path)
     return path
 
@@ -107,7 +120,10 @@ def plan(flat, narrations, verifier, limit=6):
                 continue
             px = frame_box(boxes[i], width, height)
             if px:
-                flat[i]["focus"] = {"box": px, "style": STYLES[done % len(STYLES)]}
+                label = str(getattr(verifier, "labels", {}).get(i, "")).strip()
+                words = {w for w in re.findall(r"[a-z]{3,}", label.lower())}
+                grounded = bool(words & {w for w in re.findall(r"[a-z]{3,}", str(narrations[i]).lower())})
+                flat[i]["focus"] = {"box": px, "style": STYLES[done % len(STYLES)], "label": label if grounded else ""}
                 done += 1
         print(f"focus marks: {done} shots ({', '.join(flat[i]['focus']['style'] for i in picks if flat[i].get('focus')) or 'none'})")
         return done

@@ -880,3 +880,55 @@ class BatchOneExplainerTests(unittest.TestCase):
         self.assertIn("noise=alls=7", vf)
         self.assertIn("fade=t=in", vf)
         self.assertIn("fade=t=out:st=3.70", vf)
+
+
+class MapAndContextTests(unittest.TestCase):
+    def test_places_resolve_from_bundled_data_only(self):
+        from src import mapview
+        self.assertEqual(mapview.resolve("Boston, Massachusetts")["name"], "Boston")
+        self.assertEqual(mapview.resolve("Japan")["kind"], "country")
+        self.assertIsNone(mapview.resolve("Atlantis"))
+        self.assertIsNone(mapview.resolve(""))
+
+    def test_map_png_and_attach(self):
+        from src import mapview
+        with tempfile.TemporaryDirectory() as td:
+            scenes = [{"explain": {"place": "Boston, Massachusetts"}}, {"explain": {"place": "Boston, Massachusetts"}},
+                      {"explain": {"place": "Atlantis"}}, {}]
+            self.assertEqual(mapview.attach(scenes, td), 1)       # repeated / unknown places get no map
+            png = Path(scenes[0]["explain"]["map_png"])
+            self.assertTrue(png.is_file())
+            from PIL import Image
+            self.assertEqual(Image.open(png).size, (560, 340))
+
+    def test_map_windows_skip_hook_and_short_scenes(self):
+        from src import edit
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "m.png"
+            png.write_bytes(b"x")
+            sc = [{"explain": {"map_png": str(png)}}, {"explain": {"map_png": str(png)}}, {"explain": {"map_png": str(png)}}]
+            wins = edit.map_windows(sc, [30.0, 3.0, 30.0])
+            self.assertEqual(len(wins), 2)                         # scene 2 is too short
+            self.assertGreaterEqual(wins[0][1], 5.6)               # not during the hook
+
+    def test_context_card_needs_grounded_words(self):
+        from src import explain
+        n = "The company ignored warning signs and rushed the tank's construction before the 1919 disaster in Boston."
+        ok = explain.sanitize({"context": {"title": "Background", "text": "The company ignored warning signs and rushed construction."}}, n, n)
+        self.assertIn("context", ok)
+        bad = explain.sanitize({"context": {"title": "Background", "text": "Aliens designed the tank with ancient crystals."}}, n, n)
+        self.assertNotIn("context", bad)
+
+    def test_at_most_two_big_overlays_per_scene(self):
+        from src import edit
+        ex = {"timeline": [1], "scale": {"a": 1}, "chain": [1, 2], "context": {"a": 1}, "place": "x"}
+        out = edit._limit_overlays(ex)
+        self.assertEqual(sum(1 for k in ("timeline", "scale", "chain", "context") if out.get(k)), 2)
+        self.assertEqual(out["place"], "x")
+
+    def test_focus_label_is_drawn_when_grounded(self):
+        from src import focus
+        with tempfile.TemporaryDirectory() as td:
+            p = focus.mark_png((600, 300, 900, 600), "ring", Path(td) / "m.png", label="the tank")
+            from PIL import Image
+            self.assertEqual(Image.open(p).size, (1920, 1080))

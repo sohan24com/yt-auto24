@@ -158,7 +158,7 @@ def _overlay_mark(out, focus, d):
     out = Path(out)
     png, tmp = Path(str(out) + ".mark.png"), Path(str(out) + ".marked.mp4")
     try:
-        FOCUS.mark_png(focus["box"], focus["style"], png)
+        FOCUS.mark_png(focus["box"], focus["style"], png, focus.get("label", ""))
         start = min(0.9, d / 3)
         run(["ffmpeg", "-y", "-i", str(out), "-loop", "1", "-i", str(png), "-filter_complex",
              f"[1:v]format=rgba,fade=t=in:st={start:.2f}:d=0.45:alpha=1,"
@@ -271,6 +271,30 @@ def _ass_safe(text):
     return str(text).replace("{", "(").replace("}", ")").replace("\n", " ")
 
 
+def _wrap(text, width):
+    words, lines, cur = str(text).split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 > width and cur:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        lines.append(cur)
+    return "\\N".join(lines[:3])
+
+
+def _limit_overlays(ex):
+    """At most two of timeline / scale / chain / context per scene so the picture never gets crowded."""
+    keep, out = 0, dict(ex)
+    for key in ("timeline", "scale", "chain", "context"):
+        if out.get(key):
+            keep += 1
+            if keep > 2:
+                out.pop(key)
+    return out
+
+
 def _circle(x, y, r):
     k = r * 0.5523
     return (f"m {x - r:.0f} {y:.0f} b {x - r:.0f} {y - k:.0f} {x - k:.0f} {y - r:.0f} {x:.0f} {y - r:.0f} "
@@ -331,6 +355,14 @@ def explain_events(scenes, durs, hook_text=""):
                                      "{\\fad(120,350)\\fscx80\\fscy80\\t(0,260,\\fscx100\\fscy100)}"
                                      + _ass_safe(callout.upper()))
                     break
+        ex = _limit_overlays(ex)
+        ctx = ex.get("context") if isinstance(ex.get("context"), dict) else None
+        if ctx and not ex.get("scale"):
+            begin = t0 + (5.6 if i == 0 else 1.2)
+            if d - 2.0 > 5.0:
+                lines.append(f"Dialogue: 3,{ass_time(begin)},{ass_time(min(t0 + d - 0.5, begin + 7.0))},Context,,0,0,0,,"
+                             "{\\fad(300,400)}{\\c&H00D6FF&\\b1}" + _ass_safe(ctx["title"].upper()) + "{\\r}\\N"
+                             + _ass_safe(_wrap(ctx["text"], 38)))
         scale = ex.get("scale") if isinstance(ex.get("scale"), dict) else None
         if scale:
             wanted = f" {_key(scale['value'])} "
@@ -380,6 +412,7 @@ Style: Callout,DejaVu Sans,86,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,
 Style: Chain,DejaVu Sans,44,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,8,120,120,80,1
 Style: Event,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,1,7,0,0,0,1
 Style: Scale,DejaVu Sans,46,&H0000D6FF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,14,0,4,90,90,0,1
+Style: Context,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HC0000000,&H80000000,1,0,0,0,100,100,0,0,3,16,0,4,90,90,0,1
 Style: Source,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H80000000,&H80000000,1,0,0,0,100,100,0,0,3,2,0,7,90,90,50,1
 
 [Events]
@@ -853,6 +886,21 @@ def _source_label(asset):
     return f"ILLUSTRATIVE • {source.upper()}" if source else "ILLUSTRATIVE"
 
 
+def map_windows(scenes, durs):
+    """[(png, start, end)] for location maps, one per scene that has one (never during the hook)."""
+    out, t0 = [], 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        png = ex.get("map_png")
+        if png and Path(png).is_file():
+            start = max(t0 + 0.8, 5.6 if i == 0 else 0)
+            end = min(t0 + d - 0.3, start + 7.0)
+            if end - start >= 2.5:
+                out.append((str(png), start, end))
+        t0 += d
+    return out
+
+
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
@@ -912,9 +960,29 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                     "assets": audio_director_instance.credits(audio_plan),
                     "diagnostics": audio_director_instance.diagnostics}
     (wd / "audio_report.json").write_text(json.dumps(audio_report, ensure_ascii=False, indent=2), encoding="utf-8")
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav",
-         "-map", "0:v", "-map", "1:a",      # no burned-in text; the video starts on a hit
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)], cwd=wd)
+    base = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", "-map", "0:v", "-map", "1:a"]
+    tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
+    if (cfg().get("video") or {}).get("burn_subtitles", True):
+        maps = map_windows(scenes, durs)[:6]
+        try:                                   # captions with word highlight + all explainers, burned into the picture
+            if maps:
+                graph, last = [], "0:v"
+                for k, (png, a, b) in enumerate(maps):
+                    graph.append(f"[{k + 2}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.45:alpha=1,"
+                                 f"fade=t=out:st={b - 0.45:.2f}:d=0.4:alpha=1[m{k}]")
+                    graph.append(f"[{last}][m{k}]overlay=1270:150:enable='between(t,{a:.2f},{b:.2f})'[v{k}]")
+                    last = f"v{k}"
+                graph.append(f"[{last}]subtitles=subs.ass[vout]")
+                inputs = [x for png, a, b in maps for x in ("-loop", "1", "-i", png)]
+                cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", *inputs,
+                       "-filter_complex", ";".join(graph), "-map", "[vout]", "-map", "1:a"] + tail
+                run(cmd, cwd=wd)
+            else:
+                run(base + ["-vf", "subtitles=subs.ass"] + tail, cwd=wd)
+            return starts
+        except Exception as exc:               # never lose the video over the text layer
+            print(f"burned subtitles failed ({type(exc).__name__}); rendering without them", flush=True)
+    run(base + tail, cwd=wd)
     return starts
 
