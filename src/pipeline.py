@@ -985,6 +985,11 @@ def main():
         _write_job_state(job)
         save_video(rec)
         Y.strip_internal_tags(vid)
+        if (c.get("playlists") or {}).get("enabled", True):     # topic playlist: more sessions, indexable channel pages
+            label = str(topic.get("category") or "documentary").replace("_", " ").title()
+            pl = Y.add_to_playlist(vid, f"{label} Documentaries",
+                                   f"Evidence-based {label.lower()} documentaries from the channel.")
+            print("playlist:", pl or "not updated")
 
         if c.get("localization", {}).get("enabled"):          # titles/descriptions in the viewer's language
             try:
