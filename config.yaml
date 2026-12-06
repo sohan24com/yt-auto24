@@ -77,7 +77,7 @@ publishing:
 youtube:
   privacy: "public"     # retain the repository's configured publication policy
   category_id: "27"     # Education
-  synthetic_disclosure: false
+  synthetic_disclosure: true
 
 shorts:
   enabled: true
