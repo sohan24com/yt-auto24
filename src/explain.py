@@ -102,7 +102,7 @@ def sanitize(raw, narration, corpus):
         out["callouts"] = callouts[:2]
     chain = [_text(x)[:STEP_MAX] for x in (raw.get("chain") or []) if _text(x)]
     narration_words = _words(narration)
-    if 2 <= len(chain) <= 4 and all(_words(step) & narration_words for step in chain):
+    if 2 <= len(chain) <= 4 and sum(1 for step in chain if _words(step) & narration_words) >= max(2, int(len(chain) * 0.6 + 0.5)):
         out["chain"] = chain
     events = []
     for ev in (raw.get("timeline") or [])[:4]:
@@ -150,6 +150,8 @@ def plan(scenes, topic=""):
             "write any comparison yourself), "
             "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
             "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
+            "Be generous but truthful: give a chain for at least 4 scenes that explain why/how, a timeline for every scene "
+            "that states two or more dates, and a scale for the 3 most striking measurements in the whole video.\n"
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
@@ -166,13 +168,15 @@ def plan(scenes, topic=""):
                     pass
         corpus = " ".join(f"{s.get('title', '')} {s.get('narration', '')}" for s in scenes) + f" {topic}"
         counts = {"place": 0, "callouts": 0, "chain": 0, "timeline": 0, "scale": 0}
+        proposed = {k: sum(1 for item in by_number.values() if item.get(k)) for k in ("chain", "timeline", "scale")}
         for i, scene in enumerate(scenes):
             clean = sanitize(by_number.get(i + 1), scene.get("narration", ""), corpus)
             scene["explain"] = clean
             for k in counts:
                 counts[k] += 1 if clean.get(k) else 0
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
-              f"timelines {counts['timeline']}, scale comparisons {counts['scale']}")
+              f"timelines {counts['timeline']}, scale comparisons {counts['scale']} "
+              f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")
         return sum(counts.values())
     except Exception as exc:
         print(f"explainers skipped ({type(exc).__name__})")
