@@ -261,7 +261,9 @@ class HistoryAndSeoTests(unittest.TestCase):
         footage.reset()
         footage.set_historical(True)
         calls = []
-        with patch.object(footage, "_stock", side_effect=lambda *a, **k: calls.append(a) or []), \
+        from tests.hermetic import offline_providers
+        with offline_providers(), \
+                patch.object(footage, "_stock", side_effect=lambda *a, **k: calls.append(a) or []), \
                 patch.object(footage, "_archive", return_value=[]), \
                 patch.object(footage, "_loc_free_to_use", return_value=[]), \
                 patch.object(footage, "_context_card", return_value={"path": Path("x"), "is_context_fallback": True}), \
