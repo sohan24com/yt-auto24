@@ -318,9 +318,12 @@ class PipelineTests(unittest.TestCase):
 
     def test_unmatched_shot_uses_labeled_context_card(self):
         footage.reset()
-        with patch("src.footage._stock", return_value=[]), \
+        from tests.hermetic import offline_providers
+        with offline_providers(), \
+             patch("src.footage._stock", return_value=[]), \
              patch("src.footage._nasa", return_value=[]), \
-             patch("src.footage._archive", return_value=[]):
+             patch("src.footage._archive", return_value=[]), \
+             patch("src.footage._loc_free_to_use", return_value=[]):
             asset = footage.gather_shot(
                 "antikythera gears", "ancient bronze mechanism",
                 "Researchers examine the damaged bronze fragments.", "Greece ancient period",

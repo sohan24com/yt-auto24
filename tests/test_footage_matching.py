@@ -261,7 +261,9 @@ class HistoryAndSeoTests(unittest.TestCase):
         footage.reset()
         footage.set_historical(True)
         calls = []
-        with patch.object(footage, "_stock", side_effect=lambda *a, **k: calls.append(a) or []), \
+        from tests.hermetic import offline_providers
+        with offline_providers(), \
+                patch.object(footage, "_stock", side_effect=lambda *a, **k: calls.append(a) or []), \
                 patch.object(footage, "_archive", return_value=[]), \
                 patch.object(footage, "_loc_free_to_use", return_value=[]), \
                 patch.object(footage, "_context_card", return_value={"path": Path("x"), "is_context_fallback": True}), \
@@ -1061,3 +1063,100 @@ class FlowSplitReportTests(unittest.TestCase):
         self.assertIn("graphic card", rows[0]["warnings"][0])
         self.assertEqual(len(edit.moves_for("history")), 4)
         self.assertEqual(edit.moves_for("")[0], "push_in")
+
+
+class KeylessSourcesTests(unittest.TestCase):
+    def test_openverse_keeps_only_cc0_pdm_by_and_big_images(self):
+        from src import footage
+        body = {"results": [
+            {"id": "a", "url": "https://x/a.jpg", "license": "by", "width": 2000, "title": "Dam", "license_url": "l"},
+            {"id": "b", "url": "https://x/b.jpg", "license": "by-nc", "width": 2000},
+            {"id": "c", "url": "https://x/c.jpg", "license": "cc0", "width": 500},
+            {"id": "d", "url": "https://x/d.jpg", "license": "pdm", "width": 1500}]}
+        with patch.object(footage, "_get", return_value=body) as g:
+            out = footage._openverse("dam")
+        self.assertEqual([o[1] for o in out], ["ov-a", "ov-d"])
+        self.assertEqual(out[0][5]["license_status"], "allowed_attribution")
+        self.assertEqual(out[1][5]["license_status"], "allowed_public_domain")
+        self.assertEqual(g.call_args.kwargs["params"]["license"], "cc0,pdm,by")
+
+    def test_museum_providers_use_public_domain_only_and_never_raise(self):
+        from src import footage
+        met = {"objectIDs": [1, 2]}
+        objs = {1: {"isPublicDomain": True, "primaryImage": "https://m/1.jpg", "title": "Vase"},
+                2: {"isPublicDomain": False, "primaryImage": "https://m/2.jpg", "title": "No"}}
+        def fake(url, headers=None, **kw):
+            if url.endswith("/search"):
+                return met
+            return objs[int(url.rsplit("/", 1)[1])]
+        with patch.object(footage, "_get", side_effect=fake):
+            self.assertEqual([o[1] for o in footage._met("vase")], ["met-1"])
+        aic = {"data": [{"id": 5, "title": "T", "image_id": "abc"}, {"id": 6, "title": "no image"}]}
+        with patch.object(footage, "_get", return_value=aic):
+            out = footage._artic("t")
+        self.assertEqual(len(out), 1)
+        self.assertIn("/iiif/2/abc/", out[0][2])
+        cma = {"data": [{"id": 7, "title": "C", "share_license_status": "CC0", "images": {"web": {"url": "https://c/7.jpg"}}},
+                        {"id": 8, "title": "D", "share_license_status": "Copyrighted", "images": {"web": {"url": "https://c/8.jpg"}}}]}
+        with patch.object(footage, "_get", return_value=cma):
+            self.assertEqual([o[1] for o in footage._cleveland("c")], ["cma-7"])
+        wel = {"results": [{"id": "w1", "source": {"id": "s", "title": "Cholera map"},
+                            "locations": [{"url": "https://iiif/x/info.json", "license": {"id": "pdm"}}]},
+                           {"id": "w2", "source": {"title": "x"}, "locations": [{"url": "https://i/y.jpg", "license": {"id": "cc-by-nc"}}]}]}
+        with patch.object(footage, "_get", return_value=wel):
+            out = footage._wellcome("cholera")
+        self.assertEqual(len(out), 1)
+        self.assertTrue(out[0][2].endswith("/full/1200,/0/default.jpg"))
+        with patch.object(footage, "_get", side_effect=RuntimeError("x")):
+            for fn in (footage._openverse, footage._met, footage._artic, footage._cleveland, footage._wellcome):
+                self.assertEqual(fn("q"), [])
+
+
+class RijksmuseumTests(unittest.TestCase):
+    def test_chain_to_iiif_image_and_failures_are_silent(self):
+        from src import footage
+        def fake(url, headers=None, **kw):
+            if "search/collection" in url:
+                return {"orderedItems": [{"id": "https://id.rijksmuseum.nl/200107928"}]}
+            if url.endswith("/200107928"):
+                return {"shows": [{"id": "https://id.rijksmuseum.nl/202107928"}],
+                        "identified_by": [{"type": "Name", "content": "Night Watch"}]}
+            if url.endswith("/202107928"):
+                return {"digitally_shown_by": [{"id": "https://id.rijksmuseum.nl/5007"}]}
+            if url.endswith("/5007"):
+                return {"access_point": [{"id": "https://iiif.micr.io/PJEZO/full/max/0/default.jpg"}]}
+            return {}
+        with patch.object(footage, "_get", side_effect=fake):
+            out = footage._rijksmuseum("night watch painting")
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][2], "https://iiif.micr.io/PJEZO/full/max/0/default.jpg")
+        self.assertEqual(out[0][5]["license_status"], "allowed_public_domain")
+        with patch.object(footage, "_get", return_value={}):
+            self.assertEqual(footage._rijksmuseum("night watch"), [])
+        with patch.object(footage, "_get", side_effect=RuntimeError("x")):
+            self.assertEqual(footage._rijksmuseum("night watch"), [])
+
+
+class OverlayCapTests(unittest.TestCase):
+    def test_at_most_two_explainer_texts_at_once_by_priority(self):
+        from src import edit
+        def d(style, a, b):
+            return f"Dialogue: 2,0:00:{a:05.2f},0:00:{b:05.2f},{style},,0,0,0,,x"
+        lines = [d("Context", 1, 8), d("Reveal", 1, 8), d("Callout", 2, 5), d("Chain", 3, 6),
+                 "Dialogue: 0,0:00:00.00,0:00:09.00,Main,,0,0,0,,sub", d("Chapter", 9, 12)]
+        out = edit.cap_overlays(lines)
+        styles = [l.split(",")[3] for l in out]
+        self.assertIn("Main", styles)                       # subtitles are never touched
+        self.assertIn("Callout", styles)                    # highest priority survives
+        self.assertIn("Reveal", styles)
+        self.assertNotIn("Chain", styles)
+        self.assertNotIn("Context", styles)
+        self.assertIn("Chapter", styles)                    # later, no clash
+
+
+class SourceLabelTests(unittest.TestCase):
+    def test_no_on_screen_source_tags_at_all(self):
+        from src import edit
+        for src in ("Wikimedia Commons", "Internet Archive", "NASA", "Generated illustrations",
+                    "Generated context card", "Generated timeline", ""):
+            self.assertEqual(edit._source_label({"source": src}), "")

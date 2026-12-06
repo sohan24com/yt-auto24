@@ -12,7 +12,9 @@ class ArchiveSourceTests(unittest.TestCase):
 
     def test_archive_search_runs_before_stock_search(self):
         calls = []
-        with patch.object(footage, "_archive", side_effect=lambda q: calls.append("archive") or []), \
+        from tests.hermetic import offline_providers
+        with offline_providers(), \
+             patch.object(footage, "_archive", side_effect=lambda q: calls.append("archive") or []), \
              patch.object(footage, "_loc_free_to_use", side_effect=lambda q: calls.append("loc") or []), \
              patch.object(footage, "_nasa", return_value=[]), \
              patch.object(footage, "_stock", side_effect=lambda q, photos: calls.append("stock") or []), \
