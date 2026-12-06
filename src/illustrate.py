@@ -43,9 +43,9 @@ def build_prompt(draw, setting="", beat=""):
 
 
 def credentials():
-    """Cloudflare (account, token) pairs from the environment; the second pair is a spare quota."""
+    """Cloudflare (account, token) pairs from the environment; _2, _3 and _4 are spare quotas."""
     pairs = []
-    for suffix in ("", "_2"):
+    for suffix in ("", "_2", "_3", "_4"):
         account = os.environ.get(f"CLOUDFLARE_ACCOUNT_ID{suffix}", "").strip()
         token = os.environ.get(f"CLOUDFLARE_API_TOKEN{suffix}", "").strip()
         if account and token:
@@ -102,7 +102,7 @@ def generate(prompt, dest, state, token=None, account=None):
             return bool(result)
         if index + 1 < len(creds):
             state.account = index + 1       # switch to the spare account and retry this shot
-            print("illustrations: switching to the second Cloudflare account")
+            print(f"illustrations: switching to Cloudflare account {index + 2} of {len(creds)}")
             continue
         state.stopped = True
         print("illustrations stopped: every Cloudflare account is out of allocation")

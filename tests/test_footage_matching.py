@@ -600,6 +600,39 @@ class CloudflareSecondAccountTests(unittest.TestCase):
             self.assertTrue(any("acc2" in u for u in seen))
 
 
+class CloudflareFourAccountsTests(unittest.TestCase):
+    def test_walks_through_four_accounts(self):
+        from src import illustrate
+        import base64, io
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (640, 640), (30, 60, 90))
+        ImageDraw.Draw(im).ellipse((100, 100, 500, 500), fill=(200, 120, 40))
+        buf = io.BytesIO(); im.save(buf, "JPEG")
+        ok_body = {"result": {"image": base64.b64encode(buf.getvalue()).decode()}}
+
+        class R:
+            def __init__(self, code, body=None):
+                self.status_code, self._b = code, body or {}
+            def json(self): return self._b
+        seen = []
+
+        def fake_post(url, **kw):
+            seen.append(url)
+            return R(200, ok_body) if "acc4" in url else R(429)
+        env = {}
+        for n, suffix in enumerate(("", "_2", "_3", "_4"), 1):
+            env[f"CLOUDFLARE_ACCOUNT_ID{suffix}"] = f"acc{n}"
+            env[f"CLOUDFLARE_API_TOKEN{suffix}"] = f"t{n}"
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env), \
+                patch.object(illustrate.requests, "post", side_effect=fake_post), \
+                patch.object(illustrate.time, "sleep"):
+            self.assertEqual(len(illustrate.credentials()), 4)
+            state = illustrate.State(9)
+            self.assertTrue(illustrate.generate("p", Path(td) / "x.jpg", state))
+            self.assertFalse(state.stopped)
+            self.assertTrue(any("acc4" in u for u in seen))
+
+
 class DarkClipTests(unittest.TestCase):
     def test_dark_clip_is_brightened_not_rejected(self):
         import shutil
