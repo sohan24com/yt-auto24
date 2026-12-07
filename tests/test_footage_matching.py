@@ -1329,7 +1329,8 @@ class RealPhotoThumbnailTests(unittest.TestCase):
             ai.assert_not_called()
             report = out["report"]
             rows = {c["id"]: c for c in report["candidates"]}
-            self.assertTrue(all(rows[i]["concept"] == "real_photo_pro" for i in report["selected"]))
+            self.assertTrue(all(rows[i]["concept"].startswith("real_photo") for i in report["selected"]))
+            self.assertEqual(3, len({rows[i]["concept"] for i in report["selected"]}))
             self.assertIn("THE CLUB KNEW", [rows[i]["text"] for i in report["selected"]])
             self.assertTrue(all(p.is_file() for p in out["exports"]))
 
@@ -1340,4 +1341,4 @@ class RealPhotoThumbnailTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, patch.object(thumbnail, "_ai_image", return_value=None):
             out = thumbnail.generate_thumbnail_package(self._frames(td, ["illustration"] * 3), [], {"topic": "Johnstown flood"},
                                                        meta, Path(td) / "o")
-            self.assertFalse(any(c["concept"] == "real_photo_pro" for c in out["report"]["candidates"]))
+            self.assertFalse(any(c["concept"].startswith("real_photo") for c in out["report"]["candidates"]))

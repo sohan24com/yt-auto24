@@ -561,9 +561,17 @@ def _vignette(base, strength=0.55):
     return Image.alpha_composite(base, shade)
 
 
-def _pro_compose(image, title, text=""):
+PRO_VARIANTS = ("real_photo_wide", "real_photo_closeup", "real_photo_alt")   # three distinct looks for A/B/C
+
+
+def _pro_compose(image, title, text="", zoom=1.0):
     """A real photograph with the same professional design as the other thumbnails: punch, vignette,
     brush-banner headline, arrow and badge. No "illustration" label: the picture is real footage."""
+    if zoom > 1.0:                                   # close-up: crop towards the middle of the frame
+        iw, ih = image.size
+        cw, ch = iw / zoom, ih / zoom
+        left, top = (iw - cw) / 2, (ih - ch) * 0.55
+        image = image.crop((round(left), round(top), round(left + cw), round(top + ch)))
     base = _fill(image, (0.5, 0.55))
     base = base.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=3))
     base = ImageEnhance.Color(base).enhance(1.18)
@@ -681,17 +689,18 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
         try:
             variant_text = candidates_text[n % len(candidates_text)] if candidates_text else ""
             path = out / f"thumb_candidate_photo_{n + 1}.jpg"
-            _pro_compose(original_loaded[frame_i][0], title or variant_text, variant_text).save(
+            zoom = 1.35 if n == 1 else 1.0
+            _pro_compose(original_loaded[frame_i][0], title or variant_text, variant_text, zoom).save(
                 path, "JPEG", quality=94, optimize=True, subsampling=0)
             context = {**ctx, **original_loaded[frame_i][1]}
             scored = _evaluate(path, context, variant_text, title, "hero_left")
             if variant_text and not scored["qc"]["factual_anchor"]:      # unsupported hook: use the title as headline
                 variant_text = ""
-                _pro_compose(original_loaded[frame_i][0], title, "").save(path, "JPEG", quality=94, optimize=True, subsampling=0)
+                _pro_compose(original_loaded[frame_i][0], title, "", zoom).save(path, "JPEG", quality=94, optimize=True, subsampling=0)
                 scored = _evaluate(path, context, "", title, "hero_left")
             if not (scored["qc"]["ratio_16_9"] and scored["qc"]["valid_image"] and scored["qc"]["factual_anchor"]):
                 continue
-            row = {"id": len(records) + 1, "concept": "real_photo_pro", "concept_bn": "আসল ছবি, পেশাদার ডিজাইন",
+            row = {"id": len(records) + 1, "concept": PRO_VARIANTS[n], "concept_bn": "আসল ছবি, পেশাদার ডিজাইন",
                    "frame_index": frame_i, "text_placement": "ওপরের ব্যান্ড", "text": variant_text,
                    "path": str(path), **scored}
             records.append(row)
