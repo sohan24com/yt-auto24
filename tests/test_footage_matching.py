@@ -1288,3 +1288,14 @@ class RouteMapTests(unittest.TestCase):
             self.assertTrue(Path(scenes[0]["explain"]["map_png"]).is_file())
             self.assertEqual(scenes[0]["explain"]["route_info"]["direction"], "east")
             self.assertNotIn("route_info", scenes[1]["explain"])          # unresolvable end: falls back to the single pin
+
+
+class ResourceNoteTests(unittest.TestCase):
+    def test_prints_memory_and_disk_and_never_raises(self):
+        from src import edit
+        import io, contextlib
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            edit.resource_note("x", ".")
+            edit.resource_note("y", "/definitely/not/here")
+        self.assertIn("resources [x]", buf.getvalue())

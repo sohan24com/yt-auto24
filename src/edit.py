@@ -1069,6 +1069,21 @@ def map_windows(scenes, durs):
     return out
 
 
+def resource_note(label, wd="."):
+    """One log line with free memory and disk, so a killed runner can be diagnosed from the log. Never raises."""
+    try:
+        import shutil
+        mem = {}
+        for row in Path("/proc/meminfo").read_text().splitlines()[:6]:
+            key, _, rest = row.partition(":")
+            mem[key] = int(rest.split()[0]) // 1024
+        disk = shutil.disk_usage(str(wd))
+        print(f"resources [{label}]: memory free {mem.get('MemAvailable', '?')} of {mem.get('MemTotal', '?')} MB, "
+              f"disk free {disk.free // 2**20} MB", flush=True)
+    except Exception:
+        pass
+
+
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
@@ -1115,6 +1130,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     make_impact(wd / "impact.wav")
     make_riser(wd / "riser.wav")
     whoosh_cues = director.sound_cues(scenes, starts, audio_cfg.get("scene_whoosh_max", 3))
+    resource_note("before audio mix", wd)
     mix_report = mix_audio(voice, wd / "music.wav", wd / "whoosh.wav", wd / "impact.wav",
                           whoosh_cues, total, wd / "mix.wav", ambience=wd / "ambience.wav",
                           riser=wd / "riser.wav")
@@ -1131,6 +1147,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     base = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", "-map", "0:v", "-map", "1:a"]
     tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
+    resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
         maps = (map_windows(scenes, durs)[:6] + flow_windows(scenes, durs))[:14]
         try:                                   # captions with word highlight + all explainers, burned into the picture
