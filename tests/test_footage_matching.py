@@ -1299,3 +1299,46 @@ class ResourceNoteTests(unittest.TestCase):
             edit.resource_note("x", ".")
             edit.resource_note("y", "/definitely/not/here")
         self.assertIn("resources [x]", buf.getvalue())
+
+
+class RealPhotoThumbnailTests(unittest.TestCase):
+    def _frames(self, td, kinds):
+        import random
+        from PIL import Image, ImageDraw
+        random.seed(1)
+        rows = []
+        for k, kind in enumerate(kinds):
+            im = Image.new("RGB", (1280, 720), (40 + k * 40, 80, 120))
+            d = ImageDraw.Draw(im)
+            for _ in range(50):
+                x, y = random.randint(0, 1200), random.randint(0, 650)
+                d.rectangle((x, y, x + random.randint(20, 200), y + random.randint(20, 150)),
+                            fill=tuple(random.randint(0, 255) for _ in range(3)))
+            p = Path(td) / f"f{k}.jpg"
+            im.save(p)
+            rows.append({"path": p, "kind": kind, "scene": {}})
+        return rows
+
+    def test_real_frames_lead_in_pro_design_and_no_ai_call(self):
+        from src import thumbnail
+        import tempfile
+        meta = {"title": "The Johnstown Flood: Why a Dam Broke (1889)", "thumb_texts": ["THE CLUB KNEW", "DAM WAS WARNED"]}
+        with tempfile.TemporaryDirectory() as td, patch.object(thumbnail, "_ai_image") as ai:
+            out = thumbnail.generate_thumbnail_package(self._frames(td, ["real"] * 3), [], {"topic": "Johnstown flood dam club"},
+                                                       meta, Path(td) / "o")
+            ai.assert_not_called()
+            report = out["report"]
+            rows = {c["id"]: c for c in report["candidates"]}
+            self.assertTrue(all(rows[i]["concept"].startswith("real_photo") for i in report["selected"]))
+            self.assertEqual(3, len({rows[i]["concept"] for i in report["selected"]}))
+            self.assertIn("THE CLUB KNEW", [rows[i]["text"] for i in report["selected"]])
+            self.assertTrue(all(p.is_file() for p in out["exports"]))
+
+    def test_illustration_frames_are_never_used_as_the_real_photo_design(self):
+        from src import thumbnail
+        import tempfile
+        meta = {"title": "The Johnstown Flood", "thumb_texts": []}
+        with tempfile.TemporaryDirectory() as td, patch.object(thumbnail, "_ai_image", return_value=None):
+            out = thumbnail.generate_thumbnail_package(self._frames(td, ["illustration"] * 3), [], {"topic": "Johnstown flood"},
+                                                       meta, Path(td) / "o")
+            self.assertFalse(any(c["concept"].startswith("real_photo") for c in out["report"]["candidates"]))

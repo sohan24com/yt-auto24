@@ -30,7 +30,7 @@ class ThumbnailIntelligenceTests(unittest.TestCase):
                 {"title": "The Hidden History", "thumb_texts": ["HIDDEN EVIDENCE", "LOST HISTORY"]}, root)
             report = package["report"]
             self.assertGreaterEqual(report["candidate_count"], 8)
-            self.assertLessEqual(report["candidate_count"], 10)
+            self.assertLessEqual(report["candidate_count"], 13)      # 8-10 local concepts + up to 3 real-photo designs
             self.assertEqual(3, len(package["exports"]))
             self.assertEqual(3, len(set(x["concept"] for x in report["candidates"] if x["id"] in report["selected"])))
             for path in package["exports"]:
