@@ -548,6 +548,57 @@ def _ai_compose(image, title, text=""):
     return base.convert("RGB")
 
 
+def _vignette(base, strength=0.55):
+    """Darken the corners and the bottom edge a little so banners and the subject stand out."""
+    w, h = base.size
+    mask = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(mask)
+    for k in range(40):
+        inset = int(k * min(w, h) / 90)
+        d.rectangle((inset, inset, w - inset, h - inset), outline=int(255 * strength * (1 - k / 40) ** 2), width=int(min(w, h) / 90) + 1)
+    shade = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+    shade.putalpha(mask.filter(ImageFilter.GaussianBlur(30)))
+    return Image.alpha_composite(base, shade)
+
+
+def _pro_compose(image, title, text=""):
+    """A real photograph with the same professional design as the other thumbnails: punch, vignette,
+    brush-banner headline, arrow and badge. No "illustration" label: the picture is real footage."""
+    base = _fill(image, (0.5, 0.55))
+    base = base.filter(ImageFilter.UnsharpMask(radius=2, percent=70, threshold=3))
+    base = ImageEnhance.Color(base).enhance(1.18)
+    base = ImageEnhance.Contrast(base).enhance(1.12).convert("RGBA")
+    base = _vignette(base)
+    head, subtitle, badge = thumb_lines(title, text)
+    y = 6
+    for line, args in ((head, (1170, 2, 118, 56, BANNER_DARK, "last")),
+                       (subtitle, (1040, 2, 66, 36, BANNER_RED, "longest"))):
+        if line:
+            block = _banner(line, *args)
+            base.alpha_composite(block, (max(0, (W - block.width) // 2), y))
+            y += block.height - 10
+    _arrow(base, y)
+    _badge(base, badge or DEFAULT_BADGE)
+    return base.convert("RGB")
+
+
+def _photo_rank(rows):
+    """Indexes of real, detailed, mutually different photographs, best first."""
+    scored = []
+    for i, (im, info) in enumerate(rows):
+        if info.get("kind", "real") != "real" or is_card_like(im):
+            continue
+        f = _features(im)
+        scored.append((0.5 * f["detail"] + 0.35 * f["contrast"] + 0.15 * f["color"], i))
+    picked, hashes = [], []
+    for _, i in sorted(scored, reverse=True):
+        h = _perceptual_hash(rows[i][0])
+        if all((h ^ other).bit_count() > 6 for other in hashes):
+            picked.append(i)
+            hashes.append(h)
+    return picked
+
+
 def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portraits=None,
                                real_people=False):
     """Create 8–10 distinct local concepts, rank with a heuristic, QC, and export top 3."""
@@ -624,8 +675,34 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
             credits = [p["credit"] for p in portraits[:2]]
         except Exception as exc:
             print(f"portrait thumbnail unavailable ({type(exc).__name__})")
+    # Real photographs lead: up to three distinct real frames, each in the full professional design.
+    pro_rows = []
+    for n, frame_i in enumerate(_photo_rank(original_loaded)[:3]):
+        try:
+            variant_text = candidates_text[n % len(candidates_text)] if candidates_text else ""
+            path = out / f"thumb_candidate_photo_{n + 1}.jpg"
+            _pro_compose(original_loaded[frame_i][0], title or variant_text, variant_text).save(
+                path, "JPEG", quality=94, optimize=True, subsampling=0)
+            context = {**ctx, **original_loaded[frame_i][1]}
+            scored = _evaluate(path, context, variant_text, title, "hero_left")
+            if variant_text and not scored["qc"]["factual_anchor"]:      # unsupported hook: use the title as headline
+                variant_text = ""
+                _pro_compose(original_loaded[frame_i][0], title, "").save(path, "JPEG", quality=94, optimize=True, subsampling=0)
+                scored = _evaluate(path, context, "", title, "hero_left")
+            if not (scored["qc"]["ratio_16_9"] and scored["qc"]["valid_image"] and scored["qc"]["factual_anchor"]):
+                continue
+            row = {"id": len(records) + 1, "concept": "real_photo_pro", "concept_bn": "আসল ছবি, পেশাদার ডিজাইন",
+                   "frame_index": frame_i, "text_placement": "ওপরের ব্যান্ড", "text": variant_text,
+                   "path": str(path), **scored}
+            records.append(row)
+            pro_rows.append(row)
+        except Exception as exc:
+            print(f"photo thumbnail {n + 1} skipped ({type(exc).__name__})")
+    if pro_rows:
+        lead = [row for row in chosen if row["concept"] == "real_portrait"][:1]
+        chosen = (lead + pro_rows + [row for row in chosen if row not in lead])[:3]
     # With a real photo available, no invented picture may replace it in a later thumbnail swap.
-    ai = None if credits else _ai_image(topic, title, no_people=real_people)
+    ai = None if (credits or pro_rows) else _ai_image(topic, title, no_people=real_people)
     if ai is not None:
         path = out / "thumb_candidate_ai.jpg"
         _ai_compose(ai, title or text, text).save(path, "JPEG", quality=92, optimize=True)
@@ -653,6 +730,8 @@ def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portrai
     report = {"version": VERSION, "language": "বাংলা", "score_notice": "স্কোর নকশাগত heuristic; CTR পূর্বাভাস নয়।",
               "image_generation": (f"প্রথম বিকল্প AI illustration ({AI_IMAGE_MODEL}); বাকিগুলো rendered footage frame।"
                                    if ai is not None else
+                                   "আসল ছবির ফ্রেম পেশাদার ডিজাইনে ব্যবহার করা হয়েছে; AI ছবি ব্যবহার হয়নি।"
+                                   if pro_rows else
                                    "স্থানীয় rendered footage frame ব্যবহার করা হয়েছে; generative image model ব্যবহার করা হয়নি।"),
               "candidate_count": len(records), "duplicate_source_frames": duplicate_frames,
               "selected": [x["id"] for x in chosen],
