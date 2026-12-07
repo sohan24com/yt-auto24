@@ -2375,6 +2375,12 @@
  "snapshots": {
   "24h": {
    "public_views": 5
+  },
+  "72h": {
+   "views": 5,
+   "averageViewPercentage": 2.74,
+   "averageViewDuration": 17,
+   "public_views": 7
   }
  },
  "localized": [
@@ -2391,10 +2397,10 @@
  ],
  "short_scene": "The final takeaway",
  "latest": {
-  "views": 0,
-  "averageViewPercentage": 0,
-  "averageViewDuration": 0,
-  "public_views": 5
+  "views": 5,
+  "averageViewPercentage": 2.74,
+  "averageViewDuration": 17,
+  "public_views": 7
  },
  "active_thumbnail_drive_id": "1PoKi-ZY3gF_zcxaP5jESvfgNro_PJy7q",
  "active_thumbnail_candidate_id": null,

@@ -1621,6 +1621,12 @@
    "averageViewPercentage": 7.99,
    "averageViewDuration": 50,
    "public_views": 1
+  },
+  "7d": {
+   "views": 1,
+   "averageViewPercentage": 7.99,
+   "averageViewDuration": 50,
+   "public_views": 3
   }
  },
  "short_scene": "The Inert Barrier",
@@ -1633,5 +1639,6 @@
  "active_thumbnail_drive_id": "1rpZjTqS0ESAPglNOux81z4yocFjUk-nz",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "clean_frame",
- "active_thumbnail_heuristic_score": 74
+ "active_thumbnail_heuristic_score": 74,
+ "drop": null
 }
