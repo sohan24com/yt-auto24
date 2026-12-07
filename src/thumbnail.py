@@ -607,6 +607,31 @@ def _photo_rank(rows):
     return picked
 
 
+def short_cover(image, headline, badge="WATCH THE FULL STORY", size=(1080, 1920)):
+    """Vertical (9:16) cover for a Short: a real frame zoomed to the subject over a blurred copy of itself,
+    a big hook headline at the top and a red call-to-action banner. Only words from the narration are used."""
+    cw, ch = size
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    bg = ImageOps.fit(image, size, Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(28))
+    bg = ImageEnhance.Brightness(bg).enhance(0.55).convert("RGBA")
+    iw, ih = image.size
+    box_w, box_h = iw * 0.62, ih * 0.66                  # subject zone: skips burned subtitles and top overlays
+    left, top = (iw - box_w) / 2, ih * 0.10
+    fg = image.crop((round(left), round(top), round(left + box_w), round(top + box_h)))
+    fg = fg.resize((cw - 60, round((cw - 60) * fg.height / fg.width)), Image.Resampling.LANCZOS)
+    fg = ImageEnhance.Color(ImageEnhance.Contrast(fg).enhance(1.1)).enhance(1.15).convert("RGBA")
+    frame = Image.new("RGBA", (fg.width + 12, fg.height + 12), (255, 255, 255, 255))
+    frame.paste(fg, (6, 6))
+    y = (ch - frame.height) // 2 + 60
+    bg.alpha_composite(frame, (30 - 6, y))
+    if headline:
+        block = _banner(str(headline).upper(), cw - 80, 3, 120, 56, BANNER_DARK, "last")
+        bg.alpha_composite(block, (max(0, (cw - block.width) // 2), max(80, y - block.height - 40)))
+    cta = _banner(badge.upper(), cw - 160, 2, 64, 36, BANNER_RED, "longest")
+    bg.alpha_composite(cta, (max(0, (cw - cta.width) // 2), min(ch - cta.height - 330, y + frame.height + 50)))
+    return _vignette(bg, 0.5).convert("RGB")
+
+
 def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portraits=None,
                                real_people=False):
     """Create 8–10 distinct local concepts, rank with a heuristic, QC, and export top 3."""

@@ -716,6 +716,19 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
         short_id = Y.upload(out, f"{title[:80]} #Shorts", description,
                             list(tags or ["documentary"]) + ["shorts"],
                             idempotency_tag=tag)
+    if not existing:                                       # vertical cover from a real frame of the same moment
+        try:
+            from PIL import Image
+            frame = Path(wd) / "short_frame.jpg"
+            TH.grab_frame(final_path, start + min(2.0, duration / 3), frame)
+            cover = Path(wd) / "short_cover.jpg"
+            TH.short_cover(Image.open(frame),
+                           SH.short_hook_text(scenes[scene_index].get("narration", ""))).save(
+                cover, "JPEG", quality=92, optimize=True)
+            Y.set_thumbnail(short_id, cover)
+            print("short cover set")
+        except Exception as e:
+            print("Short cover not set (non-fatal):", type(e).__name__)
     record["short_scene"] = scenes[scene_index].get("title", "")
     record["short_id"] = short_id
     try:
