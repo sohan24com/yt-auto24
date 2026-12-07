@@ -2460,5 +2460,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Royal Encounters"
+ "short_scene": "The Royal Encounters",
+ "latest": {
+  "public_views": 2
+ }
 }

@@ -2370,5 +2370,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Seconds Before Descent"
+ "short_scene": "The Seconds Before Descent",
+ "latest": {
+  "public_views": 2
+ }
 }
