@@ -1342,3 +1342,13 @@ class RealPhotoThumbnailTests(unittest.TestCase):
             out = thumbnail.generate_thumbnail_package(self._frames(td, ["illustration"] * 3), [], {"topic": "Johnstown flood"},
                                                        meta, Path(td) / "o")
             self.assertFalse(any(c["concept"].startswith("real_photo") for c in out["report"]["candidates"]))
+
+
+class ShortCoverTests(unittest.TestCase):
+    def test_cover_is_vertical_1080x1920_with_or_without_headline(self):
+        from PIL import Image
+        from src import thumbnail
+        frame = Image.new("RGB", (1280, 720), (60, 90, 130))
+        for headline in ("THE CLUB KNEW", ""):
+            cover = thumbnail.short_cover(frame, headline)
+            self.assertEqual(cover.size, (1080, 1920))
