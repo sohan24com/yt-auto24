@@ -64,22 +64,44 @@ def _score(query, text):
     return len(_words(query) & _words(text))
 
 
+_cooldown = {}        # host -> time until which it is skipped (rate-limited or unreachable)
+_host_fails = {}
+COOLDOWN_SECONDS = 900
+
+
+def _host(url):
+    return re.sub(r"^https?://([^/]+).*$", r"\1", url)
+
+
 def _get(url, headers=None, **kw):
-    for i in range(3):
+    """GET json. A rate-limited (429) or repeatedly failing host is skipped for 15 minutes instead of
+    stalling every later shot behind long sleeps and timeouts."""
+    host = _host(url)
+    if _cooldown.get(host, 0) > time.time():
+        return {}
+    for i in range(2):
         try:
             if "pixabay.com" in url:                       # Pixabay allows ~100 requests/minute
                 wait = 0.7 - (time.time() - _last_pixabay[0])
                 if wait > 0:
                     time.sleep(wait)
                 _last_pixabay[0] = time.time()
-            r = requests.get(url, headers=headers, timeout=30, **kw)
+            r = requests.get(url, headers=headers, timeout=20, **kw)
             if r.status_code == 429:
-                time.sleep(30)
-                continue
+                _cooldown[host] = time.time() + COOLDOWN_SECONDS
+                print(f"footage: {host} rate-limited, skipping it for {COOLDOWN_SECONDS // 60} min")
+                return {}
             if r.ok:
+                _host_fails[host] = 0
                 return r.json()
+            return {}
         except Exception:
-            time.sleep(3)
+            _host_fails[host] = _host_fails.get(host, 0) + 1
+            if _host_fails[host] >= 3:
+                _cooldown[host] = time.time() + COOLDOWN_SECONDS
+                print(f"footage: {host} unreachable, skipping it for {COOLDOWN_SECONDS // 60} min")
+                return {}
+            time.sleep(2)
     return {}
 
 
