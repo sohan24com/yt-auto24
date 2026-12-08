@@ -187,8 +187,12 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
     steps = 36                                             # progress bar as timed boxes: no extra video sources
     bar = "".join(f",drawbox=x={k * 30}:y=1880:w=30:h=12:color=0xFFD60A:t=fill:enable='gte(t,{secs * k / steps:.3f})'"
                   for k in range(steps))
-    fc = (f"[0:v]crop=w='ih*{side}':h='ih*{side}':x='(iw-ih*{side})*{xfrac}':y='ih*0.03',"
-          "scale=1080:1080:flags=lanczos,setsar=1,pad=1080:1920:0:420:black,"
+    # Whole frame is kept (no cropping), so place names, dates, labels and maps are never cut off;
+    # the square is filled by a blurred, darkened copy of the same picture.
+    fc = ("[0:v]split=2[a][b];"
+          "[a]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,boxblur=28:4,eq=brightness=-0.18[bgv];"
+          "[b]scale=1080:-2:flags=lanczos,setsar=1[fg];"
+          "[bgv][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,pad=1080:1920:0:420:black,"
           "drawbox=x=0:y=420:w=1080:h=1080:color=0xFFD60A@0.95:t=7,"
           "drawbox=x=14:y=434:w=1052:h=1052:color=white@0.55:t=2"
           f"{hook_filter}{subs_filter},"
