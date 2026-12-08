@@ -111,7 +111,10 @@ Angle: {topic['angle']}
 
 STORY CONTRACT
 - Create exactly 18 numbered scenes in exactly three acts: Act I scenes 1-5; Act II scenes 6-14; Act III scenes 15-18.
-- Scene 1 is a standalone cold-open hook: one truthful sentence of 8 to 12 words (never fewer than 7), no greeting, no channel intro.
+- Scene 1 is a standalone cold-open hook: one truthful sentence of 8 to 11 words (never fewer than 7), no greeting, no channel intro.
+  HARD LIMIT: Scene 1 narration is that single sentence and nothing else; spoken aloud it must take under 4.5 seconds,
+  so use short plain words, no long names or numbers, no commas. Best hook shapes: a shocking consequence ("One volcano starved a continent."),
+  a precise impossible-sounding fact, or a question whose answer the film delivers. Put names and detail in Scene 2.
   It must open a specific, evidence-linked question answered later. It is the entire hook scene, not a paragraph that runs past five seconds.
   The opening should make viewers care about the stakes and tease one surprising fact only when it is supported by a source linked to Scene 1.
   The first eight seconds use four distinct, narration-matched visual beats, a restrained impact at frame one, and a short riser; no generic montage.
