@@ -158,7 +158,7 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
     try:
         frame_path = Path(out).resolve().with_name(Path(out).stem + "_crop.jpg")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start + secs / 3:.3f}", "-i", str(final),
-                        "-frames:v", "1", str(frame_path)], capture_output=True, text=True)
+                        "-frames:v", "1", str(frame_path)], capture_output=True, text=True, timeout=60)
         xfrac = smart_crop_x(frame_path)
     except Exception:
         xfrac = 0.5
@@ -184,16 +184,17 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
             sub_path = ass_path.as_posix().replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
             subs_filter = f",subtitles='{sub_path}'"
     side = f"{CROP_FRACTION}"
+    steps = 36                                             # progress bar as timed boxes: no extra video sources
+    bar = "".join(f",drawbox=x={k * 30}:y=1880:w=30:h=12:color=0xFFD60A:t=fill:enable='gte(t,{secs * k / steps:.3f})'"
+                  for k in range(steps))
     fc = (f"[0:v]crop=w='ih*{side}':h='ih*{side}':x='(iw-ih*{side})*{xfrac}':y='ih*0.03',"
-          "scale=1080:1080:flags=lanczos,setsar=1[sq];"
-          f"color=c=black:s=1080x1920:r=30:d={secs:.3f}[bg];[bg][sq]overlay=0:420:shortest=1,"
+          "scale=1080:1080:flags=lanczos,setsar=1,pad=1080:1920:0:420:black,"
           "drawbox=x=0:y=420:w=1080:h=1080:color=0xFFD60A@0.95:t=7,"
           "drawbox=x=14:y=434:w=1052:h=1052:color=white@0.55:t=2"
           f"{hook_filter}{subs_filter},"
           f"drawtext=font='DejaVu Sans':text='WATCH THE FULL DOCUMENTARY':fontsize=42:fontcolor=white:"
-          f"borderw=3:bordercolor=black:x=(w-text_w)/2:y=1790:enable='gte(t,{max(0, secs - 5):.2f})'[body];"
-          f"color=c=0xFFD60A:s=1080x12:r=30:d={secs:.3f}[bar];"
-          f"[body][bar]overlay=x='-w+w*t/{secs:.3f}':y=1880:shortest=1,"
+          f"borderw=3:bordercolor=black:x=(w-text_w)/2:y=1790:enable='gte(t,{max(0, secs - 5):.2f})'"
+          f"{bar},"
           f"fade=t=in:st=0:d=0.3,fade=t=out:st={max(secs - 0.4, 0):.3f}:d=0.4[v]")
     audio = ("highpass=f=70,lowpass=f=14000,acompressor=threshold=-20dB:ratio=3:attack=15:release=200,"
              "loudnorm=I=-14:TP=-1.5:LRA=9,"
@@ -203,7 +204,8 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
                             "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
                             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30",
                             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
-                            "-af", audio, "-movflags", "+faststart", str(out)], capture_output=True, text=True)
+                            "-af", audio, "-t", f"{secs:.3f}", "-movflags", "+faststart", str(out)],
+                           capture_output=True, text=True, timeout=900)
         if r.returncode:
             raise RuntimeError(r.stderr[-1200:])
     finally:
