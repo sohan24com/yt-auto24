@@ -1366,3 +1366,18 @@ class ShortsV2Tests(unittest.TestCase):
         p = pathlib.Path(tempfile.mkdtemp()) / "s.ass"
         self.assertGreater(SH.short_subtitles([(0, 3, "the dam was never safe at all")], p), 0)
         self.assertIn("PlayResY: 1920", p.read_text())
+
+
+class HostCooldownTests(unittest.TestCase):
+    def test_rate_limited_host_is_skipped(self):
+        from unittest.mock import patch, MagicMock
+        import importlib
+        from src import footage as F
+        real_get = F._REAL_GET
+        F._cooldown.clear()
+        r = MagicMock(status_code=429, ok=False)
+        with patch.object(F.requests, "get", return_value=r) as g:
+            self.assertEqual(real_get("https://api.example.org/a"), {})
+            self.assertEqual(real_get("https://api.example.org/b"), {})
+        self.assertEqual(g.call_count, 1)
+        F._cooldown.clear()
