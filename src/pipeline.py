@@ -699,22 +699,28 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
         raise RuntimeError("saved scene narration is missing; cannot safely resume the Short")
     out = Path(wd) / "short.mp4"
     start, duration, scene_index = SH.choose_moment(scenes, starts, durs, seconds)
-    SH.make_short(final_path, start, duration, out,
+    cues = []
+    try:                                                   # spoken words inside the Short window, on its own clock
+        for a, b, text in CAP.cue_list(scenes, durs, []):
+            if b > start and a < start + duration:
+                cues.append((max(0.0, a - start), min(duration, b - start), text))
+    except Exception as e:
+        print("Short captions skipped (non-fatal):", type(e).__name__)
+    SH.make_short(final_path, start, duration, out, cues=cues,
                   hook_text=SH.short_hook_text(scenes[scene_index].get("narration", "")))
     problems = media_problems(out, expected_duration=duration, portrait=True,
                               expected_fps=30, deep=True)
     if problems:
         raise RuntimeError("Short quality check failed: " + "; ".join(problems))
     video_url = record["url"]
-    description = (f"Watch the full documentary: {video_url}\n"
-                   "The story continues in the full video.\n\n#Shorts #documentary")
+    short_title, description, short_tags = SH.short_metadata(
+        title, scenes[scene_index].get("narration", ""), tags, video_url)
     tag = _short_tag(record["job_id"])
     existing = Y.find_upload_by_tag(tag)
     if existing:
         short_id = existing
     else:
-        short_id = Y.upload(out, f"{title[:80]} #Shorts", description,
-                            list(tags or ["documentary"]) + ["shorts"],
+        short_id = Y.upload(out, short_title, description, short_tags or ["documentary", "shorts"],
                             idempotency_tag=tag)
     if not existing:                                       # vertical cover from a real frame of the same moment
         try:
