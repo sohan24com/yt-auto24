@@ -1963,6 +1963,12 @@
    "averageViewPercentage": 24.29,
    "averageViewDuration": 149,
    "public_views": 17
+  },
+  "7d": {
+   "views": 17,
+   "averageViewPercentage": 22.42,
+   "averageViewDuration": 138,
+   "public_views": 17
   }
  },
  "localized": [
@@ -1987,5 +1993,9 @@
  "active_thumbnail_drive_id": "1r1TKQ0rpaK2CWaYI9EtBKUb-57Siw7RJ",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "split_evidence",
- "active_thumbnail_heuristic_score": 77
+ "active_thumbnail_heuristic_score": 77,
+ "drop": {
+  "at_ratio": 0.05,
+  "scene": "April 1986"
+ }
 }

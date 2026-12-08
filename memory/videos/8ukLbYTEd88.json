@@ -2640,5 +2640,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Setup"
+ "short_scene": "The Setup",
+ "latest": {
+  "public_views": 2
+ }
 }
