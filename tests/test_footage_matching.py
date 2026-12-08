@@ -1373,7 +1373,7 @@ class HostCooldownTests(unittest.TestCase):
         from unittest.mock import patch, MagicMock
         import importlib
         from src import footage as F
-        real_get = F._REAL_GET
+        real_get = getattr(F, "_REAL_GET", F._get)
         F._cooldown.clear()
         r = MagicMock(status_code=429, ok=False)
         with patch.object(F.requests, "get", return_value=r) as g:
@@ -1401,7 +1401,7 @@ class TopicQueueTests(unittest.TestCase):
         import json
         from src import topic as T
         from src.common import cfg
-        q = json.loads(T.REAL_QUEUE_FILE.read_text(encoding="utf-8"))
+        q = json.loads(T.QUEUE_FILE.read_text(encoding="utf-8"))
         self.assertEqual(len(q), 30)
         self.assertEqual(len({x["topic"] for x in q}), 30)
         self.assertTrue(all(x["category"] in cfg()["category_mix"] for x in q))

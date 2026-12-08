@@ -69,10 +69,13 @@ def pick_category(exclude=()):
 
 
 QUEUE_FILE = Path(__file__).resolve().parent.parent / "topics_queue.json"
+NO_QUEUE_ENV = "YT_AUTO24_NO_TOPIC_QUEUE"      # set by the test package so Gemini-path tests stay hermetic
 
 
 def queued_topic(used, allowed=None, path=None):
     """Next hand-curated topic not yet used (ledger = past videos), matching this slot's categories."""
+    if not path and os.environ.get(NO_QUEUE_ENV):
+        return None
     try:
         queue = json.loads(Path(path or QUEUE_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
