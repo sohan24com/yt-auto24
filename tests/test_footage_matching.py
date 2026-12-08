@@ -1373,7 +1373,7 @@ class HostCooldownTests(unittest.TestCase):
         from unittest.mock import patch, MagicMock
         import importlib
         from src import footage as F
-        real_get = F._REAL_GET
+        real_get = getattr(F, "_REAL_GET", F._get)
         F._cooldown.clear()
         r = MagicMock(status_code=429, ok=False)
         with patch.object(F.requests, "get", return_value=r) as g:
