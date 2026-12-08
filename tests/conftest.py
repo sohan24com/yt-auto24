@@ -7,3 +7,4 @@ def _no_open_archive_network(monkeypatch):
     from src import footage
     footage._REAL_GET = footage._get
     monkeypatch.setattr(footage, "_get", lambda *a, **k: {})
+

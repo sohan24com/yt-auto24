@@ -1,8 +1,10 @@
 """Select diverse, evidence-rich documentary subjects without repeating recent topics."""
+import json
 import math
 import os
 import random
 import re
+from pathlib import Path
 from difflib import SequenceMatcher
 
 from .common import cfg, gemini, load_videos, load_insights
@@ -66,9 +68,38 @@ def pick_category(exclude=()):
     return random.choices(categories, weights)[0]
 
 
+QUEUE_FILE = Path(__file__).resolve().parent.parent / "topics_queue.json"
+NO_QUEUE_ENV = "YT_AUTO24_NO_TOPIC_QUEUE"      # set by the test package so Gemini-path tests stay hermetic
+
+
+def queued_topic(used, allowed=None, path=None):
+    """Next hand-curated topic not yet used (ledger = past videos), matching this slot's categories."""
+    if not path and os.environ.get(NO_QUEUE_ENV):
+        return None
+    try:
+        queue = json.loads(Path(path or QUEUE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for item in queue if isinstance(queue, list) else []:
+        if not isinstance(item, dict) or not str(item.get("topic", "")).strip():
+            continue
+        if allowed and item.get("category") not in allowed:
+            continue
+        if _topic_is_duplicate(item["topic"], used):
+            continue
+        return {"topic": item["topic"], "angle": item.get("angle", ""), "category": item.get("category", ""),
+                "search_demand": 8, "uniqueness": 8, "evidence_depth": 8, "source": "queue"}
+    return None
+
+
 def choose_topic():
     c = cfg()
-    used = [v["topic"] for v in load_videos() if v.get("topic")][-160:]
+    all_used = [v["topic"] for v in load_videos() if v.get("topic")]
+    queued = queued_topic(all_used, slot_categories())
+    if queued:
+        print("topic from curated queue:", queued["topic"])
+        return queued
+    used = all_used[-160:]
     lessons = "\n".join("- " + l for l in load_insights().get("lessons", []))
     attempted_categories = []
     feedback = ""
