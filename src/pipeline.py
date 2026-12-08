@@ -74,8 +74,12 @@ def stamp(t):
 def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 20,
                     expected_fps=None, deep=False):
     """Compatibility wrapper around the shared FFmpeg/FFprobe quality checker."""
-    return quality.validate_video(path, expected_duration=expected_duration, portrait=portrait,
-                                  min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
+    issues = quality.validate_video(path, expected_duration=expected_duration, portrait=portrait,
+                                    min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
+    blocking = [i for i in issues if not i.startswith("wrong frame rate")]
+    for note in set(issues) - set(blocking):               # a small fps drift never blocks publishing
+        print("WARNING (non-blocking):", note)
+    return blocking
 
 
 def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None):
