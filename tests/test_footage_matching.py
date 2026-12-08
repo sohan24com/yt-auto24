@@ -1352,3 +1352,17 @@ class ShortCoverTests(unittest.TestCase):
         for headline in ("THE CLUB KNEW", ""):
             cover = thumbnail.short_cover(frame, headline)
             self.assertEqual(cover.size, (1080, 1920))
+
+
+class ShortsV2Tests(unittest.TestCase):
+    def test_metadata_and_subtitles(self):
+        from src import shorts as SH
+        import tempfile, pathlib
+        t, d, k = SH.short_metadata("Dam Collapse", "The dam failed. Then more.", ["dam", "flood"], "https://y/x")
+        self.assertTrue(t.endswith("#Shorts"))
+        self.assertIn("https://y/x", d)
+        self.assertIn("#documentary", d)
+        self.assertIn("shorts", k)
+        p = pathlib.Path(tempfile.mkdtemp()) / "s.ass"
+        self.assertGreater(SH.short_subtitles([(0, 3, "the dam was never safe at all")], p), 0)
+        self.assertIn("PlayResY: 1920", p.read_text())

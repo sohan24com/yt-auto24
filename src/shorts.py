@@ -50,12 +50,118 @@ def short_hook_text(narration, max_words=5):
     return " ".join(words[:max(1, int(max_words))]).upper()
 
 
-def make_short(final, start, secs, out, hook_text=""):
-    """Create a 9:16 excerpt with a clear full-documentary end card."""
+CROP_FRACTION = 0.74          # square window = 74% of the source height: stays above the burned-in subtitles
+HIGHLIGHT_COLOUR = "&H0AD6FF&"  # amber-yellow (BGR)
+EMPHASIS = {"never", "secret", "hidden", "killed", "died", "dead", "warned", "ignored", "lie", "lied", "truth",
+            "mystery", "impossible", "disaster", "collapsed", "vanished", "betrayed", "forbidden", "unknown"}
+STOP = {"the", "and", "that", "this", "with", "from", "were", "have", "had", "was", "for", "but", "not", "his", "her",
+        "its", "they", "their", "which", "into", "than", "then", "when", "what", "will", "would", "could", "there"}
+
+
+def is_keyword(word):
+    """Numbers, emphasis words and long distinctive words are worth colouring; common words never are."""
+    bare = re.sub(r"[^A-Za-z0-9']", "", word)
+    low = bare.lower()
+    if not bare or low in STOP:
+        return False
+    return bool(re.search(r"\d", bare)) or low in EMPHASIS or len(bare) >= 9
+
+
+def _ass_time(t):
+    t = max(0.0, t)
+    cs = int(round(t * 100))
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def short_subtitles(cues, path, per_group=4, max_highlights=2):
+    """ASS file for the black band under the picture: 3-4 word phrases, key words in amber. `cues` is
+    [(start, end, text)] already shifted to the Short's own clock. Returns the number of phrases written."""
+    head = ("[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 2\n\n[V4+ Styles]\n"
+            "Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,"
+            "StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\n"
+            "Style: Main,DejaVu Sans,70,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,5,2,8,50,50,1565,1\n\n"
+            "[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
+    lines = []
+    for a, b, text in cues:
+        words = str(text).replace("\n", " ").split()
+        groups = [words[i:i + per_group] for i in range(0, len(words), per_group)]
+        if not groups or b <= a:
+            continue
+        step = (b - a) / len(groups)
+        for k, group in enumerate(groups):
+            used, parts = 0, []
+            for w in group:
+                safe = w.replace("{", "(").replace("}", ")").replace("\\", "")
+                if is_keyword(w) and used < max_highlights:
+                    used += 1
+                    parts.append("{\\c" + HIGHLIGHT_COLOUR + "}" + safe.upper() + "{\\c&HFFFFFF&}")
+                else:
+                    parts.append(safe.upper())
+            lines.append(f"Dialogue: 0,{_ass_time(a + step * k)},{_ass_time(a + step * (k + 1))},Main,,0,0,0,,"
+                         + "{\\fad(60,60)}" + " ".join(parts))
+    Path(path).write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
+    return len(lines)
+
+
+def smart_crop_x(frame_path, fraction=CROP_FRACTION):
+    """Where the square window should start horizontally (0 = left edge, 1 = right edge): the position
+    with the most detail, so the subject stays in the middle of the square. 0.5 if it cannot tell."""
+    try:
+        from PIL import Image, ImageFilter, ImageStat
+        im = Image.open(frame_path).convert("L")
+        im = im.resize((320, round(320 * im.height / im.width)))
+        edges = im.filter(ImageFilter.FIND_EDGES)
+        w, h = edges.size
+        win = max(1, round(h * fraction))
+        if win >= w:
+            return 0.5
+        cols = [ImageStat.Stat(edges.crop((x, 0, x + 1, h))).sum[0] for x in range(w)]
+        best, best_x = -1.0, (w - win) // 2
+        for x in range(0, w - win + 1):
+            score = sum(cols[x:x + win])
+            centre_bias = 1.0 - 0.25 * abs((x + win / 2) - w / 2) / (w / 2)     # prefer central windows when close
+            if score * centre_bias > best:
+                best, best_x = score * centre_bias, x
+        return round(best_x / (w - win), 3)
+    except Exception:
+        return 0.5
+
+
+def short_metadata(title, narration, tags, video_url):
+    """(title, description, tags) for the Short: the spoken moment first, a link to the full film, hashtags."""
+    moment = " ".join(str(narration or "").split())
+    sentence = re.split(r"(?<=[.!?])\s+", moment)[0][:160] if moment else ""
+    hashtags = ["#Shorts"]
+    for tag in tags or []:
+        word = re.sub(r"[^A-Za-z0-9]", "", str(tag))
+        if 3 <= len(word) <= 24 and f"#{word}".lower() not in {h.lower() for h in hashtags}:
+            hashtags.append(f"#{word}")
+        if len(hashtags) >= 5:
+            break
+    if "#documentary" not in {h.lower() for h in hashtags}:
+        hashtags.append("#documentary")
+    description = "\n".join(x for x in (f"▶ Watch the full documentary: {video_url}", sentence,
+                                         "The story continues in the full video.", "", " ".join(hashtags)) if x is not None)
+    keywords = [str(t) for t in (tags or []) if str(t).strip()][:12] + ["shorts"]
+    return f"{str(title)[:80]} #Shorts", description[:4900], keywords
+
+
+def make_short(final, start, secs, out, hook_text="", cues=None):
+    """9:16 canvas (1080x1920): black bars, the picture as a 1080x1080 square in the middle (cropped around the
+    subject), a gold cinematic border, keyword-highlighted captions in the lower band, a hook for the first
+    3 seconds, a progress bar, soft fades at both ends (so a loop looks intentional) and enhanced voice."""
     start, secs = max(0.0, float(start)), max(1.0, float(secs))
     hook = str(hook_text or "").upper().strip()
-    hook_path = None
-    hook_filter = ""
+    hook_path = ass_path = frame_path = None
+    hook_filter = subs_filter = ""
+    xfrac = 0.5
+    try:
+        frame_path = Path(out).resolve().with_name(Path(out).stem + "_crop.jpg")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start + secs / 3:.3f}", "-i", str(final),
+                        "-frames:v", "1", str(frame_path)], capture_output=True, text=True)
+        xfrac = smart_crop_x(frame_path)
+    except Exception:
+        xfrac = 0.5
     if hook:
         rows = textwrap.wrap(hook, width=22, break_long_words=True, break_on_hyphens=False) or [hook]
         longest = max(map(len, rows))
@@ -69,21 +175,38 @@ def make_short(final, start, secs, out, hook_text=""):
         hook_filter = (f",drawtext=font='DejaVu Sans':textfile='{filter_path}':expansion=none:"
                        f"fontsize={font_size}:fontcolor=white:borderw=5:bordercolor=black:"
                        "box=1:boxcolor=black@0.52:boxborderw=18:line_spacing=8:"
-                       "x=(w-text_w)/2:y=210:enable='lt(t,3)'")
-    fc = ("[0:v]split=2[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-          "boxblur=30:5[bg];[b]scale=1080:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,"
-          f"null{hook_filter},"
+                       "x=(w-text_w)/2:y=170:enable='lt(t,3)'")
+    if cues:
+        fd, ass_name = tempfile.mkstemp(prefix="short-subs-", suffix=".ass", dir=str(Path(out).resolve().parent))
+        os.close(fd)
+        ass_path = Path(ass_name)
+        if short_subtitles(cues, ass_path):
+            sub_path = ass_path.as_posix().replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+            subs_filter = f",subtitles='{sub_path}'"
+    side = f"{CROP_FRACTION}"
+    fc = (f"[0:v]crop=w='ih*{side}':h='ih*{side}':x='(iw-ih*{side})*{xfrac}':y='ih*0.03',"
+          "scale=1080:1080:flags=lanczos,setsar=1[sq];"
+          f"color=c=black:s=1080x1920:r=30:d={secs:.3f}[bg];[bg][sq]overlay=0:420:shortest=1,"
+          "drawbox=x=0:y=420:w=1080:h=1080:color=0xFFD60A@0.95:t=7,"
+          "drawbox=x=14:y=434:w=1052:h=1052:color=white@0.55:t=2"
+          f"{hook_filter}{subs_filter},"
           f"drawtext=font='DejaVu Sans':text='WATCH THE FULL DOCUMENTARY':fontsize=42:fontcolor=white:"
-          f"borderw=3:bordercolor=black:x=(w-text_w)/2:y=h-210:enable='gte(t,{max(0,secs-5):.2f})'[v]")
+          f"borderw=3:bordercolor=black:x=(w-text_w)/2:y=1790:enable='gte(t,{max(0, secs - 5):.2f})'[body];"
+          f"color=c=0xFFD60A:s=1080x12:r=30:d={secs:.3f}[bar];"
+          f"[body][bar]overlay=x='-w+w*t/{secs:.3f}':y=1880:shortest=1,"
+          f"fade=t=in:st=0:d=0.3,fade=t=out:st={max(secs - 0.4, 0):.3f}:d=0.4[v]")
+    audio = ("highpass=f=70,lowpass=f=14000,acompressor=threshold=-20dB:ratio=3:attack=15:release=200,"
+             "loudnorm=I=-14:TP=-1.5:LRA=9,"
+             f"afade=t=in:st=0:d=0.2,afade=t=out:st={max(secs - 0.6, 0):.3f}:d=0.5")
     try:
         r = subprocess.run(["ffmpeg", "-y", "-ss", f"{start:.3f}", "-t", f"{secs:.3f}", "-i", str(final),
                             "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
-                            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-                            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
-                            "-af", f"afade=t=out:st={max(secs-2,0):.3f}:d=1.5",
-                            "-movflags", "+faststart", str(out)], capture_output=True, text=True)
+                            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", "30",
+                            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
+                            "-af", audio, "-movflags", "+faststart", str(out)], capture_output=True, text=True)
         if r.returncode:
             raise RuntimeError(r.stderr[-1200:])
     finally:
-        if hook_path:
-            hook_path.unlink(missing_ok=True)
+        for temp in (hook_path, ass_path, frame_path):
+            if temp:
+                Path(temp).unlink(missing_ok=True)
