@@ -1146,6 +1146,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     (wd / "audio_report.json").write_text(json.dumps(audio_report, ensure_ascii=False, indent=2), encoding="utf-8")
     base = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", "-map", "0:v", "-map", "1:a"]
     tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-r", str(FPS), "-fps_mode", "cfr",      # constant 30 fps: concat of mixed-rate clips drifted to ~29.6
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
     resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
