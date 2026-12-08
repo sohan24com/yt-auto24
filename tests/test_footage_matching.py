@@ -1381,3 +1381,27 @@ class HostCooldownTests(unittest.TestCase):
             self.assertEqual(real_get("https://api.example.org/b"), {})
         self.assertEqual(g.call_count, 1)
         F._cooldown.clear()
+
+
+class TopicQueueTests(unittest.TestCase):
+    def test_queue_skips_used_and_respects_category(self):
+        import json, tempfile, pathlib
+        from src import topic as T
+        f = pathlib.Path(tempfile.mkdtemp()) / "q.json"
+        f.write_text(json.dumps([
+            {"topic": "Alpha Event", "angle": "a?", "category": "space"},
+            {"topic": "Beta Event", "angle": "b?", "category": "ocean"},
+            {"topic": "Gamma Event", "angle": "c?", "category": "ocean"}]))
+        self.assertEqual(T.queued_topic([], ["ocean"], f)["topic"], "Beta Event")
+        self.assertEqual(T.queued_topic(["Beta Event"], ["ocean"], f)["topic"], "Gamma Event")
+        self.assertIsNone(T.queued_topic(["Beta Event", "Gamma Event"], ["ocean"], f))
+        self.assertEqual(T.queued_topic([], None, f)["topic"], "Alpha Event")
+
+    def test_real_queue_is_valid(self):
+        import json
+        from src import topic as T
+        from src.common import cfg
+        q = json.loads(T.REAL_QUEUE_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(len(q), 30)
+        self.assertEqual(len({x["topic"] for x in q}), 30)
+        self.assertTrue(all(x["category"] in cfg()["category_mix"] for x in q))
