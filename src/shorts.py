@@ -140,7 +140,7 @@ def short_metadata(title, narration, tags, video_url):
             break
     if "#documentary" not in {h.lower() for h in hashtags}:
         hashtags.append("#documentary")
-    description = "\n".join(x for x in (sentence, f"Watch the full documentary: {video_url}",
+    description = "\n".join(x for x in (f"▶ Watch the full documentary: {video_url}", sentence,
                                          "The story continues in the full video.", "", " ".join(hashtags)) if x is not None)
     keywords = [str(t) for t in (tags or []) if str(t).strip()][:12] + ["shorts"]
     return f"{str(title)[:80]} #Shorts", description[:4900], keywords
