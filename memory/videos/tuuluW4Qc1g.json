@@ -2255,6 +2255,12 @@
  "snapshots": {
   "24h": {
    "public_views": 6
+  },
+  "72h": {
+   "views": 4,
+   "averageViewPercentage": 1.11,
+   "averageViewDuration": 6,
+   "public_views": 6
   }
  },
  "localized": [

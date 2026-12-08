@@ -1,22 +1,22 @@
 {
  "weights": {
-  "space": 0.1,
-  "ancient_history": 0.1,
-  "ocean": 0.1,
-  "technology": 0.1,
-  "wildlife": 0.1,
-  "war": 0.1,
-  "lost_places": 0.1,
-  "business": 0.1,
-  "natural_disasters": 0.1,
-  "unsolved_mysteries": 0.1
+  "space": 0.098,
+  "ancient_history": 0.098,
+  "ocean": 0.098,
+  "technology": 0.117,
+  "wildlife": 0.098,
+  "war": 0.098,
+  "lost_places": 0.098,
+  "business": 0.098,
+  "natural_disasters": 0.098,
+  "unsolved_mysteries": 0.098
  },
  "lessons": [
-  "Focus topics on globally recognized historical or scientific anomalies (e.g., Tabby's Star, Wow! Signal, Tunguska event) which generated 100+ views, avoiding hyper-niche academic subjects.",
-  "Craft titles as direct, intriguing questions starting with 'Why' or 'How' rather than cryptic or poetic statements to drive higher initial discovery.",
-  "Fix immediate viewer drop-off occurring consistently between 2% and 5% into the video by streamlining the introduction and cutting throat-clearing exposition.",
-  "Ensure the opening hook immediately introduces the core mystery and stakes within the first 15 seconds to prevent early abandonment in scenes like 'The First Anomaly' or 'The Signal from Sagittarius'.",
-  "Maintain strict narrative pacing in the opening act; abrupt transitions into early documentary scenes cause high abandonment rates.",
-  "Abandon overly academic framing in favor of high-intrigue narrative hooks, as complex technical topics without strong emotional or mysterious framing suffer from sub-10% view durations."
+  "Choose high-curiosity topics with broad universal appeal, like Tabby's Star or the 80 Million Flattened Trees, which heavily outperform niche scientific jargon or overly abstract historical events.",
+  "Craft punchy, question-based titles or high-intrigue hooks rather than long, descriptive, or passive sentences to maximize initial click-through and viewer retention.",
+  "Hook the audience immediately in the first 0 to 5 percent of the video, avoiding slow exposition, lengthy scene-setting, or dry historical context that causes instant drop-off.",
+  "Fix early pacing bottlenecks around the 2% to 5% mark (such as during 'The First Anomaly' or 'The Scorched Wilderness' scenes) by injecting high-energy narrative tension right after the intro.",
+  "Focus documentary production efforts heavily on proven winning niches like space anomalies, historical mysteries, and unexplained phenomena instead of obscure micro-topics.",
+  "Keep average view duration above 30% by cutting unnecessary fluff in the first 30 seconds and maintaining a fast, revelation-driven narrative structure."
  ]
 }

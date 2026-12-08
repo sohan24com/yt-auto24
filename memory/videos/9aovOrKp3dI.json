@@ -1911,6 +1911,12 @@
    "averageViewPercentage": 23,
    "averageViewDuration": 131,
    "public_views": 59
+  },
+  "7d": {
+   "views": 63,
+   "averageViewPercentage": 30.3,
+   "averageViewDuration": 173,
+   "public_views": 63
   }
  },
  "localized": [
@@ -1931,5 +1937,9 @@
   "averageViewPercentage": 30.3,
   "averageViewDuration": 173,
   "public_views": 63
+ },
+ "drop": {
+  "at_ratio": 0.03,
+  "scene": "The Era of Mainframes"
  }
 }
