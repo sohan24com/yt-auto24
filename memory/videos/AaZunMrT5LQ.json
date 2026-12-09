@@ -2186,6 +2186,12 @@
    "averageViewPercentage": 18.52,
    "averageViewDuration": 115,
    "public_views": 69
+  },
+  "7d": {
+   "views": 73,
+   "averageViewPercentage": 28.48,
+   "averageViewDuration": 176,
+   "public_views": 74
   }
  },
  "localized": [
@@ -2206,5 +2212,9 @@
   "averageViewPercentage": 28.48,
   "averageViewDuration": 176,
   "public_views": 74
+ },
+ "drop": {
+  "at_ratio": 0.02,
+  "scene": "Two Indistinguishable Twins"
  }
 }

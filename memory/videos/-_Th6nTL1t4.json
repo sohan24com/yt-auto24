@@ -2355,5 +2355,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Puppet Master"
+ "short_scene": "The Puppet Master",
+ "latest": {
+  "public_views": 1
+ }
 }

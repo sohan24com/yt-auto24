@@ -438,12 +438,66 @@ def _chart_lines(chart, begin, end):
     return out
 
 
+CASE_X, CASE_Y, CASE_W = 1300, 110, 560
+CASE_ROW = 74
+GOLD = "&H0AD6FF&"                                         # BGR of #FFD60A
+
+
+def _casefile_lines(rows, begin, end):
+    """The documentary case file: a black panel with a gold frame on the right; each fact is written in turn
+    (gold label over white text). Black, gold and white only."""
+    n = len(rows)
+    height = 66 + CASE_ROW * n + 14
+    x, y = CASE_X, CASE_Y
+    t = ass_time
+    out = []
+    box = lambda x0, y0, x1, y1: f"m {x0} {y0} l {x1} {y0} l {x1} {y1} l {x0} {y1}"
+    out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{GOLD}\\fad(300,300)\\p1}}"
+               + box(x - 5, y - 5, x + CASE_W + 5, y + height + 5))
+    out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H10&\\fad(300,300)"
+               f"\\clip({x},{y},{x},{y + height})\\t(0,500,\\clip({x},{y},{x + CASE_W},{y + height}))\\p1}}"
+               + box(x, y, x + CASE_W, y + height))
+    out.append(f"Dialogue: 2,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{GOLD}\\fad(300,300)\\p1}}"
+               + box(x, y, x + CASE_W, y + 54))
+    out.append(f"Dialogue: 3,{t(begin + 0.2)},{t(end)},Board,,0,0,0,,{{\\an8\\pos({x + CASE_W // 2},{y + 8})\\fs30\\b1\\c&H000000&\\fad(250,300)}}"
+               "DOCUMENTARY CASE FILE")
+    step = max(0.9, min(1.6, (end - begin - 1.5) / (n + 1)))
+    for k, (label, value) in enumerate(rows):
+        at = begin + 0.8 + step * k
+        if at >= end - 0.8:
+            break
+        ry = y + 66 + CASE_ROW * k
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ry})\\fs24\\b1\\c{GOLD}\\fad(150,300)}}"
+                   + _ass_safe(label + ":"))
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ry + 26})\\fs31\\b1\\c&HFFFFFF&\\fad(150,300)"
+                   f"\\clip({x + 24},{ry + 22},{x + 24},{ry + 66})\\t(0,400,\\clip({x + 24},{ry + 22},{x + CASE_W - 10},{ry + 66}))}}"
+                   + _ass_safe(value))
+        if k < n - 1:
+            out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{GOLD}\\1a&H80&\\p1}}"
+                       + box(x + 20, ry + 68, x + CASE_W - 20, ry + 70))
+    return out
+
+
 def explain_events(scenes, durs, hook_text=""):
     """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
     from .explain import _key
     lines, t0, last_place = [], 0.0, None
+    case_rows = next((sc["explain"]["casefile"] for sc in scenes
+                      if isinstance(sc.get("explain"), dict) and sc["explain"].get("casefile")), None)
+    case_done = False
     for i, (sc, d) in enumerate(zip(scenes, durs)):
         ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        if case_rows and not case_done and i >= 1:        # once, in a scene whose right side is free
+            vp = sc.get("visual_plan") if isinstance(sc.get("visual_plan"), dict) else {}
+            busy = any(ex.get(k) for k in ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow")) \
+                or (str(sc.get("information_reveal", "")).strip() and vp.get("animation"))
+            begin = t0 + 0.9
+            if ex.get("map_png"):
+                begin = t0 + 8.4                           # after the location map has gone
+            end = min(t0 + d - 0.4, begin + 6.0 + 1.4 * len(case_rows))
+            if not busy and end - begin >= 3.0 + 1.0 * len(case_rows):
+                lines += _casefile_lines(case_rows, begin, end)
+                case_done = True
         place = " · ".join(x for x in (ex.get("place"), ex.get("date")) if x)
         if place and place != last_place:
             lines.append(f"Dialogue: 2,{ass_time(t0 + 0.6)},{ass_time(min(t0 + d, t0 + 6.0))},Place,,0,0,0,,"
