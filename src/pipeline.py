@@ -710,7 +710,12 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
                 cues.append((max(0.0, a - start), min(duration, b - start), text))
     except Exception as e:
         print("Short captions skipped (non-fatal):", type(e).__name__)
-    SH.make_short(final_path, start, duration, out, cues=cues,
+    clean_path = Path(wd) / "short_clean.mp4"
+    use_clean = SH.clean_clip(wd, start, duration, clean_path)
+    print("Short source:", "clean footage (no burned-in text)" if use_clean else "final video",
+          "- whole frame always kept, never cropped")
+    SH.make_short(clean_path if use_clean else final_path, 0.0 if use_clean else start, duration, out, cues=cues,
+                  clean=False, title_text=SH.short_headline(title),
                   hook_text=SH.short_hook_text(scenes[scene_index].get("narration", "")))
     problems = media_problems(out, expected_duration=duration, portrait=True,
                               expected_fps=30, deep=True)

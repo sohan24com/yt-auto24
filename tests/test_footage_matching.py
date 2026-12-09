@@ -1405,3 +1405,19 @@ class TopicQueueTests(unittest.TestCase):
         self.assertEqual(len(q), 30)
         self.assertEqual(len({x["topic"] for x in q}), 30)
         self.assertTrue(all(x["category"] in cfg()["category_mix"] for x in q))
+
+
+class CleanShortSourceTests(unittest.TestCase):
+    def test_clean_clip_needs_working_files(self):
+        import tempfile
+        from src import shorts as SH
+        d = tempfile.mkdtemp()
+        self.assertFalse(SH.clean_clip(d, 0, 5, d + "/c.mp4"))
+
+
+class ShortHeadlineTests(unittest.TestCase):
+    def test_headline(self):
+        from src import shorts as SH
+        self.assertEqual(SH.short_headline("The Year Without A Summer: How One Volcano Changed Earth #Shorts"),
+                         "The Year Without A Summer")
+        self.assertEqual(SH.short_headline(""), "")
