@@ -743,8 +743,12 @@ class OpenRouterUnavailableError(RuntimeError):
 def _openrouter(prompt, system=None, json_out=True, temperature=0.9,
                 request_timeout=30):
     """Use OpenRouter's free-model router only; do not send calls to paid models."""
-    keys = [k for k in (env("OPENROUTER_API_KEY", False).strip(),
-                        env("OPENROUTER_API_KEY_2", False).strip()) if k]
+    names = ["OPENROUTER_API_KEY"] + [f"OPENROUTER_API_KEY_{n}" for n in range(2, 11)]
+    keys = []
+    for name in names:                                     # up to 10 keys, unset ones skipped, duplicates ignored
+        value = env(name, False).strip()
+        if value and value not in keys:
+            keys.append(value)
     if not keys:
         raise OpenRouterUnavailableError("OpenRouter credentials are not configured")
     if len(keys) > 1:
