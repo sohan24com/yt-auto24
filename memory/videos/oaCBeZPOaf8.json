@@ -2390,6 +2390,12 @@
  "snapshots": {
   "24h": {
    "public_views": 12
+  },
+  "72h": {
+   "views": 12,
+   "averageViewPercentage": 12.07,
+   "averageViewDuration": 81,
+   "public_views": 12
   }
  },
  "localized": [
@@ -2406,9 +2412,9 @@
  ],
  "short_scene": "March 18, 1925",
  "latest": {
-  "views": 11,
-  "averageViewPercentage": 12.83,
-  "averageViewDuration": 86,
+  "views": 12,
+  "averageViewPercentage": 12.07,
+  "averageViewDuration": 81,
   "public_views": 12
  },
  "active_thumbnail_drive_id": "1-NGfYVS6tAwZIhp09sVH_YrtmDQkXjS2",
