@@ -85,6 +85,15 @@ class SnapPlanTests(unittest.TestCase):
 
 
 class IllustrationTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from src import common
+        real = common.cfg()
+        cfg = {**real, "footage": {**(real.get("footage") or {}), "keep_low_quality": False}}
+        patcher = patch("src.common.cfg", return_value=cfg)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _asset(self, **kw):
         base = {"source": "Pexels", "match_score": 1, "reused": False}
         base.update(kw)
@@ -483,7 +492,7 @@ class DvidsTests(unittest.TestCase):
             {"id": "image:1", "title": "Ship at sea", "thumbnail": "https://x/1.jpg", "width": 4000,
              "unit_name": "U.S. Navy", "url": "https://dvids/1"},
             {"id": "image:2", "title": "Photo (c) Someone", "thumbnail": "https://x/2.jpg", "width": 4000},
-            {"id": "image:3", "title": "Tiny", "thumbnail": "https://x/3.jpg", "width": 500},
+            {"id": "image:3", "title": "Tiny", "thumbnail": "https://x/3.jpg", "width": 200},
             {"id": "news:4", "title": "Story", "thumbnail": "https://x/4.jpg"}]}
         with patch.dict(os.environ, {"DVIDS_API_KEY": ""}):
             self.assertEqual(footage._dvids("ship"), [])
@@ -1071,7 +1080,7 @@ class KeylessSourcesTests(unittest.TestCase):
         body = {"results": [
             {"id": "a", "url": "https://x/a.jpg", "license": "by", "width": 2000, "title": "Dam", "license_url": "l"},
             {"id": "b", "url": "https://x/b.jpg", "license": "by-nc", "width": 2000},
-            {"id": "c", "url": "https://x/c.jpg", "license": "cc0", "width": 500},
+            {"id": "c", "url": "https://x/c.jpg", "license": "cc0", "width": 200},
             {"id": "d", "url": "https://x/d.jpg", "license": "pdm", "width": 1500}]}
         with patch.object(footage, "_get", return_value=body) as g:
             out = footage._openverse("dam")
@@ -1487,10 +1496,22 @@ class CoverrTests(unittest.TestCase):
             {"id": "a1", "title": "Volcano smoke", "description": "ash", "tags": ["volcano"], "max_height": 1080,
              "is_vertical": False, "urls": {"mp4": "https://storage.coverr.co/videos/x?token=t"}},
             {"id": "v1", "title": "vertical", "max_height": 1920, "is_vertical": True, "urls": {"mp4": "u"}},
-            {"id": "lo", "title": "small", "max_height": 360, "is_vertical": False, "urls": {"mp4": "u"}}]}
+            {"id": "lo", "title": "small", "max_height": 120, "is_vertical": False, "urls": {"mp4": "u"}}]}
         F._coverr_budget[0] = 40
         with patch.dict(os.environ, {"COVERR_API_KEY": "k"}), patch.object(F, "_get", return_value=hits) as g:
             out = F._coverr("volcano")
         self.assertEqual([o[1] for o in out], ["coverr-a1"])
         self.assertEqual(out[0][5]["license_status"], "allowed_attribution")
         self.assertEqual(g.call_args.args[1]["x-api-key"], "k")
+
+
+class KeepLowQualityTests(unittest.TestCase):
+    def test_real_low_quality_clip_is_kept_but_fallbacks_are_still_replaceable(self):
+        from unittest.mock import patch
+        from src import common
+        real = common.cfg()
+        cfg = {**real, "footage": {**(real.get("footage") or {}), "keep_low_quality": True}}
+        with patch("src.common.cfg", return_value=cfg):
+            self.assertFalse(illustrate.is_weak({"source": "Pexels", "vision_score": 0, "match_score": 1, "reused": False}))
+            self.assertTrue(illustrate.is_weak({"source": "Generated context card", "is_context_fallback": True}))
+            self.assertTrue(illustrate.is_weak({"source": "Pexels", "reused": True}))

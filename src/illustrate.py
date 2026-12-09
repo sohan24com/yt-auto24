@@ -174,6 +174,12 @@ def is_weak(asset):
         return False
     if asset.get("is_context_fallback") or asset.get("reused"):
         return True
+    try:                                   # keep real footage even when it is low quality (config footage.keep_low_quality)
+        from .common import cfg
+        if (cfg().get("footage") or {}).get("keep_low_quality", True):
+            return False
+    except Exception:
+        pass
     score = asset.get("vision_score")
     if score is not None:
         return score < PASS_SCORE

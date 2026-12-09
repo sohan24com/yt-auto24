@@ -197,7 +197,7 @@ def _coverr(q):
              params={"query": q, "page_size": 10, "urls": "true", "sort": "popular"})
     out = []
     for h in (d.get("hits") or [])[:10]:
-        if h.get("is_vertical") or int(h.get("max_height") or 0) < 720:
+        if h.get("is_vertical") or int(h.get("max_height") or 0) < 240:
             continue
         url = (h.get("urls") or {}).get("mp4")
         if not url or not h.get("id"):
@@ -397,7 +397,7 @@ def _commons_photos(term, wd, limit=3):
     _commons_stats["hits"] += len((d.get("query") or {}).get("pages", {}))
     for pg in (d.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
-        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 400:
+        if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 300:
             _commons_stats["small_or_type"] += 1
             continue
         md = ii.get("extmetadata", {})
@@ -510,7 +510,7 @@ def _commons_maps(q):
         for pg in (d.get("query") or {}).get("pages", {}).values():
             ii = (pg.get("imageinfo") or [{}])[0]
             title = pg.get("title", "").replace("File:", "")[:90]
-            if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 800:
+            if ii.get("mime") not in ("image/jpeg", "image/png") or ii.get("width", 0) < 320:
                 continue
             if not re.search(r"(?i)\bmaps?\b|\bkarte\b|\bcarte\b|\bmapa\b", title):
                 continue
@@ -606,7 +606,7 @@ def _dvids(q):
             blob = " ".join(str(row.get(k, "")) for k in ("title", "short_description", "keywords", "credit"))
             if re.search(r"copyright|\u00a9|\(c\)", blob, re.I):
                 continue
-            if int(row.get("width") or 0) and int(row.get("width") or 0) < 1200:
+            if int(row.get("width") or 0) and int(row.get("width") or 0) < 400:
                 continue
             thumb = row.get("thumbnail")
             if isinstance(thumb, dict):
@@ -662,7 +662,7 @@ def _openverse(q):
         for row in (d.get("results") or [])[:12]:
             lic = str(row.get("license") or "").lower()
             url = row.get("url")
-            if lic not in ("cc0", "pdm", "by") or not url or int(row.get("width") or 0) < 1000:
+            if lic not in ("cc0", "pdm", "by") or not url or int(row.get("width") or 0) < 320:
                 continue
             title = str(row.get("title") or "")[:120]
             tags = " ".join(str(t.get("name", "")) for t in (row.get("tags") or [])[:8] if isinstance(t, dict))

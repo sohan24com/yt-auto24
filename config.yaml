@@ -98,6 +98,7 @@ localization:                  # translated titles/descriptions shown to viewers
 
 
 footage:
+  keep_low_quality: true    # keep real footage even when the vision check rates it weak; AI only replaces text cards and reused clips
   illustrations: true        # AI illustration only for shots with no matching real footage (disclosed in description)
   max_card_share: 0.35      # hold publishing if more shots than this are plain graphic cards
   illustration_cap: 40       # max image requests per video (free Cloudflare allocation ~170/day)
