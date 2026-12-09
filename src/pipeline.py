@@ -738,7 +738,8 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
             TH.grab_frame(final_path, start + min(2.0, duration / 3), frame)
             cover = Path(wd) / "short_cover.jpg"
             TH.short_cover(Image.open(frame),
-                           SH.short_hook_text(scenes[scene_index].get("narration", ""))).save(
+                           SH.short_hook_text(scenes[scene_index].get("narration", "")),
+                           title=SH.short_headline(title)).save(
                 cover, "JPEG", quality=92, optimize=True)
             Y.set_thumbnail(short_id, cover)
             print("short cover set")

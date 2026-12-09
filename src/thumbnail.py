@@ -607,29 +607,62 @@ def _photo_rank(rows):
     return picked
 
 
-def short_cover(image, headline, badge="WATCH THE FULL STORY", size=(1080, 1920)):
-    """Vertical (9:16) cover for a Short: a real frame zoomed to the subject over a blurred copy of itself,
-    a big hook headline at the top and a red call-to-action banner. Only words from the narration are used."""
+def short_cover(image, headline, badge="WATCH THE FULL DOCUMENTARY", size=(1080, 1920), title=""):
+    """Vertical (9:16) cover matching the Short's own layout: dark canvas (no blur), gold badge, big hot title,
+    the WHOLE real frame in a gold frame, the hook line in large type and a gold call-to-action button."""
     cw, ch = size
     image = ImageOps.exif_transpose(image).convert("RGB")
-    bg = ImageOps.fit(image, size, Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(28))
-    bg = ImageEnhance.Brightness(bg).enhance(0.55).convert("RGBA")
-    iw, ih = image.size
-    box_w, box_h = iw * 0.62, ih * 0.66                  # subject zone: skips burned subtitles and top overlays
-    left, top = (iw - box_w) / 2, ih * 0.10
-    fg = image.crop((round(left), round(top), round(left + box_w), round(top + box_h)))
-    fg = fg.resize((cw - 60, round((cw - 60) * fg.height / fg.width)), Image.Resampling.LANCZOS)
-    fg = ImageEnhance.Color(ImageEnhance.Contrast(fg).enhance(1.1)).enhance(1.15).convert("RGBA")
-    frame = Image.new("RGBA", (fg.width + 12, fg.height + 12), (255, 255, 255, 255))
-    frame.paste(fg, (6, 6))
-    y = (ch - frame.height) // 2 + 60
-    bg.alpha_composite(frame, (30 - 6, y))
-    if headline:
-        block = _banner(str(headline).upper(), cw - 80, 3, 120, 56, BANNER_DARK, "last")
-        bg.alpha_composite(block, (max(0, (cw - block.width) // 2), max(80, y - block.height - 40)))
-    cta = _banner(badge.upper(), cw - 160, 2, 64, 36, BANNER_RED, "longest")
-    bg.alpha_composite(cta, (max(0, (cw - cta.width) // 2), min(ch - cta.height - 330, y + frame.height + 50)))
-    return _vignette(bg, 0.5).convert("RGB")
+    canvas = Image.new("RGB", size, (11, 14, 20))
+    draw = ImageDraw.Draw(canvas)
+    gold, vy = (255, 214, 10), 560
+    fg = image.resize((cw, round(cw * image.height / image.width)), Image.Resampling.LANCZOS)
+    fg = ImageEnhance.Color(ImageEnhance.Contrast(fg).enhance(1.08)).enhance(1.12)
+    vh = fg.height
+    draw.rectangle((0, 0, cw, vy - 8), fill=(26, 34, 54))
+    canvas.paste(fg, (0, vy))
+    draw.rectangle((0, vy - 10, cw, vy), fill=gold)
+    draw.rectangle((0, vy + vh, cw, vy + vh + 10), fill=gold)
+
+    def centred(text, y, font, fill, stroke=0):
+        w = draw.textlength(text, font=font)
+        draw.text(((cw - w) / 2, y), text, font=font, fill=fill, stroke_width=stroke, stroke_fill=(0, 0, 0))
+
+    def wrap(text, font, width):
+        lines, cur = [], ""
+        for word in str(text).split():
+            trial = (cur + " " + word).strip()
+            if draw.textlength(trial, font=font) <= width or not cur:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = word
+        return lines + ([cur] if cur else [])
+
+    draw.rectangle((300, 150, 780, 214), fill=gold)
+    centred("UNTOLD TRUE STORY", 162, _font(32), (0, 0, 0))
+    title = str(title or "").upper().strip()
+    if title:
+        for size_px in (92, 80, 70, 60):
+            font = _font(size_px)
+            lines = wrap(title, font, cw - 120)
+            if len(lines) <= 2 or size_px == 60:
+                break
+        for i, line in enumerate(lines[:3]):
+            centred(line, 235 + i * round(size_px * 1.2), font, (255, 255, 255), 6)
+    hook = str(headline or "").upper().strip()
+    if hook:
+        for size_px in (92, 80, 70, 60, 50):
+            font = _font(size_px)
+            lines = wrap(hook, font, cw - 140)
+            if len(lines) <= 3:
+                break
+        y = vy + vh + 70
+        for i, line in enumerate(lines[:3]):
+            centred(line, y + i * round(size_px * 1.2), font, gold if i == len(lines[:3]) - 1 else (255, 255, 255), 6)
+    draw.rectangle((170, 1620, 910, 1704), fill=gold)
+    centred(str(badge).upper() + " \u25B6", 1646, _font(36), (0, 0, 0))
+    centred("NEW TRUE STORY EVERY DAY \u2022 @MyrqeloVault", 1730, _font(30), (255, 255, 255), 3)
+    return canvas
 
 
 def generate_thumbnail_package(frames, scenes, topic, metadata, out_dir, portraits=None,
