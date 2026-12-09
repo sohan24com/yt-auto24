@@ -188,6 +188,34 @@ def sanitize(raw, narration, corpus):
     return out
 
 
+CASE_ORDER = (("when", "WHEN"), ("where", "WHERE"), ("who", "WHO"), ("with_whom", "WITH WHOM"), ("what", "WHAT"),
+              ("why", "WHY"), ("how", "HOW"), ("result", "RESULT"), ("evidence", "EVIDENCE"))
+CASE_VALUE_MAX = 30
+
+
+def sanitize_casefile(raw, corpus):
+    """[(LABEL, value)] for the on-screen case file. Every value must be built from words (and every number from
+    digits) that appear in the narration, otherwise that row is dropped; fewer than 4 rows means no case file."""
+    if not isinstance(raw, dict):
+        return []
+    corpus_words, corpus_numbers = _words(corpus), set(re.findall(r"\d+", str(corpus)))
+    rows = []
+    for key, label in CASE_ORDER:
+        value = _text(raw.get(key))[:CASE_VALUE_MAX].strip(" .,;:-")
+        if not value or value.lower() in ("unknown", "n/a", "none", "not stated"):
+            continue
+        numbers = set(re.findall(r"\d+", value))
+        words = _words(value)
+        if numbers and not numbers <= corpus_numbers:
+            continue
+        if words and len(words & corpus_words) < max(1, int(len(words) * 0.6 + 0.5)):
+            continue
+        if not words and not numbers:
+            continue
+        rows.append((label, value))
+    return rows if len(rows) >= 4 else []
+
+
 def plan(scenes, topic=""):
     """Attach scene['explain'] to each scene. Never raises."""
     conf = (cfg().get("explain") or {})
@@ -221,12 +249,16 @@ def plan(scenes, topic=""):
             "per year or heights; at most 3 scenes in the whole video), "
             "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
             "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
+            "ALSO return one top-level casefile for the whole documentary: {when, where, who, with_whom, what, why, how, result, "
+            "evidence}, each a very short phrase <=30 chars (2-5 words) built ONLY from facts and words stated in the narration; "
+            "use an empty string for any field the narration does not clearly state or that is still debated (never guess a "
+            "cause); evidence = what proof the narration mentions (records, photographs, wreckage, measurements).\n"
             "Be generous but truthful: give a chain for at least 4 scenes that explain why/how, a timeline for every scene "
             "that states two or more dates, and a scale for the 3 most striking measurements in the whole video.\n"
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-            'Return ONLY JSON: {"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null}]}\n'
+             'Return ONLY JSON: {"casefile":{"when":"","where":"","who":"","with_whom":"","what":"","why":"","how":"","result":"","evidence":""},"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -245,6 +277,10 @@ def plan(scenes, topic=""):
             scene["explain"] = clean
             for k in counts:
                 counts[k] += 1 if clean.get(k) else 0
+        case = sanitize_casefile(result.get("casefile") if isinstance(result, dict) else None, corpus)
+        if case and scenes:
+            scenes[0].setdefault("explain", {})["casefile"] = case
+        print(f"case file: {len(case)} rows")
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
               f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']}, charts {counts['chart']}, routes {counts['route']} "
               f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")
