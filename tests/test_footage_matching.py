@@ -1515,3 +1515,30 @@ class KeepLowQualityTests(unittest.TestCase):
             self.assertFalse(illustrate.is_weak({"source": "Pexels", "vision_score": 0, "match_score": 1, "reused": False}))
             self.assertTrue(illustrate.is_weak({"source": "Generated context card", "is_context_fallback": True}))
             self.assertTrue(illustrate.is_weak({"source": "Pexels", "reused": True}))
+
+
+class CaseFileTests(unittest.TestCase):
+    ROWS = [("WHEN", "April 14-15, 1912"), ("WHERE", "North Atlantic Ocean"), ("WHAT", "Titanic sank after hitting an iceberg")]
+
+    def test_lines_use_only_black_gold_white(self):
+        from src import edit
+        lines = edit._casefile_lines(self.ROWS, 10.0, 30.0)
+        text = "\n".join(lines)
+        self.assertIn("DOCUMENTARY CASE FILE", text)
+        self.assertIn("April 14-15, 1912", text)
+        self.assertNotIn("&H0000FF&", text)
+
+    def test_shown_once_in_a_free_scene(self):
+        from src import edit
+        scenes = [{"narration": "a", "title": "t", "explain": {"casefile": self.ROWS}},
+                  {"narration": "b", "title": "t2", "explain": {}}]
+        ev = edit.explain_events(scenes, [20, 30])
+        self.assertEqual(sum("DOCUMENTARY CASE FILE" in e for e in ev), 1)
+
+    def test_sanitize_drops_ungrounded_rows(self):
+        from src import explain
+        corpus = "the ship sank in 1912 in the north atlantic after hitting an iceberg with many passengers"
+        raw = {"WHEN": "1912", "WHERE": "north atlantic", "WHAT": "ship hitting an iceberg", "WHO": "passengers", "WHY": "Napoleon"}
+        rows = explain.sanitize_casefile(raw, corpus)
+        self.assertEqual([r[0] for r in rows], ["WHEN", "WHERE", "WHO", "WHAT"])
+        self.assertEqual(explain.sanitize_casefile({"WHEN": "1912"}, corpus), [])
