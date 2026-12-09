@@ -1517,6 +1517,30 @@ class KeepLowQualityTests(unittest.TestCase):
             self.assertTrue(illustrate.is_weak({"source": "Pexels", "reused": True}))
 
 
+class ArchiveReportTests(unittest.TestCase):
+    def test_report_counts_searches_codes_and_never_prints_keys(self):
+        from src import footage as F
+        old = {k: os.environ.get(k) for k in ("SMITHSONIAN_API_KEY", "EUROPEANA_API_KEY", "DVIDS_API_KEY")}
+        os.environ["SMITHSONIAN_API_KEY"] = "secret-si-key"
+        os.environ["EUROPEANA_API_KEY"] = "secret-eu-key"
+        os.environ.pop("DVIDS_API_KEY", None)
+        try:
+            F.reset()
+            F._counted(lambda q: [1, 2, 3], "x")                       # unnamed provider: not counted
+            def _smithsonian(q):
+                return [("image", "a", "u", "Smithsonian Open Access", "t")]
+            F._counted(_smithsonian, "x")
+            F._note_http("api.si.edu", 403)
+            text = "\n".join(F.provider_report())
+            self.assertIn("archive Smithsonian: searches 1, candidates 1, used 0, http {403: 1}", text)
+            self.assertIn("archive Europeana: searches 0", text)
+            self.assertIn("archive DVIDS: no key set", text)
+            self.assertNotIn("secret", text)
+        finally:
+            for k, v in old.items():
+                os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+            F.reset()
+
 class CaseFileTests(unittest.TestCase):
     ROWS = [("WHEN", "April 14-15, 1912"), ("WHERE", "North Atlantic Ocean"), ("WHAT", "Titanic sank after hitting an iceberg")]
 

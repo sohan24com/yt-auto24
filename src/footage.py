@@ -50,10 +50,51 @@ def reset():
     _content_hashes.clear()
     _wiki_used[0] = 0
     _historical_flag[0] = False
+    _provider_stats.clear()
+    _http_codes.clear()
 
 
 def _key(name):
     return os.environ.get(name, "").strip()
+
+
+# Per-build diagnostics: how many searches each archive made, how many candidates came back, and the HTTP codes
+# the host answered with (a rejected key shows as 401/403, a bad query as 400), so a silent source is visible.
+_provider_stats = {}
+_http_codes = {}
+ARCHIVE_PROVIDERS = {"_smithsonian": "Smithsonian", "_europeana": "Europeana", "_dvids": "DVIDS"}
+
+
+def _note_http(host, status):
+    codes = _http_codes.setdefault(host, {})
+    codes[status] = codes.get(status, 0) + 1
+
+
+def _counted(provider, query):
+    """Run a provider and record how many candidates it returned. Same result, never raises."""
+    results = provider(query)
+    name = ARCHIVE_PROVIDERS.get(getattr(provider, "__name__", ""))
+    if name:
+        row = _provider_stats.setdefault(name, [0, 0])
+        row[0] += 1
+        row[1] += len(results or [])
+    return results
+
+
+def provider_report():
+    """One log line per configured archive: searches, candidates, shots won, HTTP codes. Never prints keys."""
+    hosts = {"Smithsonian": "api.si.edu", "Europeana": "api.europeana.eu", "DVIDS": "api.dvidshub.net"}
+    envs = {"Smithsonian": "SMITHSONIAN_API_KEY", "Europeana": "EUROPEANA_API_KEY", "DVIDS": "DVIDS_API_KEY"}
+    lines = []
+    for name, host in hosts.items():
+        if not _key(envs[name]):
+            lines.append(f"archive {name}: no key set")
+            continue
+        searches, found = _provider_stats.get(name, [0, 0])
+        won = sum(1 for a in _all if str(a.get("source", "")).startswith(name))
+        lines.append(f"archive {name}: searches {searches}, candidates {found}, used {won}, "
+                     f"http {dict(sorted(_http_codes.get(host, {}).items())) or 'none'}")
+    return lines
 
 
 def _words(text):
@@ -91,6 +132,7 @@ def _get(url, headers=None, **kw):
                 _cooldown[host] = time.time() + COOLDOWN_SECONDS
                 print(f"footage: {host} rate-limited, skipping it for {COOLDOWN_SECONDS // 60} min")
                 return {}
+            _note_http(host, r.status_code)
             if r.ok:
                 _host_fails[host] = 0
                 return r.json()
@@ -1093,7 +1135,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                 providers.append(_chronicling)
             providers += [_wellcome, _met, _artic, _cleveland, _rijksmuseum]
             for provider in providers:
-                a = _try(provider(query), query, used, wd, 1)
+                a = _try(_counted(provider, query), query, used, wd, 1)
                 if a:
                     return a
     for query in (q, alt):
