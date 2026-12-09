@@ -1421,3 +1421,23 @@ class ShortHeadlineTests(unittest.TestCase):
         self.assertEqual(SH.short_headline("The Year Without A Summer: How One Volcano Changed Earth #Shorts"),
                          "The Year Without A Summer")
         self.assertEqual(SH.short_headline(""), "")
+
+
+class OpenRouterKeysTests(unittest.TestCase):
+    def test_up_to_ten_keys_tried_in_order(self):
+        import os
+        from unittest.mock import patch
+        from src import common
+        env = {"OPENROUTER_API_KEY": "k1", "OPENROUTER_API_KEY_3": "k3", "OPENROUTER_API_KEY_10": "k10"}
+        seen = []
+
+        def fake(key, *a, **k):
+            seen.append(key)
+            if key != "k10":
+                raise common.OpenRouterUnavailableError("limit")
+            return "ok"
+        with patch.dict(os.environ, env, clear=False), patch.object(common, "_openrouter_one", side_effect=fake):
+            for n in (2, 4, 5, 6, 7, 8, 9):
+                os.environ.pop(f"OPENROUTER_API_KEY_{n}", None)
+            self.assertEqual(common._openrouter("hi"), "ok")
+        self.assertEqual(seen, ["k1", "k3", "k10"])
