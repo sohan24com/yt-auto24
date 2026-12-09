@@ -19,7 +19,7 @@ import requests
 from PIL import Image, ImageStat
 
 MODEL = "@cf/black-forest-labs/flux-1-schnell"
-STOCK_SOURCES = ("Pexels", "Pixabay")
+STOCK_SOURCES = ("Pexels", "Pixabay", "Coverr")
 PASS_SCORE = 2
 
 STYLE = ("Painterly historical documentary illustration, muted cinematic colours, dramatic natural "

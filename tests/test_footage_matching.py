@@ -1467,3 +1467,30 @@ class KeylessIllustrationTests(unittest.TestCase):
                 self.assertFalse(IL.generate("a scene", d / "b.jpg", state))
             self.assertTrue(state.keyless_off)
             self.assertTrue(state.stopped)
+
+class CoverrTests(unittest.TestCase):
+    def test_no_key_means_no_call(self):
+        import os
+        from unittest.mock import patch
+        from src import footage as F
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("COVERR_API_KEY", None)
+            with patch.object(F, "_get") as g:
+                self.assertEqual(F._coverr("volcano"), [])
+            g.assert_not_called()
+
+    def test_hits_are_filtered_and_credited(self):
+        import os
+        from unittest.mock import patch
+        from src import footage as F
+        hits = {"hits": [
+            {"id": "a1", "title": "Volcano smoke", "description": "ash", "tags": ["volcano"], "max_height": 1080,
+             "is_vertical": False, "urls": {"mp4": "https://storage.coverr.co/videos/x?token=t"}},
+            {"id": "v1", "title": "vertical", "max_height": 1920, "is_vertical": True, "urls": {"mp4": "u"}},
+            {"id": "lo", "title": "small", "max_height": 360, "is_vertical": False, "urls": {"mp4": "u"}}]}
+        F._coverr_budget[0] = 40
+        with patch.dict(os.environ, {"COVERR_API_KEY": "k"}), patch.object(F, "_get", return_value=hits) as g:
+            out = F._coverr("volcano")
+        self.assertEqual([o[1] for o in out], ["coverr-a1"])
+        self.assertEqual(out[0][5]["license_status"], "allowed_attribution")
+        self.assertEqual(g.call_args.args[1]["x-api-key"], "k")
