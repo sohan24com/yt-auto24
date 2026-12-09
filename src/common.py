@@ -448,7 +448,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                                 print("Gemini per-minute retryDelay unavailable; moving to next key")
                         break
 
-                    print(f"Gemini candidate unavailable: HTTP {status} ({kind})")
+                    print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/5, model {model}")
                     if status == 404:
                         _GEMINI_DISABLED_MODELS.add(model)
                         print(f"Gemini model skipped for this run: {model} (HTTP 404)")
