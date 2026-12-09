@@ -1413,3 +1413,11 @@ class CleanShortSourceTests(unittest.TestCase):
         from src import shorts as SH
         d = tempfile.mkdtemp()
         self.assertFalse(SH.clean_clip(d, 0, 5, d + "/c.mp4"))
+
+
+class ShortHeadlineTests(unittest.TestCase):
+    def test_headline(self):
+        from src import shorts as SH
+        self.assertEqual(SH.short_headline("The Year Without A Summer: How One Volcano Changed Earth #Shorts"),
+                         "The Year Without A Summer")
+        self.assertEqual(SH.short_headline(""), "")
