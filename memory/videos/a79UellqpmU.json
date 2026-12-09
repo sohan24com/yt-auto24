@@ -2168,6 +2168,9 @@
   },
   "72h": {
    "public_views": 0
+  },
+  "7d": {
+   "public_views": 0
   }
  },
  "localized": [
@@ -2185,5 +2188,6 @@
  "short_scene": "A Global Wake-Up Call",
  "latest": {
   "public_views": 0
- }
+ },
+ "drop": null
 }

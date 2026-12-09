@@ -2468,6 +2468,9 @@
   },
   "72h": {
    "public_views": 0
+  },
+  "7d": {
+   "public_views": 0
   }
  },
  "localized": [
@@ -2485,5 +2488,6 @@
  "short_scene": "Radiation and Rumors",
  "latest": {
   "public_views": 0
- }
+ },
+ "drop": null
 }

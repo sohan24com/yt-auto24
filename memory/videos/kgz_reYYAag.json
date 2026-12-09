@@ -2445,5 +2445,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The August Night"
+ "short_scene": "The August Night",
+ "latest": {
+  "public_views": 2
+ }
 }

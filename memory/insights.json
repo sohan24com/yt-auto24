@@ -1,22 +1,22 @@
 {
  "weights": {
-  "space": 0.099,
-  "ancient_history": 0.099,
-  "ocean": 0.099,
-  "technology": 0.113,
-  "wildlife": 0.099,
-  "war": 0.099,
-  "lost_places": 0.099,
-  "business": 0.099,
-  "natural_disasters": 0.099,
-  "unsolved_mysteries": 0.099
+  "space": 0.098,
+  "ancient_history": 0.098,
+  "ocean": 0.098,
+  "technology": 0.118,
+  "wildlife": 0.098,
+  "war": 0.098,
+  "lost_places": 0.098,
+  "business": 0.098,
+  "natural_disasters": 0.098,
+  "unsolved_mysteries": 0.098
  },
  "lessons": [
-  "Topics: Focus on universally intriguing space, cosmic, or major historical anomalies (like Tabby's Star, Wow! Signal, and Tunguska event) which consistently drive 100+ views, compared to niche biological or poetic titles.",
-  "Titles: Use direct, curiosity-driven questions with specific metrics (e.g., 'Why Did Tabby's Star Dim by 22%?') rather than vague poetic statements or overly clipped sentences.",
-  "Hooks: Fix early viewer drop-off which consistently occurs between 2% and 5% into the video during the transition from the hook to the first major scene (e.g., 'The First Anomaly' or 'The Signal from Sagittarius').",
-  "Pacing: Eliminate slow historical background framing in the opening minutes; viewers abandon the video almost immediately if context-heavy scenes like 'The Era of Mainframes' precede the core mystery.",
-  "Drop_off: Address the critical drop-off zone at the 0.03 to 0.05 ratio mark by tightening the narrative bridge immediately following the hook to prevent losing nearly 80% of initial viewers.",
-  "Execution: Avoid overly academic or poetic phrasing in titles and intros (e.g., 'One molecule stands between...') which yield poor view counts and engagement, favoring high-stakes investigative setups instead."
+  "Focus topics on globally recognized anomalies, strange historical events, or unsolved phenomena (e.g., Tabby's Star, Lake Nyos, Dyatlov Pass) rather than overly abstract or dry technical subjects.",
+  "Draft titles that use direct curiosity gaps and clear stakes, avoiding overly poetic or vague statements like 'One molecule stands between...'.",
+  "Fix early retention crashes by eliminating long historical setups and context-heavy introductions within the first 2% to 5% of the video.",
+  "Target the primary drop-off window occurring strictly between 0.02 and 0.05 into the runtime by launching straight into the core mystery or conflict.",
+  "Pacing must accelerate immediately after the hook; scenes introducing background context (like 'The Era of Mainframes' or 'The First Anomaly') are causing early viewer abandonment.",
+  "Prioritize high-performing mystery and technology sub-genres that combine tangible physical scale with deep unknowns, as seen in the high-view outliers."
  ]
 }

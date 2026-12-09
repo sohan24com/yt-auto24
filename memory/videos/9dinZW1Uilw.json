@@ -2495,6 +2495,12 @@
  "snapshots": {
   "24h": {
    "public_views": 1
+  },
+  "72h": {
+   "views": 0,
+   "averageViewPercentage": 0,
+   "averageViewDuration": 0,
+   "public_views": 2
   }
  },
  "localized": [
@@ -2514,7 +2520,7 @@
   "views": 0,
   "averageViewPercentage": 0,
   "averageViewDuration": 0,
-  "public_views": 1
+  "public_views": 2
  },
  "active_thumbnail_drive_id": "1BGvqjtAnzVI9pk7eHE4KncYXfi6yyij3",
  "active_thumbnail_candidate_id": null,
