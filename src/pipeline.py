@@ -578,6 +578,8 @@ def build_once(wd, validation_feedback=None):
     card_share = sum(1 for a in flat if a.get("is_context_fallback")) / max(1, len(flat))
     max_cards = float(fcfg.get("max_card_share", 0.45))
     print(f"graphic cards: {card_share:.0%} of shots (limit {max_cards:.0%})")
+    for line in F.provider_report():
+        print(line)
     if card_share > max_cards:
         raise RuntimeError(f"publish held: {card_share:.0%} of shots have no real footage or illustration "
                            "(free image quota or archives exhausted). Retry later.")
