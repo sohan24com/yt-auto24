@@ -85,6 +85,15 @@ class SnapPlanTests(unittest.TestCase):
 
 
 class IllustrationTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        from src import common
+        real = common.cfg()
+        cfg = {**real, "footage": {**(real.get("footage") or {}), "keep_low_quality": False}}
+        patcher = patch("src.common.cfg", return_value=cfg)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _asset(self, **kw):
         base = {"source": "Pexels", "match_score": 1, "reused": False}
         base.update(kw)
@@ -1494,3 +1503,15 @@ class CoverrTests(unittest.TestCase):
         self.assertEqual([o[1] for o in out], ["coverr-a1"])
         self.assertEqual(out[0][5]["license_status"], "allowed_attribution")
         self.assertEqual(g.call_args.args[1]["x-api-key"], "k")
+
+
+class KeepLowQualityTests(unittest.TestCase):
+    def test_real_low_quality_clip_is_kept_but_fallbacks_are_still_replaceable(self):
+        from unittest.mock import patch
+        from src import common
+        real = common.cfg()
+        cfg = {**real, "footage": {**(real.get("footage") or {}), "keep_low_quality": True}}
+        with patch("src.common.cfg", return_value=cfg):
+            self.assertFalse(illustrate.is_weak({"source": "Pexels", "vision_score": 0, "match_score": 1, "reused": False}))
+            self.assertTrue(illustrate.is_weak({"source": "Generated context card", "is_context_fallback": True}))
+            self.assertTrue(illustrate.is_weak({"source": "Pexels", "reused": True}))
