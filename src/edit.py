@@ -478,26 +478,60 @@ def _casefile_lines(rows, begin, end):
     return out
 
 
+BUSY_KEYS = ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow")
+MAP_SECONDS = 7.0
+
+
+def _scene_busy(sc):
+    ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+    vp = sc.get("visual_plan") if isinstance(sc.get("visual_plan"), dict) else {}
+    return bool(any(ex.get(k) for k in BUSY_KEYS)
+                or (str(sc.get("information_reveal", "")).strip() and vp.get("animation")))
+
+
+def right_panel_plan(scenes, durs, case_rows=None):
+    """One schedule for everything that lives in the right column (location map, case file, evidence frames), so
+    no two ever overlap each other or sit on a scene's timeline / board / chart / chain. Order inside a scene:
+    map first, then the case file or evidence frame once the map has gone.
+    -> {"case": (scene, begin, end) | None, "evidence": [(png, begin, end, x, y)]}"""
+    plan, t0 = {"case": None, "evidence": []}, 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        after_map = t0 + 0.8 + MAP_SECONDS + 0.6 if ex.get("map_png") else t0 + 0.9
+        if i >= 1 and not _scene_busy(sc):
+            if case_rows and not plan["case"]:
+                end = min(t0 + d - 0.4, after_map + 6.0 + 1.4 * len(case_rows))
+                if end - after_map >= 3.0 + 1.0 * len(case_rows):
+                    plan["case"] = (i, after_map, end)
+                    t0 += d
+                    continue
+            png = ex.get("evidence_png")
+            if png and Path(png).is_file():
+                end = min(t0 + d - 0.4, after_map + 6.0)
+                if end - after_map >= 3.0:
+                    plan["evidence"].append((str(png), after_map, end, 1280, 130))
+        t0 += d
+    return plan
+
+
+def evidence_windows(scenes, durs):
+    """[(png, start, end, x, y)] for the evidence frames, scheduled together with map and case file."""
+    case_rows = next((sc["explain"]["casefile"] for sc in scenes
+                      if isinstance(sc.get("explain"), dict) and sc["explain"].get("casefile")), None)
+    return right_panel_plan(scenes, durs, case_rows)["evidence"]
+
+
 def explain_events(scenes, durs, hook_text=""):
     """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
     from .explain import _key
     lines, t0, last_place = [], 0.0, None
     case_rows = next((sc["explain"]["casefile"] for sc in scenes
                       if isinstance(sc.get("explain"), dict) and sc["explain"].get("casefile")), None)
-    case_done = False
+    plan = right_panel_plan(scenes, durs, case_rows)
     for i, (sc, d) in enumerate(zip(scenes, durs)):
         ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
-        if case_rows and not case_done and i >= 1:        # once, in a scene whose right side is free
-            vp = sc.get("visual_plan") if isinstance(sc.get("visual_plan"), dict) else {}
-            busy = any(ex.get(k) for k in ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow")) \
-                or (str(sc.get("information_reveal", "")).strip() and vp.get("animation"))
-            begin = t0 + 0.9
-            if ex.get("map_png"):
-                begin = t0 + 8.4                           # after the location map has gone
-            end = min(t0 + d - 0.4, begin + 6.0 + 1.4 * len(case_rows))
-            if not busy and end - begin >= 3.0 + 1.0 * len(case_rows):
-                lines += _casefile_lines(case_rows, begin, end)
-                case_done = True
+        if plan["case"] and plan["case"][0] == i:
+            lines += _casefile_lines(case_rows, plan["case"][1], plan["case"][2])
         place = " · ".join(x for x in (ex.get("place"), ex.get("date")) if x)
         if place and place != last_place:
             lines.append(f"Dialogue: 2,{ass_time(t0 + 0.6)},{ass_time(min(t0 + d, t0 + 6.0))},Place,,0,0,0,,"
@@ -1116,7 +1150,7 @@ def map_windows(scenes, durs):
         png = ex.get("map_png")
         if png and Path(png).is_file():
             start = max(t0 + 0.8, 5.6 if i == 0 else 0)
-            end = min(t0 + d - 0.3, start + 7.0)
+            end = min(t0 + d - 0.3, start + MAP_SECONDS)
             if end - start >= 2.5:
                 out.append((str(png), start, end, 1270, 150))
         t0 += d
@@ -1204,7 +1238,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
     resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
-        maps = (map_windows(scenes, durs)[:6] + flow_windows(scenes, durs))[:14]
+        maps = (map_windows(scenes, durs)[:6] + evidence_windows(scenes, durs)[:2] + flow_windows(scenes, durs))[:16]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
                 graph, last = [], "0:v"
