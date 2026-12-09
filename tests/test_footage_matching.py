@@ -492,7 +492,7 @@ class DvidsTests(unittest.TestCase):
             {"id": "image:1", "title": "Ship at sea", "thumbnail": "https://x/1.jpg", "width": 4000,
              "unit_name": "U.S. Navy", "url": "https://dvids/1"},
             {"id": "image:2", "title": "Photo (c) Someone", "thumbnail": "https://x/2.jpg", "width": 4000},
-            {"id": "image:3", "title": "Tiny", "thumbnail": "https://x/3.jpg", "width": 500},
+            {"id": "image:3", "title": "Tiny", "thumbnail": "https://x/3.jpg", "width": 200},
             {"id": "news:4", "title": "Story", "thumbnail": "https://x/4.jpg"}]}
         with patch.dict(os.environ, {"DVIDS_API_KEY": ""}):
             self.assertEqual(footage._dvids("ship"), [])
@@ -1080,7 +1080,7 @@ class KeylessSourcesTests(unittest.TestCase):
         body = {"results": [
             {"id": "a", "url": "https://x/a.jpg", "license": "by", "width": 2000, "title": "Dam", "license_url": "l"},
             {"id": "b", "url": "https://x/b.jpg", "license": "by-nc", "width": 2000},
-            {"id": "c", "url": "https://x/c.jpg", "license": "cc0", "width": 500},
+            {"id": "c", "url": "https://x/c.jpg", "license": "cc0", "width": 200},
             {"id": "d", "url": "https://x/d.jpg", "license": "pdm", "width": 1500}]}
         with patch.object(footage, "_get", return_value=body) as g:
             out = footage._openverse("dam")
@@ -1496,7 +1496,7 @@ class CoverrTests(unittest.TestCase):
             {"id": "a1", "title": "Volcano smoke", "description": "ash", "tags": ["volcano"], "max_height": 1080,
              "is_vertical": False, "urls": {"mp4": "https://storage.coverr.co/videos/x?token=t"}},
             {"id": "v1", "title": "vertical", "max_height": 1920, "is_vertical": True, "urls": {"mp4": "u"}},
-            {"id": "lo", "title": "small", "max_height": 360, "is_vertical": False, "urls": {"mp4": "u"}}]}
+            {"id": "lo", "title": "small", "max_height": 120, "is_vertical": False, "urls": {"mp4": "u"}}]}
         F._coverr_budget[0] = 40
         with patch.dict(os.environ, {"COVERR_API_KEY": "k"}), patch.object(F, "_get", return_value=hits) as g:
             out = F._coverr("volcano")
