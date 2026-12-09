@@ -28,11 +28,50 @@ RULES = (" No text, no letters, no numbers, no logos, no watermark. No recogniza
          "show people small, from behind, or in silhouette.")
 
 
+POLLINATIONS_URL = "https://image.pollinations.ai/prompt/"
+POLLINATIONS_CAP = 25            # per video: the anonymous tier allows about one image per 15 seconds
+NO_KEYLESS_ENV = "YT_AUTO24_NO_KEYLESS_ILLUSTRATIONS"      # set by the test package
+
+
 class State:
     """Per-build counters so quota trouble stops the whole pass, not just one shot."""
 
     def __init__(self, cap):
         self.cap, self.calls, self.stopped = int(cap), 0, False
+        self.keyless_calls, self.keyless_off = 0, False
+        self.last_keyless = 0.0
+
+
+def _keyless(prompt, dest, state):
+    """Last resort without any account: Pollinations' anonymous image endpoint (rate-limited, may be removed).
+    Never raises; a 401/402/403/429 or a bad picture switches it off for the rest of this video."""
+    if os.environ.get(NO_KEYLESS_ENV) or state.keyless_off or state.keyless_calls >= POLLINATIONS_CAP:
+        return False
+    wait = 16.0 - (time.time() - state.last_keyless)
+    if wait > 0 and state.keyless_calls:
+        time.sleep(wait)
+    state.keyless_calls += 1
+    state.last_keyless = time.time()
+    try:
+        from urllib.parse import quote
+        r = requests.get(POLLINATIONS_URL + quote(prompt[:900], safe=""),
+                         params={"width": 1280, "height": 720, "model": "flux", "nologo": "true", "private": "true",
+                                 "seed": state.keyless_calls}, timeout=120)
+        if r.status_code in (401, 402, 403, 429):
+            state.keyless_off = True
+            print(f"illustrations: keyless source unavailable, HTTP {r.status_code}; skipping it for this video")
+            return False
+        if r.status_code != 200 or not str(r.headers.get("content-type", "")).startswith("image"):
+            print(f"illustrations: keyless attempt failed, HTTP {r.status_code}")
+            return False
+        im = Image.open(io.BytesIO(r.content)).convert("RGB")
+        if min(im.size) < 512 or ImageStat.Stat(im.convert("L")).stddev[0] < 8:
+            raise ValueError("blank or undersized image")
+        im.save(dest, quality=92)
+        return True
+    except Exception as exc:
+        print(f"illustrations: keyless attempt failed ({type(exc).__name__})")
+        return False
 
 
 def build_prompt(draw, setting="", beat=""):
@@ -85,6 +124,12 @@ def _call(prompt, dest, state, token, account):
     return False
 
 
+def _stop_if_spent(state):
+    if state.keyless_off or state.keyless_calls >= POLLINATIONS_CAP or os.environ.get(NO_KEYLESS_ENV):
+        state.stopped = True
+    return False
+
+
 def generate(prompt, dest, state, token=None, account=None):
     """Write one illustration to ``dest``. True on success; sets state.stopped when every account is spent."""
     if token is not None or account is not None:
@@ -92,8 +137,10 @@ def generate(prompt, dest, state, token=None, account=None):
     else:
         creds = credentials()
     creds = [c for c in creds if c[0] and c[1]]
-    if not creds or state.stopped or state.calls >= state.cap:
+    if state.stopped or state.calls >= state.cap:
         return False
+    if not creds or getattr(state, "cloudflare_spent", False):
+        return _keyless(prompt, dest, state) or _stop_if_spent(state)
     while True:
         index = min(getattr(state, "account", 0), len(creds) - 1)
         account_id, api_token = creds[index]
@@ -104,9 +151,9 @@ def generate(prompt, dest, state, token=None, account=None):
             state.account = index + 1       # switch to the spare account and retry this shot
             print(f"illustrations: switching to Cloudflare account {index + 2} of {len(creds)}")
             continue
-        state.stopped = True
-        print("illustrations stopped: every Cloudflare account is out of allocation")
-        return False
+        state.cloudflare_spent = True
+        print("illustrations: every Cloudflare account is out of allocation; trying the keyless source")
+        return _keyless(prompt, dest, state) or _stop_if_spent(state)
 
 
 def make_asset(draw, beat, setting, wd, state):
@@ -116,7 +163,7 @@ def make_asset(draw, beat, setting, wd, state):
         return None
     return {"path": dest, "kind": "image", "reused": False, "source": "Generated illustrations",
             "asset_id": f"illustration-{key}", "source_url": f"urn:yt-auto24:illustration:{key}",
-            "license": "Original AI-generated illustration (FLUX.1 schnell, Apache-2.0)",
+            "license": "Original AI-generated illustration (FLUX)",
             "license_url": "", "license_status": "original_generated", "illustrative": True,
             "match_words": set(), "match_score": 3, "is_illustration": True}
 
