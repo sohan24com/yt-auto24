@@ -186,6 +186,34 @@ def _pixabay_videos(q):
     return out
 
 
+def _coverr(q):
+    """Coverr free stock videos (free Demo key, 50 requests/hour; needs COVERR_API_KEY). The licence is free for
+    commercial use but asks for a credit, so these are 'allowed_attribution' and credited in the description."""
+    k = _key("COVERR_API_KEY")
+    if not k or _coverr_budget[0] <= 0:
+        return []
+    _coverr_budget[0] -= 1
+    d = _get("https://api.coverr.co/videos", {"x-api-key": k, "User-Agent": UA["User-Agent"]},
+             params={"query": q, "page_size": 10, "urls": "true", "sort": "popular"})
+    out = []
+    for h in (d.get("hits") or [])[:10]:
+        if h.get("is_vertical") or int(h.get("max_height") or 0) < 720:
+            continue
+        url = (h.get("urls") or {}).get("mp4")
+        if not url or not h.get("id"):
+            continue
+        text = " ".join([str(h.get("title", "")), str(h.get("description", "")), " ".join(h.get("tags") or [])])
+        out.append(("video", f"coverr-{h['id']}", url, "Coverr", text[:200],
+                    {"asset_page": f"https://coverr.co/videos/{h['id']}",
+                     "license": "Coverr free licence (credit to Coverr)",
+                     "license_url": "https://coverr.co/license",
+                     "license_status": "allowed_attribution", "creator": "Coverr"}))
+    return out
+
+
+_coverr_budget = [40]            # the free key allows 50 calls per hour; keep a margin for one video
+
+
 def _pixabay_photos(q):
     k = _key("PIXABAY_API_KEY")
     if not k:
@@ -332,7 +360,7 @@ def _loc_free_to_use(q):
 def _stock(q, with_photos):
     key = (q, with_photos)
     if key not in _cache:
-        c = _pexels_videos(q) + _pixabay_videos(q)
+        c = _pexels_videos(q) + _pixabay_videos(q) + _coverr(q)
         if with_photos:
             c += _pexels_photos(q) + _pixabay_photos(q)
         _cache[key] = c
@@ -834,7 +862,7 @@ def _try(cands, q, used, wd, min_score, strict=True):
             a = {"path": dest, "kind": kind, "reused": False, "source": source,
                  "asset_id": uid, "source_url": source_meta.get("asset_page", url),
                  "license": license_name, "license_url": license_url,
-                 "license_status": license_status, "illustrative": source in ("Pexels", "Pixabay"),
+                 "license_status": license_status, "illustrative": source in ("Pexels", "Pixabay", "Coverr"),
                  "credit": credit, "content_hash": digest}
             a.update({"match_words": _words(q + " " + match_text),
                       "match_score": _score(q, match_text)})
