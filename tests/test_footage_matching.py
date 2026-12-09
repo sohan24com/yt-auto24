@@ -1538,7 +1538,7 @@ class CaseFileTests(unittest.TestCase):
     def test_sanitize_drops_ungrounded_rows(self):
         from src import explain
         corpus = "the ship sank in 1912 in the north atlantic after hitting an iceberg with many passengers"
-        raw = {"WHEN": "1912", "WHERE": "north atlantic", "WHAT": "ship hitting an iceberg", "WHO": "passengers", "WHY": "Napoleon"}
+        raw = {"when": "1912", "where": "north atlantic", "what": "ship hitting an iceberg", "who": "passengers", "why": "Napoleon"}
         rows = explain.sanitize_casefile(raw, corpus)
         self.assertEqual([r[0] for r in rows], ["WHEN", "WHERE", "WHO", "WHAT"])
-        self.assertEqual(explain.sanitize_casefile({"WHEN": "1912"}, corpus), [])
+        self.assertEqual(explain.sanitize_casefile({"when": "1912"}, corpus), [])
