@@ -1542,3 +1542,52 @@ class CaseFileTests(unittest.TestCase):
         rows = explain.sanitize_casefile(raw, corpus)
         self.assertEqual([r[0] for r in rows], ["WHEN", "WHERE", "WHO", "WHAT"])
         self.assertEqual(explain.sanitize_casefile({"when": "1912"}, corpus), [])
+
+
+class EvidenceFrameTests(unittest.TestCase):
+    def _asset(self, tmp, **kw):
+        from PIL import Image
+        p = Path(tmp) / "a.jpg"
+        Image.new("RGB", (800, 600), (90, 90, 90)).save(p)
+        return {"path": p, "kind": "image", "source": "Library of Congress", "license": "Public domain",
+                "license_status": "allowed_public_domain", **kw}
+
+    def test_only_real_licensed_archive_images_qualify(self):
+        import tempfile
+        from src import evidence_frame as evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(evidence.is_evidence(self._asset(tmp)))
+            for bad in ({"is_illustration": True}, {"is_context_fallback": True}, {"illustrative": True},
+                        {"is_generated_graphic": True}, {"source": "Pixabay"}, {"license_status": "review_required"},
+                        {"kind": "video"}):
+                self.assertFalse(evidence.is_evidence(self._asset(tmp, **bad)), bad)
+
+    def test_attach_renders_png_and_skips_hook_and_busy_scenes(self):
+        import tempfile
+        from src import evidence_frame as evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            a = self._asset(tmp)
+            scenes = [{"explain": {}}, {"explain": {"timeline": [1, 2]}}, {"explain": {"date": "1912"}}]
+            made = evidence.attach(scenes, [[a], [a], [a]], tmp)
+            self.assertEqual(made, 1)
+            self.assertNotIn("evidence_png", scenes[0]["explain"])
+            self.assertNotIn("evidence_png", scenes[1]["explain"])
+            self.assertTrue(Path(scenes[2]["explain"]["evidence_png"]).is_file())
+
+    def test_right_column_never_double_booked(self):
+        import tempfile
+        from src import edit, evidence_frame as evidence
+        with tempfile.TemporaryDirectory() as tmp:
+            a = self._asset(tmp)
+            rows = [("WHEN", "1912"), ("WHERE", "Atlantic"), ("WHO", "crew"), ("WHAT", "sank")]
+            scenes = [{"explain": {"casefile": rows}}] + [{"explain": {}} for _ in range(3)]
+            scenes[2]["explain"]["timeline"] = [{"date": "1", "label": "a"}, {"date": "2", "label": "b"}]
+            evidence.attach(scenes, [[a]] * 4, tmp, limit=3)
+            durs = [10, 30, 30, 30]
+            plan = edit.right_panel_plan(scenes, durs, rows)
+            self.assertEqual(plan["case"][0], 1)
+            spans = [(plan["case"][1], plan["case"][2])] + [(b, e) for _, b, e, _, _ in plan["evidence"]]
+            for k, (b1, e1) in enumerate(spans):
+                for b2, e2 in spans[k + 1:]:
+                    self.assertTrue(e1 <= b2 or e2 <= b1)
+            self.assertFalse(any(10 + 30 <= b < 10 + 60 for _, b, _, _, _ in plan["evidence"]))   # busy timeline scene
