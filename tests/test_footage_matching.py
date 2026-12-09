@@ -1443,6 +1443,31 @@ class OpenRouterKeysTests(unittest.TestCase):
         self.assertEqual(seen, ["k1", "k3", "k10"])
 
 
+class KeylessIllustrationTests(unittest.TestCase):
+    def test_falls_back_to_keyless_and_switches_off_on_429(self):
+        import io, os, tempfile, pathlib
+        from unittest.mock import patch, MagicMock
+        from PIL import Image
+        from src import illustrate as IL
+        buf = io.BytesIO()
+        im = Image.new("RGB", (1280, 720))
+        im.putdata([(i * 7 % 255, i * 3 % 255, i % 255) for i in range(1280 * 720)])
+        im.save(buf, "JPEG")
+        ok = MagicMock(status_code=200, headers={"content-type": "image/jpeg"}, content=buf.getvalue())
+        limited = MagicMock(status_code=429, headers={}, content=b"")
+        d = pathlib.Path(tempfile.mkdtemp())
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(IL.NO_KEYLESS_ENV, None)
+            for k in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"):
+                os.environ.pop(k, None)
+            state = IL.State(10)
+            with patch.object(IL.requests, "get", return_value=ok), patch.object(IL.time, "sleep"):
+                self.assertTrue(IL.generate("a scene", d / "a.jpg", state))
+            with patch.object(IL.requests, "get", return_value=limited), patch.object(IL.time, "sleep"):
+                self.assertFalse(IL.generate("a scene", d / "b.jpg", state))
+            self.assertTrue(state.keyless_off)
+            self.assertTrue(state.stopped)
+
 class CoverrTests(unittest.TestCase):
     def test_no_key_means_no_call(self):
         import os
