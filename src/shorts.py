@@ -146,7 +146,7 @@ def short_metadata(title, narration, tags, video_url):
     return f"{str(title)[:80]} #Shorts", description[:4900], keywords
 
 
-def make_short(final, start, secs, out, hook_text="", cues=None):
+def make_short(final, start, secs, out, hook_text="", cues=None, clean=False):
     """9:16 canvas (1080x1920): black bars, the picture as a 1080x1080 square in the middle (cropped around the
     subject), a gold cinematic border, keyword-highlighted captions in the lower band, a hook for the first
     3 seconds, a progress bar, soft fades at both ends (so a loop looks intentional) and enhanced voice."""
@@ -187,12 +187,18 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
     steps = 36                                             # progress bar as timed boxes: no extra video sources
     bar = "".join(f",drawbox=x={k * 30}:y=1880:w=30:h=12:color=0xFFD60A:t=fill:enable='gte(t,{secs * k / steps:.3f})'"
                   for k in range(steps))
-    # Whole frame is kept (no cropping), so place names, dates, labels and maps are never cut off;
-    # the square is filled by a blurred, darkened copy of the same picture.
-    fc = ("[0:v]split=2[a][b];"
-          "[a]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,boxblur=28:4,eq=brightness=-0.18[bgv];"
-          "[b]scale=1080:-2:flags=lanczos,setsar=1[fg];"
-          "[bgv][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,pad=1080:1920:0:420:black,"
+    if clean:
+        # Source has no burned-in text, so a smart square crop around the subject is safe and fills the frame.
+        picture = (f"[0:v]crop=w='ih*{side}':h='ih*{side}':x='(iw-ih*{side})*{xfrac}':y='ih*0.03',"
+                   "scale=1080:1080:flags=lanczos,setsar=1,pad=1080:1920:0:420:black,")
+    else:
+        # Source has place names/dates/subtitles burned in: keep the whole frame (blurred fill) so nothing is cut.
+        picture = ("[0:v]split=2[a][b];"
+                   "[a]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,boxblur=28:4,"
+                   "eq=brightness=-0.18[bgv];"
+                   "[b]scale=1080:-2:flags=lanczos,setsar=1[fg];"
+                   "[bgv][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,pad=1080:1920:0:420:black,")
+    fc = (picture +
           "drawbox=x=0:y=420:w=1080:h=1080:color=0xFFD60A@0.95:t=7,"
           "drawbox=x=14:y=434:w=1052:h=1052:color=white@0.55:t=2"
           f"{hook_filter}{subs_filter},"
@@ -216,3 +222,22 @@ def make_short(final, start, secs, out, hook_text="", cues=None):
         for temp in (hook_path, ass_path, frame_path):
             if temp:
                 Path(temp).unlink(missing_ok=True)
+
+
+def clean_clip(wd, start, secs, out):
+    """Cut the Short's window from the film's *clean* shots and final mix (before any text was burned in).
+    False when those working files are not available (e.g. a resumed job); the caller then uses the final video."""
+    wd = Path(wd)
+    if not (wd / "shots.txt").is_file() or not (wd / "mix.wav").is_file():
+        return False
+    try:
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, start):.3f}",
+                            "-f", "concat", "-safe", "0", "-i", "shots.txt",
+                            "-ss", f"{max(0.0, start):.3f}", "-i", "mix.wav", "-t", f"{secs:.3f}",
+                            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                            "-r", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(Path(out).resolve())],
+                           cwd=str(wd), capture_output=True, text=True, timeout=900)
+        return r.returncode == 0 and Path(out).is_file() and Path(out).stat().st_size > 50_000
+    except Exception as exc:
+        print("clean Short source unavailable:", type(exc).__name__)
+        return False
