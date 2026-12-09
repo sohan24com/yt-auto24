@@ -238,7 +238,7 @@ def _list_models(keys):
                 seen_tokens.add(next_token)
                 page_token = next_token
         except Exception as exc:
-            print(f"Gemini ListModels failed with key {key_index}/5: {type(exc).__name__}")
+            print(f"Gemini ListModels failed with key {key_index}/{GEMINI_KEY_SLOTS}: {type(exc).__name__}")
 
     _MODEL_CATALOG = {}
     _MODEL_DISCOVERY_FAILED = True
@@ -327,6 +327,9 @@ _GEMINI_PAUSED_REASON = ""
 _GEMINI_KEY_COUNT_LOGGED = False
 
 
+GEMINI_KEY_SLOTS = 7     # GEMINI_API_KEY, _2 ... _7; unset slots are skipped
+
+
 def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9,
            tries=None, request_timeout=90, total_timeout=300, max_output_tokens=32000):
     global _GEMINI_KEY_COUNT_LOGGED, _GEMINI_TOTAL_CALLS
@@ -341,8 +344,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
     elif json_out:
         body["generationConfig"]["responseMimeType"] = "application/json"
 
-    key_names = ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3",
-                 "GEMINI_API_KEY_4", "GEMINI_API_KEY_5")
+    key_names = ("GEMINI_API_KEY",) + tuple(f"GEMINI_API_KEY_{n}" for n in range(2, GEMINI_KEY_SLOTS + 1))
     keys, seen = [], set()
     for key_index, name in enumerate(key_names, start=1):
         key = env(name, False).strip()
@@ -374,7 +376,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
         for key_index, key in keys:
             pair = (key_index, model)
             if pair in _GEMINI_DISABLED_PAIRS:
-                print(f"Gemini key/model skipped for this run: key {key_index}/5, model {model}")
+                print(f"Gemini key/model skipped for this run: key {key_index}/{GEMINI_KEY_SLOTS}, model {model}")
                 continue
             if tries is not None and attempts >= tries:
                 break
@@ -426,7 +428,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                         payload = _provider_payload(r)
                         message = _provider_error_message(
                             r, (secret for _, secret in keys), payload=payload)
-                        print(f"Gemini rate limited: key {key_index}/5, model {model}, "
+                        print(f"Gemini rate limited: key {key_index}/{GEMINI_KEY_SLOTS}, model {model}, "
                               f"HTTP 429, provider error: {message}")
                         retry_after_key_429.add(key_index)
                         if _provider_zero_limit(payload, message):
@@ -436,7 +438,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                             break
                         if "per day" in message.lower():
                             _GEMINI_DISABLED_PAIRS.add(pair)
-                            print(f"Gemini key/model disabled for this run: key {key_index}/5, model {model} (per day quota)")
+                            print(f"Gemini key/model disabled for this run: key {key_index}/{GEMINI_KEY_SLOTS}, model {model} (per day quota)")
                             break
                         if "per minute" in message.lower():
                             delay = _provider_retry_delay(payload, message)
@@ -448,7 +450,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                                 print("Gemini per-minute retryDelay unavailable; moving to next key")
                         break
 
-                    print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/5, model {model}")
+                    print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/{GEMINI_KEY_SLOTS}, model {model}")
                     if status == 404:
                         _GEMINI_DISABLED_MODELS.add(model)
                         print(f"Gemini model skipped for this run: {model} (HTTP 404)")

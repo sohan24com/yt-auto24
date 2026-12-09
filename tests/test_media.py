@@ -104,7 +104,7 @@ class PipelineTests(unittest.TestCase):
             "GEMINI_API_KEY_2": "test-key-2",
             "GEMINI_API_KEY_3": "",
             "GEMINI_API_KEY_4": "",
-            "GEMINI_API_KEY_5": "",
+            "GEMINI_API_KEY_5": "", "GEMINI_API_KEY_6": "", "GEMINI_API_KEY_7": "",
         }, clear=False))
         stack.enter_context(patch("src.common._GEMINI_PAUSED_REASON", None))
         return stack
