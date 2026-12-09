@@ -401,9 +401,7 @@ def build_voice(scenes, wd):
     """Returns (voice.wav, [scene durations incl. pause], engine name)."""
     wd = Path(wd)
     keys = [k.strip() for k in (
-        env("GEMINI_API_KEY", False), env("GEMINI_API_KEY_2", False),
-        env("GEMINI_API_KEY_3", False), env("GEMINI_API_KEY_4", False),
-        env("GEMINI_API_KEY_5", False),
+        [env("GEMINI_API_KEY", False)] + [env(f"GEMINI_API_KEY_{n}", False) for n in range(2, 8)]
     ) if k and k.strip()]
     # Fail before publication if free natural-voice providers are unavailable.
     prefer_gemini = bool(cfg()["video"].get("gemini_tts") and keys)
