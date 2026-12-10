@@ -1,9 +1,9 @@
 {
  "weights": {
-  "space": 0.098,
+  "space": 0.099,
   "ancient_history": 0.098,
   "ocean": 0.098,
-  "technology": 0.118,
+  "technology": 0.117,
   "wildlife": 0.098,
   "war": 0.098,
   "lost_places": 0.098,
@@ -12,11 +12,11 @@
   "unsolved_mysteries": 0.098
  },
  "lessons": [
-  "Focus topics on globally recognized phenomena with high inherent curiosity gaps, as seen with high-performing titles like Tabby's Star and the 80 Million Trees Tunguska event.",
-  "Draft titles that use direct, intriguing questions or clear stakes rather than overly poetic or vague statements, which severely hurt views (e.g., nitrogen or protein phrasing).",
-  "Hook viewers immediately by posing the central mystery within the first sentence instead of starting with dry context or abstract scene-setting.",
-  "Fix early pacing drop-offs by eliminating heavy exposition between 2% and 5% into the video, where the data shows consistent viewer abandonment.",
-  "Structure the second and third scenes to directly answer the tension raised in the hook to prevent the sharp retention drop observed near early scene markers.",
-  "Avoid niche historical or overly academic subjects with low search volume, prioritizing universally captivating mysteries over hyper-localized or technical ones."
+  "Focus topics on globally recognized historical or scientific anomalies with high inherent curiosity, such as Tabby's Star, the Dyatlov Pass, or the Tunguska event, which consistently drive higher view counts.",
+  "Formulate titles as direct, intriguing questions rather than vague poetic statements to immediately clarify the core mystery and boost engagement.",
+  "Deliver the primary hook within the first 5% of the video, ensuring viewers understand the central conflict before the introductory scene transitions.",
+  "Eliminate early pacing stalls between 2% and 5% into the video, as data shows significant viewer drop-off during the transition from the hook to the first major scene.",
+  "Avoid overly abstract or obscure phrasing in titles and hooks (e.g., nitrogen or molecular teasers) which result in near-zero viewership and sub-10% retention.",
+  "Maintain consistent pacing by avoiding prolonged historical context or technical background setups in the first 30 seconds, which trigger immediate audience abandonment."
  ]
 }

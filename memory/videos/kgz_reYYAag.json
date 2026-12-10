@@ -2432,7 +2432,11 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 4
+  }
+ },
  "localized": [
   "ar",
   "bn",
@@ -2447,6 +2451,6 @@
  ],
  "short_scene": "The August Night",
  "latest": {
-  "public_views": 2
+  "public_views": 4
  }
 }
