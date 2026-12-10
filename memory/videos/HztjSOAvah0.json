@@ -2466,7 +2466,10 @@
  ],
  "short_scene": "The Royal Encounters",
  "latest": {
-  "public_views": 10
+  "views": 7,
+  "averageViewPercentage": 7.95,
+  "averageViewDuration": 53,
+  "public_views": 11
  },
  "active_thumbnail_drive_id": "1BHZDEwrvaNdH6zb0wbQ4Q3XI8ZnEMClp",
  "active_thumbnail_candidate_id": null,

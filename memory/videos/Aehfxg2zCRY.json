@@ -2145,5 +2145,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "Centralia's Reality"
+ "short_scene": "Centralia's Reality",
+ "latest": {
+  "public_views": 1
+ }
 }

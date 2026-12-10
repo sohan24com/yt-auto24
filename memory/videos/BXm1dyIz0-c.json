@@ -2220,5 +2220,8 @@
   "pt",
   "ru"
  ],
- "short_scene": "The Borough of Centralia"
+ "short_scene": "The Borough of Centralia",
+ "latest": {
+  "public_views": 2
+ }
 }
