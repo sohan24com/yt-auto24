@@ -325,6 +325,17 @@ def _circle(x, y, r):
             f"b {x - k:.0f} {y + r:.0f} {x - r:.0f} {y + k:.0f} {x - r:.0f} {y:.0f}")
 
 
+SAFE_L, SAFE_R, SAFE_T, SAFE_B = 96, 1824, 54, 1026          # 5% title-safe margins of a 1920x1080 frame
+
+
+def fit_size(text, size, width, minimum=14):
+    """Largest font size <= size at which `text` fits `width` pixels (DejaVu Sans Bold, as rendered)."""
+    from .mapview import _font
+    while size > minimum and _font(size).getlength(str(text)) > width:
+        size -= 1
+    return size
+
+
 def _timeline_lines(events, begin, end):
     """Animated timeline: a line, then one dot + date + label per event as it is reached."""
     n = len(events)
@@ -349,34 +360,37 @@ def _timeline_lines(events, begin, end):
                    "{\\fad(200,300)\\an7\\pos(0,0)\\bord2\\3c&H000000&\\1c&H00D6FF&\\p1}"
                    + _circle(x, y, 15) + "{\\p0}")
         out.append(f"Dialogue: 3,{ass_time(start)},{ass_time(end)},Event,,0,0,0,,"
-                   f"{{\\fad(200,300)\\an2\\pos({x:.0f},{y - 28})}}" + _ass_safe(ev["label"]))
+                   f"{{\\fad(200,300)\\an2\\pos({x:.0f},{y - 28})\\fs{fit_size(ev['label'], 36, 380)}}}" + _ass_safe(ev["label"]))
         out.append(f"Dialogue: 3,{ass_time(start)},{ass_time(end)},Event,,0,0,0,,"
-                   f"{{\\fad(200,300)\\an8\\pos({x:.0f},{y + 26})\\fs40\\c&H00D6FF&}}" + _ass_safe(ev["date"]))
+                   f"{{\\fad(200,300)\\an8\\pos({x:.0f},{y + 26})\\fs{fit_size(ev['date'], 40, 380)}\\c&H00D6FF&}}" + _ass_safe(ev["date"]))
     return out
 
 
-BOARD_X, BOARD_Y, BOARD_W = 60, 250, 610
+BOARD_X, BOARD_Y, BOARD_W = 96, 230, 640
 
 
 def _board_lines(board, begin, end):
     """A teacher's blackboard: the panel wipes in, then one numbered line is written at a time, the last one
-    (the answer) in yellow with an underline that is drawn after it."""
+    (the answer) in yellow with an underline that is drawn after it. Maths boards are larger."""
     from .explain import icon_for
+    from .mapview import _font
     lines_in = board["lines"]
     n = len(lines_in)
-    row = 58
-    height = 90 + row * n
+    big = bool(board.get("math"))
+    bw = 780 if big else BOARD_W
+    row, fs = (74, 40) if big else (58, 30)
+    height = 100 + row * n
     x, y = BOARD_X, BOARD_Y
     t = lambda a: ass_time(a)
     out = []
-    frame = (f"m {x - 8} {y - 8} l {x + BOARD_W + 8} {y - 8} l {x + BOARD_W + 8} {y + height + 8} l {x - 8} {y + height + 8}")
-    panel = f"m {x} {y} l {x + BOARD_W} {y} l {x + BOARD_W} {y + height} l {x} {y + height}"
+    frame = (f"m {x - 8} {y - 8} l {x + bw + 8} {y - 8} l {x + bw + 8} {y + height + 8} l {x - 8} {y + height + 8}")
+    panel = f"m {x} {y} l {x + bw} {y} l {x + bw} {y + height} l {x} {y + height}"
     out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H3C5A7A&\\fad(300,300)\\p1}}{frame}")
     out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H33402A&\\1a&H18&\\fad(300,300)"
-               f"\\clip({x},{y},{x},{y + height})\\t(0,500,\\clip({x},{y},{x + BOARD_W},{y + height}))\\p1}}{panel}")
-    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs34\\b1\\c&H00D6FF&\\fad(250,300)}}"
-               + icon_for(board["title"], " ".join(lines_in)) + "  "
-               + _ass_safe(board["title"].upper()))
+               f"\\clip({x},{y},{x},{y + height})\\t(0,500,\\clip({x},{y},{x + bw},{y + height}))\\p1}}{panel}")
+    title = icon_for(board["title"], " ".join(lines_in)) + "  " + board["title"].upper()
+    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs{fit_size(title, fs + 4, bw - 48)}\\b1\\c&H00D6FF&\\fad(250,300)}}"
+               + _ass_safe(title))
     step = max(1.4, (end - begin - 0.8) / (n + 0.5))
     for k, text in enumerate(lines_in):
         at = begin + 0.8 + step * k
@@ -385,19 +399,20 @@ def _board_lines(board, begin, end):
         last = k == n - 1
         color = "\\c&H00D6FF&" if last else "\\c&HFFFFFF&"
         prefix = "\u2192 " if last else f"{k + 1}.  "
-        ly = y + 76 + row * k
-        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ly})\\fs30{color}\\fad(150,300)"
-                   f"\\clip({x + 24},{ly - 4},{x + 24},{ly + 50})\\t(0,450,\\clip({x + 24},{ly - 4},{x + BOARD_W - 10},{ly + 50}))}}"
+        size = fit_size(prefix + text, fs, bw - 48)
+        ly = y + 84 + row * k
+        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ly})\\fs{size}{color}\\fad(150,300)"
+                   f"\\clip({x + 24},{ly - 4},{x + 24},{ly + row - 6})\\t(0,450,\\clip({x + 24},{ly - 4},{x + bw - 10},{ly + row - 6}))}}"
                    + prefix + _ass_safe(text))
         if last:
-            w = min(BOARD_W - 50, 18 * (len(text) + 2))
-            ul = f"m {x + 24} {ly + 44} l {x + 24 + w} {ly + 44} l {x + 24 + w} {ly + 47} l {x + 24} {ly + 47}"
+            w = min(bw - 50, int(_font(size).getlength(prefix + text)) + 10)
+            ul = f"m {x + 24} {ly + row - 14} l {x + 24 + w} {ly + row - 14} l {x + 24 + w} {ly + row - 11} l {x + 24} {ly + row - 11}"
             out.append(f"Dialogue: 2,{t(at + 0.5)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H00D6FF&"
-                       f"\\clip({x + 24},{ly + 40},{x + 24},{ly + 50})\\t(0,400,\\clip({x + 24},{ly + 40},{x + 24 + w},{ly + 50}))\\p1}}{ul}")
+                       f"\\clip({x + 24},{ly + row - 18},{x + 24},{ly + row - 8})\\t(0,400,\\clip({x + 24},{ly + row - 18},{x + 24 + w},{ly + row - 8}))\\p1}}{ul}")
     return out
 
 
-CHART_X, CHART_Y, CHART_W, CHART_H = 1250, 250, 610, 400
+CHART_X, CHART_Y, CHART_W, CHART_H = 1176, 200, 648, 520
 BAR_COLOURS = ("&H00D6FF&", "&HFFD24A&", "&H5AA0FF&", "&H8CE06A&")        # yellow, sky, orange, green (BGR)
 
 
@@ -412,12 +427,12 @@ def _chart_lines(chart, begin, end):
     panel = f"m {x} {y} l {x + w} {y} l {x + w} {y + h} l {x} {y + h}"
     out.append(f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H33281C&\\1a&H20&\\fad(300,300)"
                f"\\clip({x},{y},{x},{y + h})\\t(0,500,\\clip({x},{y},{x + w},{y + h}))\\p1}}{panel}")
-    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs32\\b1\\c&H00D6FF&\\fad(250,300)}}"
+    out.append(f"Dialogue: 2,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{y + 14})\\fs{fit_size(chart['title'].upper(), 36, w - 100)}\\b1\\c&H00D6FF&\\fad(250,300)}}"
                + icon_for(chart["title"], " ".join(i["label"] for i in items)) + "  " + _ass_safe(chart["title"].upper()))
-    base = y + h - 62                                   # baseline of the bars
-    top = y + 120                                       # tallest bar reaches here (leaves room for the value)
+    base = y + h - 72                                   # baseline of the bars
+    top = y + 130                                       # tallest bar reaches here (leaves room for the value)
     slot = (w - 48) / n
-    bar_w = min(110, slot * 0.62)
+    bar_w = min(150, slot * 0.66)
     peak = max(i["number"] for i in items)
     out.append(f"Dialogue: 2,{t(begin + 0.5)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&HC8C8C8&\\fad(200,300)\\p1}}"
                f"m {x + 20} {base} l {x + w - 20} {base} l {x + w - 20} {base + 3} l {x + 20} {base + 3}")
@@ -431,14 +446,14 @@ def _chart_lines(chart, begin, end):
         out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{BAR_COLOURS[k % 4]}"
                    f"\\clip({bx:.0f},{base},{bx + bar_w:.0f},{base})\\t(0,700,\\clip({bx:.0f},{base - height:.0f},{bx + bar_w:.0f},{base}))\\p1}}{bar}")
         cx = bx + bar_w / 2
-        out.append(f"Dialogue: 3,{t(at + 0.6)},{t(end)},Board,,0,0,0,,{{\\an2\\pos({cx:.0f},{base - height - 6:.0f})\\fs30\\b1\\c&HFFFFFF&"
+        out.append(f"Dialogue: 3,{t(at + 0.6)},{t(end)},Board,,0,0,0,,{{\\an2\\pos({cx:.0f},{base - height - 6:.0f})\\fs40\\b1\\c&HFFFFFF&"
                    f"\\fad(200,300)\\fscx70\\fscy70\\t(0,250,\\fscx100\\fscy100)}}" + _ass_safe(it["value"]))
-        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an8\\pos({cx:.0f},{base + 10})\\fs22\\c&HDDDDDD&\\fad(200,300)}}"
+        out.append(f"Dialogue: 2,{t(at)},{t(end)},Board,,0,0,0,,{{\\an8\\pos({cx:.0f},{base + 10})\\fs{fit_size(it['label'], 30, slot - 6)}\\c&HDDDDDD&\\fad(200,300)}}"
                    + _ass_safe(it["label"]))
     return out
 
 
-CASE_X, CASE_Y, CASE_W = 1300, 110, 560
+CASE_X, CASE_Y, CASE_W = 1240, 90, 584
 CASE_ROW = 74
 GOLD = "&H0AD6FF&"                                         # BGR of #FFD60A
 
@@ -469,7 +484,7 @@ def _casefile_lines(rows, begin, end):
         ry = y + 66 + CASE_ROW * k
         out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ry})\\fs24\\b1\\c{GOLD}\\fad(150,300)}}"
                    + _ass_safe(label + ":"))
-        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ry + 26})\\fs31\\b1\\c&HFFFFFF&\\fad(150,300)"
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 24},{ry + 26})\\fs{fit_size(value, 31, CASE_W - 48)}\\b1\\c&HFFFFFF&\\fad(150,300)"
                    f"\\clip({x + 24},{ry + 22},{x + 24},{ry + 66})\\t(0,400,\\clip({x + 24},{ry + 22},{x + CASE_W - 10},{ry + 66}))}}"
                    + _ass_safe(value))
         if k < n - 1:
@@ -498,13 +513,14 @@ def _takeaway_lines(points, begin, end):
             break
         ly = y + 80 + row * k
         out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 28},{ly})\\fs32\\b1\\c{GOLD}\\fad(150,300)}}{k + 1}")
-        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 78},{ly})\\fs32\\c&HFFFFFF&\\fad(150,300)"
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 78},{ly})\\fs{fit_size(text, 34, w - 100)}\\c&HFFFFFF&\\fad(150,300)"
                    f"\\clip({x + 70},{ly - 4},{x + 70},{ly + 50})\\t(0,450,\\clip({x + 70},{ly - 4},{x + w - 10},{ly + 50}))}}"
                    + _ass_safe(text))
     return out
 
 
-BUSY_KEYS = ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow")
+BUSY_KEYS = ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow", "takeaways",
+             "panel_pngs", "pie", "line", "qa", "proscons", "risk", "cutaway")
 MAP_SECONDS = 7.0
 
 
@@ -535,9 +551,30 @@ def right_panel_plan(scenes, durs, case_rows=None):
             if png and Path(png).is_file():
                 end = min(t0 + d - 0.4, after_map + 6.0)
                 if end - after_map >= 3.0:
-                    plan["evidence"].append((str(png), after_map, end, 1280, 130))
+                    plan["evidence"].append((str(png), after_map, end, 1240, 130))
         t0 += d
     return plan
+
+
+PANEL_X, PANEL_Y = 1176, 190
+
+
+def panel_windows(scenes, durs):
+    """[(png, start, end, x, y)] for pie / line / Q&A / pros-cons / risk / cutaway / 3D panels. A panel with several
+    stages (Q then A, pros then cons, risks one by one) swaps to the next image in the same place."""
+    out, t0 = [], 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        pngs = [p for p in (ex.get("panel_pngs") or []) if Path(str(p)).is_file()]
+        if pngs and not ex.get("takeaways"):
+            begin = t0 + (5.6 if i == 0 else 2.5)
+            end = t0 + d - 0.5
+            if end - begin >= 3.0 + 2.0 * len(pngs):
+                span = (end - begin) / (len(pngs) + 0.6)
+                for k, png in enumerate(pngs):
+                    out.append((str(png), begin + span * k, end, PANEL_X, PANEL_Y))
+        t0 += d
+    return out
 
 
 def evidence_windows(scenes, durs):
@@ -559,6 +596,8 @@ def explain_events(scenes, durs, hook_text=""):
         points = ex.get("takeaways")
         if points and len(points) >= 3 and d >= 7.0:
             lines += _takeaway_lines(points, t0 + 1.0, t0 + d - 0.5)
+            t0 += d                       # the summary runs alone: no board, chart, map, callout or term beside it
+            continue
         if plan["case"] and plan["case"][0] == i:
             lines += _casefile_lines(case_rows, plan["case"][1], plan["case"][2])
         place = " · ".join(x for x in (ex.get("place"), ex.get("date")) if x)
@@ -593,10 +632,16 @@ def explain_events(scenes, durs, hook_text=""):
         ctx = ex.get("context") if isinstance(ex.get("context"), dict) else None
         if ctx and not ex.get("scale"):
             begin = t0 + (5.6 if i == 0 else 1.2)
-            if d - 2.0 > 5.0:
-                lines.append(f"Dialogue: 3,{ass_time(begin)},{ass_time(min(t0 + d - 0.5, begin + 7.0))},Context,,0,0,0,,"
+            if ctx.get("title") == "KEY TERM":            # appear when the narrator actually says the word
+                term = _key(str(ctx["text"]).split(":")[0])
+                for text, cue_start, cue_end in caption_schedule(sc.get("narration", ""), d, t0):
+                    if term and f" {term} " in f" {_key(text)} ":
+                        begin = max(cue_start - 0.2, t0 + 0.3)
+                        break
+            if d - 2.0 > 5.0 and t0 + d - 0.5 - begin >= 3.0:
+                lines.append(f"Dialogue: 3,{ass_time(begin)},{ass_time(min(t0 + d - 0.5, begin + 7.5))},Context,,0,0,0,,"
                              "{\\fad(300,400)}{\\c&H00D6FF&\\b1}" + _ass_safe(ctx["title"].upper()) + "{\\r}\\N"
-                             + _ass_safe(_wrap(ctx["text"], 38)))
+                             + _ass_safe(_wrap(ctx["text"], 30)))
         scale = ex.get("scale") if isinstance(ex.get("scale"), dict) else None
         if scale:
             wanted = f" {_key(scale['value'])} "
@@ -671,16 +716,16 @@ PlayResY: 1080
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
 Style: Main,DejaVu Sans,62,&H00FFFFFF,&H0000D6FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,1,2,120,120,90,1
 Style: Hook,DejaVu Sans,150,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,9,2,5,120,120,60,1
-Style: Chapter,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,10,0,7,60,60,110,1
+Style: Chapter,DejaVu Sans,34,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,10,0,7,96,96,110,1
 Style: Reveal,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,8,260,260,120,1
 Style: Place,DejaVu Sans,30,&H00FFFFFF,&H000000FF,&HB0000000,&H80000000,1,0,0,0,100,100,1,0,3,10,0,9,60,60,36,1
 Style: Callout,DejaVu Sans,66,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,2,0,1,6,2,8,120,120,290,1
 Style: Chain,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,2,8,120,120,400,1
 Style: Event,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,1,7,0,0,0,1
 Style: Scale,DejaVu Sans,48,&H0000D6FF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,1,0,1,4,2,4,90,90,0,1
-Style: Context,DejaVu Sans,36,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,4,90,90,0,1
+Style: Context,DejaVu Sans,42,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,4,2,4,90,90,0,1
 Style: Board,DejaVu Sans,28,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,2,0,7,0,0,0,1
-Style: Source,DejaVu Sans,24,&H00FFFFFF,&H000000FF,&HA0000000,&H80000000,1,0,0,0,100,100,0,0,3,8,0,7,60,60,36,1
+Style: Source,DejaVu Sans,24,&H00FFFFFF,&H000000FF,&HA0000000,&H80000000,1,0,0,0,100,100,0,0,3,8,0,7,96,96,54,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
@@ -1181,7 +1226,7 @@ def map_windows(scenes, durs):
             start = max(t0 + 0.8, 5.6 if i == 0 else 0)
             end = min(t0 + d - 0.3, start + MAP_SECONDS)
             if end - start >= 2.5:
-                out.append((str(png), start, end, 1270, 150))
+                out.append((str(png), start, end, 1240, 150))
         t0 += d
     return out
 
@@ -1267,7 +1312,8 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
     resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
-        maps = (map_windows(scenes, durs)[:6] + evidence_windows(scenes, durs)[:2] + flow_windows(scenes, durs))[:16]
+        maps = (map_windows(scenes, durs)[:6] + evidence_windows(scenes, durs)[:2] + panel_windows(scenes, durs)[:12]
+                + flow_windows(scenes, durs))[:20]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
                 graph, last = [], "0:v"

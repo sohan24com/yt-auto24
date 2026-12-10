@@ -67,7 +67,7 @@ def attach(scenes, assets_by_scene, wd, limit=2):
             if i == 0 or made >= limit:
                 continue
             ex = scene.get("explain") if isinstance(scene.get("explain"), dict) else None
-            if ex is None or any(ex.get(k) for k in ("timeline", "board", "chart", "chain", "flow", "scale", "casefile")):
+            if ex is None or any(ex.get(k) for k in ("timeline", "board", "chart", "chain", "flow", "scale", "casefile", "takeaways", "panel_pngs")):
                 continue
             if any(sc.get("explain", {}).get("evidence_png") for sc in scenes[max(0, i - 1):i] if isinstance(sc.get("explain"), dict)):
                 continue

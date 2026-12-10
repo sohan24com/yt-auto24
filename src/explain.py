@@ -104,6 +104,20 @@ def _grounded_date(date, corpus):
     return bool(_words(date) & _words(corpus))
 
 
+MONTHS = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
+
+
+def _date_key(text):
+    """(year, month, day) for '15 April 1912', 'April 1912' or '1912'; None when there is no year."""
+    low = str(text).lower()
+    year = re.search(r"\b(\d{4})\b", low)
+    if not year:
+        return None
+    month = next((n for name, n in MONTHS.items() if name in low or name[:3] + " " in low), 0)
+    day = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\b", low.replace(year.group(1), ""))
+    return (int(year.group(1)), month, int(day.group(1)) if day else 0)
+
+
 def sanitize(raw, narration, corpus):
     """Return a clean explain dict for one scene (possibly empty)."""
     if not isinstance(raw, dict):
@@ -134,7 +148,9 @@ def sanitize(raw, narration, corpus):
         date, label = _text(ev.get("date"))[:16], _text(ev.get("label"))[:EVENT_LABEL_MAX]
         if date and label and _grounded_date(date, narration) and _words(label) & narration_words:
             events.append({"date": date, "label": label})
-    if len(events) >= 2:
+    keys = [_date_key(ev["date"]) for ev in events]
+    in_order = None in keys or keys == sorted(keys)                    # dated events must run oldest -> newest
+    if len(events) >= 2 and in_order:
         out["timeline"] = events
     cmp_ = raw.get("compare")
     if isinstance(cmp_, dict) and CUE_RE.search(str(narration)):
@@ -182,6 +198,10 @@ def sanitize(raw, narration, corpus):
         note = compare(sc.get("number", number), sc["kind"]) if number else ""
         if shown and note and f" {_key(shown)} " in key_narration:
             out["scale"] = {"value": shown, "note": note}
+    if isinstance(out.get("chart"), dict) and len(out["chart"]["items"]) >= 3:
+        out["chart"]["style3d"] = True        # three or more columns are drawn as 3D columns (panels.bars3d)
+    from .lessons import sanitize_all
+    out.update(sanitize_all(raw, narration))
     math = sanitize_math(raw.get("math"), narration)
     if math:                                  # a checked worked example beats a plain board
         out["board"] = math
@@ -327,6 +347,33 @@ def sanitize_takeaways(raw, corpus):
     return points[:5] if len(points) >= 3 else []
 
 
+HEAVY_PRIORITY = ("takeaways", "qa", "chart", "pie", "line", "proscons", "risk", "cutaway", "timeline", "flow",
+                  "board", "map_png")
+
+
+def limit_heavy(scenes):
+    """At most ONE heavy information board per scene (never a board + chart + map at once). The scene keeps the one
+    that teaches most; a maths board outranks a plain blackboard. Light items (place, callouts, chain, scale,
+    key term) are unaffected. Returns how many boards were dropped."""
+    dropped = 0
+    for sc in scenes:
+        ex = sc.get("explain")
+        if not isinstance(ex, dict):
+            continue
+        present = [k for k in HEAVY_PRIORITY if ex.get(k)]
+        if (ex.get("board") or {}).get("math") and "board" in present:
+            present.remove("board")
+            present.insert(1 if "takeaways" in present else 0, "board")
+        for k in present[1:]:
+            ex.pop(k, None)
+            if k == "map_png":
+                ex.pop("map_png_label", None)
+            dropped += 1
+        if "route" in ex and not ex.get("map_png") and present and present[0] != "map_png":
+            ex.pop("route", None)
+    return dropped
+
+
 def plan(scenes, topic=""):
     """Attach scene['explain'] to each scene. Never raises."""
     conf = (cfg().get("explain") or {})
@@ -366,6 +413,16 @@ def plan(scenes, topic=""):
             "the narration itself gives numbers that combine by a simple calculation; never invent a number; at most 2 scenes), "
             "term ({term: a word copied from the narration, meaning: <=100 chars using words of the narration that define it}, "
             "only when the narration itself explains the word; at most 2 scenes).\n"
+            "pie ({title<=26 chars, items: 2-5 of {label<=16 chars, value: a share copied EXACTLY as written in the narration, e.g. "
+            "'40%'}} ONLY when the narration states how a whole divides; at most 2 scenes), "
+            "line ({title<=26 chars, unit, points: 3-6 of {x: a year or number copied exactly, y: a number copied exactly}} ONLY when "
+            "the narration gives a value at 3+ increasing points in time; at most 2 scenes), "
+            "qa ({question ending with ?, answer<=90 chars copied almost word for word from ONE narration sentence}, at most 2 scenes), "
+            "proscons ({title, pros: 1-3 short phrases, cons: 1-3 short phrases} ONLY when the narration states both advantages and "
+            "disadvantages; at most 1 scene), risk ({title, items: 2-4 of {risk<=30 chars, effect<=34 chars, level: HIGH/MEDIUM/LOW "
+            "only if the narration itself says how severe}} ONLY when the narration describes dangers; at most 1 scene), "
+            "cutaway ({title, layers: 3-5 of {label<=20 chars, note<=34 chars} listed top to bottom in the order the narration "
+            "mentions them}, ONLY when the narration describes layers or what lies beneath/inside something; at most 1 scene).\n"
             "ALSO return top-level takeaways: 3-5 very short lines (<=44 chars) summing up what the viewer learned, each built ONLY "
             "from words and numbers stated in the narration.\n"
             "ALSO return one top-level casefile for the whole documentary: {when, where, who, with_whom, what, why, how, result, "
@@ -377,7 +434,7 @@ def plan(scenes, topic=""):
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-             'Return ONLY JSON: {"takeaways":[],"casefile":{"when":"","where":"","who":"","with_whom":"","what":"","why":"","how":"","result":"","evidence":""},"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null,"math":null,"term":null}]}\n'
+             'Return ONLY JSON: {"takeaways":[],"casefile":{"when":"","where":"","who":"","with_whom":"","what":"","why":"","how":"","result":"","evidence":""},"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null,"math":null,"term":null,"pie":null,"line":null,"qa":null,"proscons":null,"risk":null,"cutaway":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -402,14 +459,15 @@ def plan(scenes, topic=""):
         print(f"case file: {len(case)} rows")
         points = sanitize_takeaways(result.get("takeaways") if isinstance(result, dict) else None, corpus)
         if points and len(scenes) >= 3:      # the last of the final three scenes whose left side is free
-            busy = ("board", "chart", "timeline", "scale", "chain", "context")
+            busy = ("board", "chart", "timeline", "scale", "chain", "context", "pie", "line", "qa", "proscons", "risk", "cutaway", "route", "flow")
             target = next((sc for sc in reversed(scenes[-3:]) if not any((sc.get("explain") or {}).get(k) for k in busy)), None)
             if target is not None:
                 target.setdefault("explain", {})["takeaways"] = points
             else:
                 points = []
         maths = sum(1 for sc in scenes if (sc.get("explain") or {}).get("board", {}).get("math"))
-        print(f"lessons: worked examples {maths}, key takeaways {len(points)}")
+        extra = {k: sum(1 for sc in scenes if (sc.get("explain") or {}).get(k)) for k in ("pie", "line", "qa", "proscons", "risk", "cutaway")}
+        print(f"lessons: worked examples {maths}, key takeaways {len(points)}, " + ", ".join(f"{k} {v}" for k, v in extra.items()))
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
               f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']}, charts {counts['chart']}, routes {counts['route']} "
               f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")
