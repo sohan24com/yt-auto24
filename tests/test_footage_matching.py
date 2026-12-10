@@ -1615,3 +1615,50 @@ class EvidenceFrameTests(unittest.TestCase):
                 for b2, e2 in spans[k + 1:]:
                     self.assertTrue(e1 <= b2 or e2 <= b1)
             self.assertFalse(any(10 + 30 <= b < 10 + 60 for _, b, _, _, _ in plan["evidence"]))   # busy timeline scene
+
+
+class LessonTests(unittest.TestCase):
+    NARR = ("The ship travelled at 22 knots. A knot is one nautical mile per hour, so in 10 hours at 22 knots "
+            "it covers 22 times 10, a total of 220 nautical miles.")
+    MATH = {"title": "Distance", "formula": "distance = speed x time",
+            "given": [{"symbol": "v", "name": "speed", "value": "22", "unit": "knots"},
+                      {"symbol": "t", "name": "time", "value": "10", "unit": "hours"}],
+            "expression": "22 * 10", "unit": "nautical miles"}
+
+    def test_math_is_computed_by_us_and_numbers_come_from_narration(self):
+        from src import explain
+        board = explain.sanitize_math(dict(self.MATH, result="220"), self.NARR)
+        self.assertEqual(board["lines"][-1], "= 220 nautical miles")
+        self.assertTrue(board["math"])
+
+    def test_wrong_or_invented_math_is_dropped(self):
+        from src import explain
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, result="250"), self.NARR))          # wrong answer claimed
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="22 * 12"), self.NARR))   # 12 not in narration
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="__import__('os')"), self.NARR))
+        bad_given = dict(self.MATH, given=[{"symbol": "v", "name": "speed", "value": "30", "unit": "knots"}])
+        self.assertIsNone(explain.sanitize_math(bad_given, self.NARR))
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="22 / 0"), self.NARR))
+
+    def test_term_needs_the_narration_to_define_it(self):
+        from src import explain
+        narr = "An iceberg is a huge mass of floating ice that broke away from a glacier."
+        ok = explain.sanitize_term({"term": "iceberg", "meaning": "a huge mass of floating ice from a glacier"}, narr, narr)
+        self.assertEqual(ok["title"], "KEY TERM")
+        self.assertIsNone(explain.sanitize_term({"term": "iceberg", "meaning": "a frozen volcano on Mars surface"}, narr, narr))
+        self.assertIsNone(explain.sanitize_term({"term": "glacier", "meaning": "a huge mass of floating ice"}, "No such word", "x"))
+
+    def test_takeaways_drop_invented_points(self):
+        from src import explain
+        corpus = "Ships must carry lifeboats for everyone aboard after 1912 and keep radios on day and night."
+        good = ["Lifeboats for everyone aboard", "Radios on day and night", "Lifeboats and radios after 1912"]
+        self.assertEqual(len(explain.sanitize_takeaways(good, corpus)), 3)
+        self.assertEqual(explain.sanitize_takeaways(good[:2] + ["Built in Belfast in 1909"], corpus), [])
+
+    def test_takeaway_panel_renders_in_a_free_closing_scene(self):
+        from src import edit
+        pts = ["One point here", "Another point", "A third point"]
+        scenes = [{"narration": "a b", "explain": {}}, {"narration": "c d", "explain": {"takeaways": pts}}]
+        text = "\n".join(edit.explain_events(scenes, [10, 20]))
+        self.assertIn("KEY TAKEAWAYS", text)
+        self.assertIn("A third point", text)

@@ -131,7 +131,7 @@ def sanitize(raw, narration, corpus):
     for ev in (raw.get("timeline") or [])[:4]:
         if not isinstance(ev, dict):
             continue
-        date, label = _text(ev.get("date"))[:12], _text(ev.get("label"))[:EVENT_LABEL_MAX]
+        date, label = _text(ev.get("date"))[:16], _text(ev.get("label"))[:EVENT_LABEL_MAX]
         if date and label and _grounded_date(date, narration) and _words(label) & narration_words:
             events.append({"date": date, "label": label})
     if len(events) >= 2:
@@ -182,6 +182,13 @@ def sanitize(raw, narration, corpus):
         note = compare(sc.get("number", number), sc["kind"]) if number else ""
         if shown and note and f" {_key(shown)} " in key_narration:
             out["scale"] = {"value": shown, "note": note}
+    math = sanitize_math(raw.get("math"), narration)
+    if math:                                  # a checked worked example beats a plain board
+        out["board"] = math
+    if not out.get("context"):
+        term = sanitize_term(raw.get("term"), narration, corpus)
+        if term:
+            out["context"] = term
     if out.get("board"):                      # the board owns the left side of the picture
         for key in ("chain", "context", "scale"):
             out.pop(key, None)
@@ -214,6 +221,110 @@ def sanitize_casefile(raw, corpus):
             continue
         rows.append((label, value))
     return rows if len(rows) >= 4 else []
+
+
+MATH_CHARS = re.compile(r"^[0-9+\-*/().,%\s\u00d7\u00f7x^]+$")
+
+
+def _calc(expression):
+    """Evaluate +, -, *, /, ** and parentheses only (never eval). None when anything else appears."""
+    import ast
+    import operator as op
+    ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.Pow: op.pow,
+           ast.USub: op.neg, ast.UAdd: op.pos}
+
+    def walk(node):
+        if isinstance(node, ast.Expression):
+            return walk(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+            return float(node.value)
+        if isinstance(node, ast.BinOp) and type(node.op) in ops:
+            a, b = walk(node.left), walk(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(b) > 6 or abs(a) > 1e6):
+                raise ValueError("power too large")
+            return ops[type(node.op)](a, b)
+        if isinstance(node, ast.UnaryOp) and type(node.op) in ops:
+            return ops[type(node.op)](walk(node.operand))
+        raise ValueError("not allowed")
+    try:
+        text = str(expression).replace("\u00d7", "*").replace("\u00f7", "/").replace("^", "**").replace(",", "")
+        text = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "*", text).replace("%", "/100")
+        return walk(ast.parse(text.strip(), mode="eval"))
+    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError, RecursionError):
+        return None
+
+
+def _fmt_number(value):
+    if abs(value) >= 1000 or float(value).is_integer():
+        return f"{value:,.0f}"
+    return f"{value:g}"
+
+
+def sanitize_math(raw, narration):
+    """A verified worked example for the blackboard, or None.
+    {title, formula, given: [{symbol, name, value, unit}], expression, unit}: every number comes from the narration,
+    the result is computed here (the model's own answer is ignored) and shown only when the arithmetic is valid."""
+    if not isinstance(raw, dict):
+        return None
+    key_narration = f" {_key(narration)} "
+    narration_numbers = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", str(narration))}
+    formula = _text(raw.get("formula"))[:BOARD_LINE_MAX]
+    expression = _text(raw.get("expression"))
+    unit = _text(raw.get("unit"))[:16]
+    if not formula or not expression or len(expression) > 40 or not MATH_CHARS.match(expression):
+        return None
+    given = []
+    for g in (raw.get("given") or [])[:3]:
+        if not isinstance(g, dict):
+            continue
+        symbol, name, value, gunit = (_text(g.get(k)) for k in ("symbol", "name", "value", "unit"))
+        number = _number(value)
+        if symbol and name and number is not None and number in narration_numbers and f" {_key(value)} " in key_narration:
+            given.append(f"{symbol[:3]} = {name[:12]}: {value[:8]} {gunit[:8]}".strip()[:BOARD_LINE_MAX])
+    used = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*\.?\d*", expression)}
+    if not given or not used or not used <= narration_numbers:
+        return None
+    answer = _calc(expression)
+    if answer is None or answer != answer or abs(answer) > 1e12:
+        return None
+    # Optional cross-check: if the model also stated its result, it must agree with ours.
+    claimed = _number(raw.get("result"))
+    if claimed is not None and abs(claimed - answer) > max(0.01, abs(answer) * 0.01):
+        return None
+    shown = _fmt_number(round(answer, 2))
+    pretty = expression.replace("*", "\u00d7").replace("/", "\u00f7")
+    lines = [formula] + given[:2] + [f"= {pretty[:26]}", f"= {shown} {unit}".strip()[:BOARD_LINE_MAX]]
+    return {"title": (_text(raw.get("title")) or "The math")[:BOARD_TITLE_MAX], "lines": lines[:5], "math": True}
+
+
+def sanitize_term(raw, narration, corpus):
+    """{title: 'KEY TERM', text: 'term: meaning'} when the narration itself uses the term and states its meaning."""
+    if not isinstance(raw, dict):
+        return None
+    term, meaning = _text(raw.get("term"))[:24], _text(raw.get("meaning"))[:100]
+    used = _words(meaning)
+    if not term or f" {_key(term)} " not in f" {_key(narration)} " or len(used) < 3:
+        return None
+    if len(used & _words(corpus)) < max(3, int(len(used) * 0.6)):
+        return None
+    return {"title": "KEY TERM", "text": f"{term}: {meaning}"[:120]}
+
+
+TAKEAWAY_MAX = 44
+
+
+def sanitize_takeaways(raw, corpus):
+    """3-5 short lines for the closing summary; each must be built from words and numbers in the narration."""
+    corpus_words, corpus_numbers = _words(corpus), set(re.findall(r"\d+", str(corpus)))
+    points = []
+    for item in (raw or [])[:6] if isinstance(raw, list) else []:
+        text = _text(item)[:TAKEAWAY_MAX].strip(" .;:-")
+        words = _words(text)
+        if not text or len(words) < 2 or not set(re.findall(r"\d+", text)) <= corpus_numbers:
+            continue
+        if len(words & corpus_words) >= max(2, int(len(words) * 0.7 + 0.5)) and text not in points:
+            points.append(text)
+    return points[:5] if len(points) >= 3 else []
 
 
 def plan(scenes, topic=""):
@@ -249,6 +360,14 @@ def plan(scenes, topic=""):
             "per year or heights; at most 3 scenes in the whole video), "
             "context ({title: 1-2 words such as BACKGROUND or WHY IT MATTERED, text: one plain sentence <=120 chars of "
             "historical background or aftermath, using only facts stated somewhere in the narration}, for at most 3 scenes).\n"
+            "math ({title<=22 chars, formula: the formula in words/symbols <=30 chars such as 'speed = distance / time', given: "
+            "1-3 of {symbol, name<=12 chars, value: the number copied EXACTLY as written in the narration, unit}, expression: "
+            "ONE arithmetic expression using ONLY those narration numbers, e.g. '120 / 2', unit: the unit of the answer}, ONLY when "
+            "the narration itself gives numbers that combine by a simple calculation; never invent a number; at most 2 scenes), "
+            "term ({term: a word copied from the narration, meaning: <=100 chars using words of the narration that define it}, "
+            "only when the narration itself explains the word; at most 2 scenes).\n"
+            "ALSO return top-level takeaways: 3-5 very short lines (<=44 chars) summing up what the viewer learned, each built ONLY "
+            "from words and numbers stated in the narration.\n"
             "ALSO return one top-level casefile for the whole documentary: {when, where, who, with_whom, what, why, how, result, "
             "evidence}, each a very short phrase <=30 chars (2-5 words) built ONLY from facts and words stated in the narration; "
             "use an empty string for any field the narration does not clearly state or that is still debated (never guess a "
@@ -258,7 +377,7 @@ def plan(scenes, topic=""):
             "Rules: use ONLY facts stated in the narration; never invent. Use empty values when not applicable. "
             f"place <= {PLACE_MAX} chars, date <= {DATE_MAX} chars, each callout <= {CALLOUT_MAX} chars, each chain step "
             f"<= {STEP_MAX} chars (use words from the narration). Use a chain in at most one scene out of three.\n"
-             'Return ONLY JSON: {"casefile":{"when":"","where":"","who":"","with_whom":"","what":"","why":"","how":"","result":"","evidence":""},"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null}]}\n'
+             'Return ONLY JSON: {"takeaways":[],"casefile":{"when":"","where":"","who":"","with_whom":"","what":"","why":"","how":"","result":"","evidence":""},"scenes":[{"number":1,"place":"","date":"","callouts":[],"chain":[],"timeline":[],"scale":null,"context":null,"compare":null,"board":null,"chart":null,"route":null,"math":null,"term":null}]}\n'
             "SCENES:\n" + json.dumps(rows, ensure_ascii=False))
         result = gemini(prompt, temperature=0.2, tries=2, total_timeout=120)
         items = result.get("scenes") if isinstance(result, dict) else result
@@ -281,6 +400,16 @@ def plan(scenes, topic=""):
         if case and scenes:
             scenes[0].setdefault("explain", {})["casefile"] = case
         print(f"case file: {len(case)} rows")
+        points = sanitize_takeaways(result.get("takeaways") if isinstance(result, dict) else None, corpus)
+        if points and len(scenes) >= 3:      # the last of the final three scenes whose left side is free
+            busy = ("board", "chart", "timeline", "scale", "chain", "context")
+            target = next((sc for sc in reversed(scenes[-3:]) if not any((sc.get("explain") or {}).get(k) for k in busy)), None)
+            if target is not None:
+                target.setdefault("explain", {})["takeaways"] = points
+            else:
+                points = []
+        maths = sum(1 for sc in scenes if (sc.get("explain") or {}).get("board", {}).get("math"))
+        print(f"lessons: worked examples {maths}, key takeaways {len(points)}")
         print(f"explainers: place/date {counts['place']}, callouts {counts['callouts']}, chains {counts['chain']}, "
               f"timelines {counts['timeline']}, scale comparisons {counts['scale']}, boards {counts['board']}, charts {counts['chart']}, routes {counts['route']} "
               f"(model proposed: chains {proposed['chain']}, timelines {proposed['timeline']}, scale {proposed['scale']})")

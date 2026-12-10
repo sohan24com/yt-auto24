@@ -478,6 +478,32 @@ def _casefile_lines(rows, begin, end):
     return out
 
 
+def _takeaway_lines(points, begin, end):
+    """Closing summary: a black panel with a gold frame on the left, 'KEY TAKEAWAYS', then one line per point."""
+    n = len(points)
+    row = 66
+    height = 80 + row * n
+    x, y, w = BOARD_X, 220, 880
+    t = ass_time
+    box = lambda x0, y0, x1, y1: f"m {x0} {y0} l {x1} {y0} l {x1} {y1} l {x0} {y1}"
+    out = [f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c{GOLD}\\fad(300,300)\\p1}}"
+           + box(x - 5, y - 5, x + w + 5, y + height + 5),
+           f"Dialogue: 1,{t(begin)},{t(end)},Board,,0,0,0,,{{\\an7\\pos(0,0)\\bord0\\shad0\\1c&H000000&\\1a&H10&\\fad(300,300)"
+           f"\\clip({x},{y},{x},{y + height})\\t(0,500,\\clip({x},{y},{x + w},{y + height}))\\p1}}" + box(x, y, x + w, y + height),
+           f"Dialogue: 3,{t(begin + 0.3)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 28},{y + 16})\\fs38\\b1\\c{GOLD}\\fad(250,300)}}KEY TAKEAWAYS"]
+    step = max(1.2, min(2.6, (end - begin - 1.2) / (n + 0.5)))
+    for k, text in enumerate(points):
+        at = begin + 0.9 + step * k
+        if at >= end - 0.8:
+            break
+        ly = y + 80 + row * k
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 28},{ly})\\fs32\\b1\\c{GOLD}\\fad(150,300)}}{k + 1}")
+        out.append(f"Dialogue: 3,{t(at)},{t(end)},Board,,0,0,0,,{{\\an7\\pos({x + 78},{ly})\\fs32\\c&HFFFFFF&\\fad(150,300)"
+                   f"\\clip({x + 70},{ly - 4},{x + 70},{ly + 50})\\t(0,450,\\clip({x + 70},{ly - 4},{x + w - 10},{ly + 50}))}}"
+                   + _ass_safe(text))
+    return out
+
+
 BUSY_KEYS = ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow")
 MAP_SECONDS = 7.0
 
@@ -530,6 +556,9 @@ def explain_events(scenes, durs, hook_text=""):
     plan = right_panel_plan(scenes, durs, case_rows)
     for i, (sc, d) in enumerate(zip(scenes, durs)):
         ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        points = ex.get("takeaways")
+        if points and len(points) >= 3 and d >= 7.0:
+            lines += _takeaway_lines(points, t0 + 1.0, t0 + d - 0.5)
         if plan["case"] and plan["case"][0] == i:
             lines += _casefile_lines(case_rows, plan["case"][1], plan["case"][2])
         place = " · ".join(x for x in (ex.get("place"), ex.get("date")) if x)
