@@ -678,14 +678,36 @@ def _job_dir():
     return path
 
 
+DELIVERY_PROGRESS = {
+    "upload_pending": 80,
+    "long_uploaded": 90,
+    "short_pending": 95,
+    "short_failed": 95,
+    "complete": 100,
+}
+
+
 def _write_job_state(payload):
+    """Atomically persist delivery state and a machine-readable delivery-stage progress marker."""
     path = _job_dir() / f"{payload['job_id']}.json"
+    state = str(payload.get("state", "unknown"))
+    payload["updated_at"] = now().isoformat()
+    if state in DELIVERY_PROGRESS:
+        payload["progress"] = {
+            "scope": "delivery",
+            "stage": state,
+            "percent": DELIVERY_PROGRESS[state],
+            "updated_at": payload["updated_at"],
+        }
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
 
-def _pending_job():
+def _queued_jobs():
+    """Return resumable delivery jobs in priority order, then oldest-created-first."""
+    queued = []
+    active_states = ("upload_pending", "long_uploaded", "short_pending", "short_failed")
     for path in sorted(_job_dir().glob("*.json")):
         try:
             job = json.loads(path.read_text(encoding="utf-8"))
@@ -696,9 +718,19 @@ def _pending_job():
                 and int(job.get("short_attempts", 0) or 0) >= SHORT_RETRY_LIMIT):
             _abandon_short(job, "retry limit reached")
             continue
-        if state in ("upload_pending", "long_uploaded", "short_pending", "short_failed"):
-            return job
-    return None
+        if state in active_states:
+            try:
+                priority = int(job.get("priority", 0) or 0)
+            except (TypeError, ValueError):
+                priority = 0
+            queued.append((priority, str(job.get("created", "")), str(job.get("job_id", "")), job))
+    queued.sort(key=lambda row: (-row[0], row[1], row[2]))
+    return [row[3] for row in queued]
+
+
+def _pending_job():
+    queued = _queued_jobs()
+    return queued[0] if queued else None
 
 
 def _begin_short_attempt(job):
