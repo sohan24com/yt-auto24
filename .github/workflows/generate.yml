@@ -29,6 +29,9 @@ jobs:
         with: { python-version: "3.11", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
       - run: pip install -r requirements.txt
+      - name: Install optional local ASR word-timing engine
+        if: ${{ vars.YT_AUTO24_WHISPER_ALIGNMENT == '1' }}
+        run: pip install -r requirements-alignment.txt
       - name: Prepare checkpoint directory
         run: mkdir -p .work/checkpoint
       - name: Restore resumable production checkpoint
@@ -47,6 +50,8 @@ jobs:
           FORCE: ${{ github.event.inputs.force }}
           DOCUMENTARY_TOPIC: ${{ github.event.inputs.topic }}
           PYTHONUNBUFFERED: "1"
+          YT_AUTO24_WHISPER_ALIGNMENT: ${{ vars.YT_AUTO24_WHISPER_ALIGNMENT }}
+          YT_AUTO24_WHISPER_MODEL: ${{ vars.YT_AUTO24_WHISPER_MODEL || 'tiny' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}

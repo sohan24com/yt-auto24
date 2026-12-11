@@ -87,6 +87,48 @@ class WordTimingTests(unittest.TestCase):
         self.assertAlmostEqual(got[0][0], 0.1)
         self.assertAlmostEqual(got[-1][1], 0.8)
 
+    def test_optional_whisper_word_timestamps_are_used_when_edge_boundaries_are_missing(self):
+        scene = _scene("Hello world again today")
+        rows = [[0.0, 0.2, "Hello"], [0.25, 0.45, "world"],
+                [0.5, 0.7, "again"], [0.75, 0.95, "today"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "v00.wav").write_bytes(b"fake audio placeholder")
+            with patch.dict(os.environ, {"YT_AUTO24_WHISPER_ALIGNMENT": "1"}), \
+                 patch.object(voice, "_whisper_boundaries", return_value=rows) as align:
+                got = voice.word_times(tmp, [scene])[0]
+        align.assert_called_once()
+        self.assertEqual(4, len(got))
+        self.assertAlmostEqual(0.75, got[-1][0])
+
+    def test_whisper_helper_requests_cpu_word_timestamps(self):
+        class FakeModel:
+            def __init__(self, name, **kwargs):
+                self.name, self.kwargs = name, kwargs
+            def transcribe(self, path, **kwargs):
+                word = SimpleNamespace(start=0.1, end=0.4, word="Hello")
+                segment = SimpleNamespace(words=[word])
+                return iter([segment]), SimpleNamespace(language="en")
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "v00.wav"
+            audio.write_bytes(b"audio")
+            with patch.dict(os.environ, {"YT_AUTO24_WHISPER_ALIGNMENT": "1",
+                                         "YT_AUTO24_WHISPER_MODEL": "tiny"}), \
+                 patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(WhisperModel=FakeModel)}):
+                voice._WHISPER_MODEL = None
+                rows = voice._whisper_boundaries(audio)
+                model = voice._WHISPER_MODEL
+            self.assertEqual([(0.1, 0.4, "Hello")], rows)
+            self.assertEqual("tiny", model.name)
+            self.assertEqual("cpu", model.kwargs["device"])
+            self.assertEqual("int8", model.kwargs["compute_type"])
+
+    def test_whisper_alignment_is_opt_in(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "v00.wav"
+            audio.write_bytes(b"audio")
+            with patch.dict(os.environ, {"YT_AUTO24_WHISPER_ALIGNMENT": "0"}):
+                self.assertIsNone(voice._whisper_boundaries(audio))
+
     def test_rescale_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp, "v00.src.words.json")
