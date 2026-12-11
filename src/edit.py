@@ -588,6 +588,39 @@ def panel_windows(scenes, durs):
     return out
 
 
+CHIP_X, CHIP_Y, CHIP_SECONDS = 84, 676, 4.2
+
+
+def chip_windows(scenes, durs):
+    """[(png, start, end, x, y)] for the icon chips: each pops in when its keyword is spoken, one at a time, never
+    over a takeaways scene, never before the hook title has gone."""
+    from .explain import _key
+    out, t0, free = [], 0.0, 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        board = ex.get("board") if isinstance(ex.get("board"), dict) else {}
+        if ex.get("takeaways") or not ex.get("chips") or ex.get("math") or len(board.get("lines") or []) >= 5:
+            t0 += d
+            continue
+        cues = caption_schedule(sc.get("narration", ""), d, t0)
+        for item in ex["chips"]:
+            if not Path(str(item["png"])).is_file():
+                continue
+            start = t0 + (5.6 if i == 0 else 0.8)
+            if item.get("cue"):
+                want = f" {_key(item['cue'])} "
+                hit = next((c for c in cues if want in f" {_key(c[0])} "), None)
+                if hit:
+                    start = max(start, hit[1] - 0.15)
+            start = max(start, free)
+            end = min(start + CHIP_SECONDS, t0 + d - 0.3)
+            if end - start >= 2.2:
+                out.append((str(item["png"]), start, end, CHIP_X, CHIP_Y))
+                free = end + 0.5
+        t0 += d
+    return out
+
+
 def evidence_windows(scenes, durs):
     """[(png, start, end, x, y)] for the evidence frames, scheduled together with map and case file."""
     case_rows = next((sc["explain"]["casefile"] for sc in scenes
@@ -1242,6 +1275,20 @@ def map_windows(scenes, durs):
     return out
 
 
+def route_windows(scenes, durs, maps):
+    """[(png, start, end, (x0, x1), (y0, y1))]: the vehicle icon glides along the route arrow of each route map,
+    starting half a second after the map appears and arriving before it goes."""
+    out = []
+    for png, a, b, mx, my in maps:
+        for i, sc in enumerate(scenes):
+            ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+            anim = ex.get("route_anim")
+            if anim and ex.get("map_png") == png and Path(str(anim["png"])).is_file():
+                (x0, y0), (x1, y1) = anim["from"], anim["to"]
+                out.append((str(anim["png"]), a + 0.5, b, (mx + x0 - 28, mx + x1 - 28), (my + y0 - 28, my + y1 - 28)))
+    return out
+
+
 def resource_note(label, wd="."):
     """One log line with free memory and disk, so a killed runner can be diagnosed from the log. Never raises."""
     try:
@@ -1271,7 +1318,20 @@ def overlay_graph(windows, glass=True, first_input=2):
         inputs += ["-loop", "1", "-i", png]
         fade = f"fade=t=in:st={a:.2f}:d=0.3:alpha=1,fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1"
         enable = f"enable='between(t,{a:.2f},{b:.2f})'"
-        if glass and Path(png).name.startswith("panel_"):
+        if Path(png).name.startswith("ricon_"):
+            # vehicle glides from the route start to its end (smooth start/stop), then stays at the destination
+            (x0, x1), (y0, y1) = ox, oy
+            p = f"clip((t-{a:.2f})/{min(4.5, max(1.5, b - a - 1.0)):.2f},0,1)"
+            e = f"({p}*{p}*(3-2*{p}))"
+            parts += [f"[{i}:v]format=rgba,{fade}[m{k}]",
+                      f"[{last}][m{k}]overlay=x='{x0}+({x1}-{x0})*{e}':y='{y0}+({y1}-{y0})*{e}':{enable}[v{k}]"]
+        elif Path(png).name.startswith("chip_"):
+            # pops in from above with a damped bounce, holds, fades out; sits on a soft blur of the footage when glass
+            dt = f"(t-{a:.2f})"
+            y = f"'{oy}-150*exp(-6*{dt})*abs(cos(10*{dt}))'"
+            parts += [f"[{i}:v]format=rgba,{fade}[m{k}]",
+                      f"[{last}][m{k}]overlay=x={ox}:y={y}:{enable}[v{k}]"]
+        elif glass and Path(png).name.startswith("panel_"):
             w, h = _Image.open(png).size
             later_stage = bool(re.search(r"_[1-9]\.png$", Path(png).name))      # stage 2+ replaces stage 1 in place
             x = str(ox) if later_stage else f"'{ox}+{SLIDE_PIXELS}*max(0,1-(t-{a:.2f})/{SLIDE_SECONDS})'"
@@ -1357,8 +1417,9 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.2f}", str(out)]
     resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
-        maps = (map_windows(scenes, durs)[:6] + evidence_windows(scenes, durs)[:2] + panel_windows(scenes, durs)[:12]
-                + flow_windows(scenes, durs))[:20]
+        base_maps = map_windows(scenes, durs)[:6]
+        maps = (base_maps + route_windows(scenes, durs, base_maps) + evidence_windows(scenes, durs)[:2]
+                + panel_windows(scenes, durs)[:12] + flow_windows(scenes, durs) + chip_windows(scenes, durs)[:14])[:34]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
                 failure = None
