@@ -76,10 +76,8 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
     """Compatibility wrapper around the shared FFmpeg/FFprobe quality checker."""
     issues = quality.validate_video(path, expected_duration=expected_duration, portrait=portrait,
                                     min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
-    blocking = [i for i in issues if not i.startswith("wrong frame rate")]
-    for note in set(issues) - set(blocking):               # a small fps drift never blocks publishing
-        print("WARNING (non-blocking):", note)
-    return blocking
+    # Resolution, frame rate, codec, decode, timing and audio failures all block publication.
+    return issues
 
 
 def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None):
@@ -153,11 +151,22 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
 _RENDER_MEDIA_MARKERS = (
     "long black section", "frozen section", "loudness", "audio/video duration",
     "output duration", "audio peak", "true peak", "wrong resolution", "wrong frame rate",
+    "wrong video codec", "wrong pixel format", "wrong audio codec",
     "full-file ffmpeg decode failed", "missing or undersized output file",
     "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
     "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
     "footage reuse",
 )
+
+
+def _audit_relevance(flat, contexts, regather, replaced, make_card=None):
+    """Fail closed if the mandatory deterministic footage relevance audit cannot complete."""
+    try:
+        return RELEVANCE.audit(flat, contexts, regather, replaced, make_card=make_card)
+    except Exception as exc:
+        raise RuntimeError(
+            f"publish held: mandatory footage relevance audit failed ({type(exc).__name__})"
+        ) from exc
 
 
 def _is_render_media_feedback(problems):
@@ -582,17 +591,16 @@ def build_once(wd, validation_feedback=None):
         (wd / f"shot{index:04d}.mp4").unlink(missing_ok=True)
         (wd / "final.mp4").unlink(missing_ok=True)
 
-    try:                                   # hard relevance check: off-subject shots are replaced, never kept to fill time
-        contexts = [" ".join((str(beats_[si][bi]), str(scenes[si].get("narration", "")),
-                              str(topic.get("topic", "") if isinstance(topic, dict) else topic), str(script.get("setting") or ""),
-                              *_query_fields(queries[si][bi])[:3]))
-                    for si, bi in positions]
-        RELEVANCE.audit(flat, contexts, regather, replaced,
-                        make_card=lambda i: F._context_card(_query_fields(queries[positions[i][0]][positions[i][1]])[0],
-                                                           beats_[positions[i][0]][positions[i][1]],
-                                                           script.get("setting") or "", wd, variant=i + 50))
-    except Exception as exc:
-        print(f"relevance audit skipped after an internal error ({type(exc).__name__})")
+    contexts = [" ".join((str(beats_[si][bi]), str(scenes[si].get("narration", "")),
+                          str(topic.get("topic", "") if isinstance(topic, dict) else topic), str(script.get("setting") or ""),
+                          *_query_fields(queries[si][bi])[:3]))
+                for si, bi in positions]
+    _audit_relevance(
+        flat, contexts, regather, replaced,
+        make_card=lambda i: F._context_card(_query_fields(queries[positions[i][0]][positions[i][1]])[0],
+                                           beats_[positions[i][0]][positions[i][1]],
+                                           script.get("setting") or "", wd, variant=i + 50),
+    )
     try:
         VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
                               topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
@@ -769,6 +777,12 @@ def _record_short_failure(job, error):
     return False
 
 
+def youtube_optional_ops_enabled(config=None):
+    """Optional YouTube API operations are enabled only when quota mode is explicitly extended."""
+    config = cfg() if config is None else config
+    return str(config.get("youtube", {}).get("quota_mode", "minimal")).strip().lower() != "minimal"
+
+
 def _short_tag(job_id):
     return f"yt-auto24-id-{job_id}-short1"
 
@@ -809,7 +823,7 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
     else:
         short_id = Y.upload(out, short_title, description, short_tags or ["documentary", "shorts"],
                             idempotency_tag=tag)
-    if not existing:                                       # vertical cover from a real frame of the same moment
+    if not existing and youtube_optional_ops_enabled():   # optional vertical cover when quota is extended
         try:
             from PIL import Image
             frame = Path(wd) / "short_frame.jpg"
@@ -824,10 +838,11 @@ def _publish_short(record, final_path, wd, tags, title, seconds):
             print("Short cover not set (non-fatal):", type(e).__name__)
     record["short_scene"] = scenes[scene_index].get("title", "")
     record["short_id"] = short_id
-    try:
-        Y.add_comment(short_id, f"Full documentary: {video_url}")
-    except Exception as e:
-        print("Short comment not posted (non-fatal):", type(e).__name__)
+    if youtube_optional_ops_enabled():
+        try:
+            Y.add_comment(short_id, f"Full documentary: {video_url}")
+        except Exception as e:
+            print("Short comment not posted (non-fatal):", type(e).__name__)
     save_video(record)
     return short_id
 
@@ -859,7 +874,8 @@ def _resume_pending_job(job):
             job["state"] = "long_uploaded"
             job["record"] = record
             _write_job_state(job)
-            Y.strip_internal_tags(video_id)
+            if youtube_optional_ops_enabled():
+                Y.strip_internal_tags(video_id)
 
         if job.get("shorts_enabled") and not record.get("short_id"):
             _begin_short_attempt(job)
@@ -1070,34 +1086,36 @@ def main():
             vid = Y.upload(final, meta["title"], meta["description"], meta["tags"],
                            thumb=thumbs[0], idempotency_tag=video_tag,
                            category_id=meta.get("category_id"))
-            try:                                               # English subtitles (CC); never blocks publishing
-                srt = CAP.build_srt(scenes, durs, V.word_times(wd, scenes), Path(wd) / "captions_en.srt")
-                if srt:
-                    english_ok = Y.upload_captions(vid, srt)
-                    langs = list((c.get("captions") or {}).get("languages") or [])[:int((c.get("captions") or {}).get("max_tracks", 2))]
-                    if english_ok and langs:
-                        cues = CAP.cue_list(scenes, durs, V.word_times(wd, scenes))
-                        tracks = CAP.translate_cues(cues, langs, lambda prompt: S.gemini(prompt, temperature=0.2, tries=2, total_timeout=120))
-                        for code, texts in tracks.items():
-                            path = CAP.write_srt(cues, texts, Path(wd) / f"captions_{code}.srt")
-                            Y.upload_captions(vid, path, language=code, name=CAP.LANGUAGE_NAMES.get(code, code))
-                        print(f"subtitle tracks: en + {', '.join(tracks) or 'none'}")
-            except Exception as exc:
-                print(f"captions skipped ({type(exc).__name__})")
+            if youtube_optional_ops_enabled(c):
+                try:                                           # caption tracks are deferred in minimal quota mode
+                    srt = CAP.build_srt(scenes, durs, V.word_times(wd, scenes), Path(wd) / "captions_en.srt")
+                    if srt:
+                        english_ok = Y.upload_captions(vid, srt)
+                        langs = list((c.get("captions") or {}).get("languages") or [])[:int((c.get("captions") or {}).get("max_tracks", 2))]
+                        if english_ok and langs:
+                            cues = CAP.cue_list(scenes, durs, V.word_times(wd, scenes))
+                            tracks = CAP.translate_cues(cues, langs, lambda prompt: S.gemini(prompt, temperature=0.2, tries=2, total_timeout=120))
+                            for code, texts in tracks.items():
+                                path = CAP.write_srt(cues, texts, Path(wd) / f"captions_{code}.srt")
+                                Y.upload_captions(vid, path, language=code, name=CAP.LANGUAGE_NAMES.get(code, code))
+                            print(f"subtitle tracks: en + {', '.join(tracks) or 'none'}")
+                except Exception as exc:
+                    print(f"captions skipped ({type(exc).__name__})")
         rec["video_id"] = vid
         rec["url"] = f"https://youtu.be/{vid}"
         job["state"] = "long_uploaded"
         job["record"] = rec
         _write_job_state(job)
         save_video(rec)
-        Y.strip_internal_tags(vid)
-        if (c.get("playlists") or {}).get("enabled", True):     # topic playlist: more sessions, indexable channel pages
+        if youtube_optional_ops_enabled(c):
+            Y.strip_internal_tags(vid)
+        if youtube_optional_ops_enabled(c) and (c.get("playlists") or {}).get("enabled", True):
             label = str(topic.get("category") or "documentary").replace("_", " ").title()
             pl = Y.add_to_playlist(vid, f"{label} Documentaries",
                                    f"Evidence-based {label.lower()} documentaries from the channel.")
             print("playlist:", pl or "not updated")
 
-        if c.get("localization", {}).get("enabled"):          # titles/descriptions in the viewer's language
+        if youtube_optional_ops_enabled(c) and c.get("localization", {}).get("enabled"):
             try:
                 intro = meta["description"].split("\n\nCHAPTERS")[0]
                 tail = meta["description"][len(intro):]
