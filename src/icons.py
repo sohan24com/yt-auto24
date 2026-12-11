@@ -35,9 +35,53 @@ KEYWORDS = [
     (r"\b(discover\w*|investigat\w*|search\w*|found|evidence|inquiry|expedition|wreck)\b", "magnifier", "\U0001F50D"),
     (r"\b(book|history|ancient|library|school|learn\w*)\b", "book", "\U0001F4D6"),
     (r"\b(flag|nation|country|empire|kingdom|government)\b", "flag", "\U0001F6A9"),
+    (r"\b(captain|king|queen|leader|president|emperor|scientist|engineer|man|woman)\b", "person", "\U0001F9D1"),
+    (r"\b(animals?|wolf|wolves|dog|lion|tiger|elephant|wildlife|species)\b", "paw", "\U0001F43E"),
+    (r"\b(birds?|eagle|migrat\w*)\b", "bird", "\U0001F426"),
+    (r"\b(car|cars|truck|automobile|road|highway)\b", "car", "\U0001F697"),
+    (r"\b(train|trains|railway|railroad|locomotive)\b", "train", "\U0001F686"),
+    (r"\b(rocket|spacecraft|launch\w*|satellite)\b", "rocket", "\U0001F680"),
+    (r"\b(house|village|home|homes)\b", "house", "\U0001F3E0"),
+    (r"\b(world|globe|global|continent|earth)\b", "globe", "\U0001F30D"),
+    (r"\b(experiment\w*|chemical|chemistry|laborator\w*|reaction)\b", "flask", "\U0001F9EA"),
+    (r"\b(atoms?|atomic|nuclear|particles?|molecules?)\b", "atom", "\u269B\ufe0f"),
+    (r"\b(computers?|digital|software|internet|data|technology)\b", "monitor", "\U0001F4BB"),
+    (r"\b(heart|blood|pulse)\b", "heart", "\u2764\ufe0f"),
+    (r"\b(forest|trees?|jungle|rainforest)\b", "tree", "\U0001F333"),
+    (r"\b(sun|sunlight|heat|drought|desert)\b", "sun", "\u2600\ufe0f"),
+    (r"\b(clouds?|fog|weather|climate)\b", "cloud", "\u2601\ufe0f"),
+    (r"\b(planets?|orbit\w*|moon|solar)\b", "planet", "\U0001FA90"),
+    (r"\b(stars?|galax\w*|universe)\b", "star", "\u2B50"),
+    (r"\b(years|decades?|centur\w*|era|ages)\b", "hourglass", "\u231B"),
+    (r"\b(coins?|gold|silver|treasure|trade)\b", "coin", "\U0001FA99"),
+    (r"\b(kilomet\w*|miles?|metres?|meters?|length|distance|height)\b", "ruler", "\U0001F4CF"),
+    (r"\b(court|trial|justice|judge|verdict|balance)\b", "balance", "\u2696\ufe0f"),
+    (r"\b(ancient|roman|greek|temple|ruins|pharaoh)\b", "column", "\U0001F3DB\ufe0f"),
+    (r"\b(manuscripts?|scrolls?|scripture|parchment)\b", "scroll", "\U0001F4DC"),
+    (r"\b(said|spoke|speech|announced|declared|statement)\b", "speech", "\U0001F4AC"),
+    (r"\b(signal\w*|broadcast\w*|wireless|telegraph|transmit\w*)\b", "antenna", "\U0001F4E1"),
+    (r"\b(universit\w*|students?|professor|graduat\w*)\b", "cap", "\U0001F393"),
+    (r"\b(oil|drops?|liquid|pollut\w*)\b", "drop", "\U0001F4A7"),
+    (r"\b(food|famine|harvest|farm\w*|crops?|wheat|hunger)\b", "apple", "\U0001F34E"),
+    (r"\b(battery|fuel|electricity)\b", "battery", "\U0001F50B"),
+    (r"\b(bridges?|tunnel|canal)\b", "bridge", "\U0001F309"),
+    (r"\b(temperature|degrees|celsius|fahrenheit)\b", "thermo", "\U0001F321\ufe0f"),
 ]
-NAMES = ["ship", "snow", "plane", "fire", "wave", "money", "people", "clock", "warning", "document", "gear",
+# the 24 categories of the library -> icon names (same gold-disc style throughout)
+CATEGORIES = {
+    "human": ["person", "people"], "animal": ["paw", "bird"], "vehicle": ["car"], "ship": ["ship", "anchor"],
+    "aircraft": ["plane", "rocket"], "building": ["building", "house"], "location": ["pin", "globe"],
+    "science": ["flask", "atom"], "technology": ["monitor", "gear"], "medical": ["medical", "heart"],
+    "nature": ["tree", "leaf"], "weather": ["sun", "cloud"], "space": ["planet", "star"], "time": ["clock", "hourglass", "calendar"],
+    "money": ["money", "coin"], "warning": ["warning", "stop"], "measurement": ["ruler", "balance", "thermo"],
+    "history": ["column", "scroll"], "communication": ["speech", "antenna"], "education": ["cap", "book"],
+    "energy": ["bolt", "battery", "fire"], "transportation": ["train", "bridge"], "food": ["apple", "cup"],
+    "environment": ["drop", "wave", "snow"],
+}
+NAMES_OLD = ["ship", "snow", "plane", "fire", "wave", "money", "people", "clock", "warning", "document", "gear",
          "building", "bolt", "shield", "medical", "magnifier", "book", "flag", "pin", "calendar"]
+
+NAMES = NAMES_OLD + [n for v in CATEGORIES.values() for n in v if n not in NAMES_OLD]
 
 
 def match(text):
@@ -116,8 +160,106 @@ def _draw(name, d):
     elif name == "calendar":
         rect(22, 26, 74, 76, 6); d.rectangle([22 * k, 26 * k, 74 * k, 40 * k], fill=INK)
         d.rectangle([28 * k, 46 * k, 68 * k, 70 * k], fill=GOLD); rect(32, 18, 38, 30, 2); rect(58, 18, 64, 30, 2)
-    else:
+    elif not _draw_more(name, d, rect, ell, line):
         ell(30, 30, 66, 66)
+
+
+def _draw_more(name, d, rect, ell, line):
+    """The second half of the library (same style: ink shapes on the gold disc). True when `name` was drawn."""
+    k = S
+    gold = lambda x0, y0, x1, y1: d.rectangle([x0 * k, y0 * k, x1 * k, y1 * k], fill=GOLD)
+    if name == "person":
+        ell(36, 18, 60, 42); rect(26, 46, 70, 80, 12)
+    elif name == "paw":
+        ell(36, 48, 60, 72); [ell(x, y, x + 13, y + 16) for x, y in ((24, 36), (36, 24), (47, 24), (59, 36))]
+    elif name == "bird":
+        _poly(d, [(18, 56), (40, 30), (60, 26), (78, 36), (62, 38), (70, 60), (48, 74), (30, 70)]); ell(62, 30, 68, 36, fill=GOLD)
+    elif name == "car":
+        _poly(d, [(18, 56), (24, 40), (34, 32), (62, 32), (72, 40), (80, 56), (80, 66), (18, 66)]); ell(24, 58, 42, 76); ell(56, 58, 74, 76)
+        ell(29, 63, 37, 71, fill=GOLD); ell(61, 63, 69, 71, fill=GOLD)
+    elif name == "train":
+        rect(26, 20, 70, 68, 8); gold(32, 28, 64, 46); ell(32, 52, 42, 62, fill=GOLD); ell(54, 52, 64, 62, fill=GOLD)
+        line([(30, 74), (24, 82)], 4); line([(66, 74), (72, 82)], 4)
+    elif name == "anchor":
+        line([(48, 24), (48, 74)], 5); line([(36, 36), (60, 36)], 5); ell(42, 14, 54, 26)
+        line([(22, 54), (30, 70), (48, 78), (66, 70), (74, 54)], 5)
+    elif name == "rocket":
+        _poly(d, [(48, 14), (62, 34), (62, 62), (34, 62), (34, 34)]); gold(42, 30, 54, 42)
+        _poly(d, [(34, 50), (22, 70), (34, 66)]); _poly(d, [(62, 50), (74, 70), (62, 66)]); _poly(d, [(40, 66), (56, 66), (48, 82)])
+    elif name == "house":
+        _poly(d, [(16, 46), (48, 18), (80, 46), (70, 46), (70, 76), (26, 76), (26, 46)]); gold(42, 54, 54, 76)
+    elif name == "globe":
+        ell(20, 20, 76, 76); ell(26, 26, 70, 70, fill=GOLD); line([(26, 48), (70, 48)], 3); line([(48, 26), (48, 70)], 3)
+        d.arc([36 * k, 26 * k, 60 * k, 70 * k], 90, 270, fill=INK, width=3 * k); d.arc([36 * k, 26 * k, 60 * k, 70 * k], -90, 90, fill=INK, width=3 * k)
+    elif name == "flask":
+        _poly(d, [(40, 18), (56, 18), (56, 40), (74, 72), (70, 78), (26, 78), (22, 72), (40, 40)]); gold(32, 62, 64, 72)
+    elif name == "atom":
+        ell(42, 42, 54, 54)
+        for ang in (0, 60, 120):
+            d.arc([14 * k, 34 * k, 82 * k, 62 * k], 0, 360, fill=INK, width=3 * k) if ang == 0 else None
+        d.arc([34 * k, 14 * k, 62 * k, 82 * k], 0, 360, fill=INK, width=3 * k); ell(70, 44, 78, 52)
+    elif name == "monitor":
+        rect(18, 24, 78, 62, 5); gold(24, 30, 72, 56); rect(42, 62, 54, 72); rect(32, 72, 64, 77, 2)
+    elif name == "heart":
+        _poly(d, [(48, 78), (20, 50), (20, 34), (32, 24), (48, 36), (64, 24), (76, 34), (76, 50)])
+    elif name == "tree":
+        ell(24, 18, 72, 56); ell(30, 36, 66, 66); rect(43, 58, 53, 80)
+    elif name == "leaf":
+        _poly(d, [(24, 74), (28, 40), (50, 20), (74, 18), (72, 42), (54, 66), (30, 76)]); line([(26, 74), (56, 42)], 3)
+    elif name == "sun":
+        ell(34, 34, 62, 62)
+        for a in range(0, 360, 45):
+            r = math.radians(a); line([(48 + 20 * math.cos(r), 48 + 20 * math.sin(r)), (48 + 30 * math.cos(r), 48 + 30 * math.sin(r))], 4)
+    elif name == "cloud":
+        ell(20, 40, 50, 68); ell(34, 28, 64, 60); ell(50, 40, 78, 68); rect(28, 54, 70, 68, 4)
+    elif name == "planet":
+        ell(30, 30, 66, 66); line([(16, 60), (80, 36)], 4); d.arc([14 * k, 38 * k, 82 * k, 58 * k], 0, 180, fill=GOLD, width=2 * k)
+    elif name == "star":
+        pts = []
+        for i in range(10):
+            r = 32 if i % 2 == 0 else 14; a = math.radians(-90 + i * 36); pts.append((48 + r * math.cos(a), 50 + r * math.sin(a)))
+        _poly(d, pts)
+    elif name == "hourglass":
+        _poly(d, [(28, 18), (68, 18), (54, 48), (68, 78), (28, 78), (42, 48)]); gold(34, 22, 62, 26); _poly(d, [(42, 70), (54, 70), (48, 60)], GOLD)
+    elif name == "coin":
+        ell(20, 20, 76, 76); ell(28, 28, 68, 68, fill=GOLD); ell(38, 38, 58, 58)
+    elif name == "stop":
+        _poly(d, [(34, 18), (62, 18), (80, 36), (80, 62), (62, 80), (34, 80), (16, 62), (16, 36)]); gold(30, 44, 66, 54)
+    elif name == "ruler":
+        _poly(d, [(16, 60), (60, 16), (80, 36), (36, 80)])
+        for t in (0.2, 0.4, 0.6, 0.8):
+            x, y = 16 + 20 * t * 3.2, 60 - 44 * t * 1.0
+            d.line([(int((26 + 46 * t) * k), int((50 - 32 * t + 10) * k)), (int((32 + 46 * t) * k), int((44 - 32 * t + 10) * k))], fill=GOLD, width=2 * k)
+    elif name == "balance":
+        line([(48, 20), (48, 74)], 4); line([(20, 32), (76, 32)], 4); rect(30, 74, 66, 80, 2)
+        _poly(d, [(14, 54), (34, 54), (24, 36)]); _poly(d, [(62, 54), (82, 54), (72, 36)])
+    elif name == "column":
+        rect(24, 18, 72, 26); rect(30, 30, 38, 66); rect(44, 30, 52, 66); rect(58, 30, 66, 66); rect(22, 70, 74, 78)
+    elif name == "scroll":
+        rect(24, 20, 72, 70, 8); gold(32, 30, 64, 34); gold(32, 42, 64, 46); gold(32, 54, 54, 58); ell(18, 60, 38, 80)
+    elif name == "speech":
+        rect(18, 22, 78, 60, 10); _poly(d, [(30, 58), (44, 58), (30, 76)]); gold(28, 34, 68, 38); gold(28, 44, 56, 48)
+    elif name == "antenna":
+        line([(48, 36), (48, 78)], 5); ell(42, 30, 54, 42)
+        d.arc([28 * k, 16 * k, 68 * k, 56 * k], 200, 340, fill=INK, width=4 * k); d.arc([18 * k, 6 * k, 78 * k, 66 * k], 210, 330, fill=INK, width=4 * k)
+    elif name == "cap":
+        _poly(d, [(48, 22), (82, 38), (48, 54), (14, 38)]); _poly(d, [(28, 48), (48, 58), (68, 48), (68, 64), (48, 72), (28, 64)]); line([(78, 40), (78, 62)], 3)
+    elif name == "drop":
+        _poly(d, [(48, 14), (66, 44), (70, 58), (60, 72), (48, 76), (36, 72), (26, 58), (30, 44)])
+    elif name == "apple":
+        ell(22, 30, 54, 76); ell(42, 30, 74, 76); line([(48, 30), (52, 18)], 4); _poly(d, [(52, 22), (66, 18), (60, 30)])
+    elif name == "cup":
+        rect(22, 34, 62, 72, 8); d.arc([52 * k, 40 * k, 76 * k, 64 * k], -90, 90, fill=INK, width=5 * k); gold(28, 40, 56, 46)
+    elif name == "bridge":
+        rect(14, 50, 82, 56); rect(24, 30, 30, 56); rect(66, 30, 72, 56)
+        d.arc([24 * k, 30 * k, 72 * k, 80 * k], 180, 360, fill=INK, width=3 * k)
+    elif name == "battery":
+        rect(18, 32, 72, 66, 6); rect(72, 42, 80, 56, 2); gold(24, 38, 54, 60)
+    elif name == "thermo":
+        rect(42, 16, 54, 58, 6); ell(34, 52, 62, 80); gold(46, 28, 50, 60)
+    else:
+        return False
+    return True
 
 
 def icon_image(name, size=76):

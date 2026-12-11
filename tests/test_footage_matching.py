@@ -2059,3 +2059,75 @@ class RouteAnimationTests(unittest.TestCase):
             f1, f2 = Image.open(f"{tmp}/f8.8.png").convert("RGB"), Image.open(f"{tmp}/f13.5.png").convert("RGB")
             Image.open(f"{tmp}/f13.5.png").save("/tmp/route_late.png")
             self.assertNotEqual(f1.crop((1240, 150, 1800, 490)).tobytes(), f2.crop((1240, 150, 1800, 490)).tobytes())
+
+
+class MotionKindTests(unittest.TestCase):
+    """One real ffmpeg render per animation kind; each failure is reported on its own."""
+    def _render(self, kind, **extra):
+        import shutil, subprocess, tempfile
+        from src import edit, icons
+        from PIL import Image
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "i.png"
+            icons.icon_image("ship", 120).save(png)
+            win = (str(png), 1.0, 3.5, 400, 300, {"kind": kind, **extra})
+            graph, inputs = edit.overlay_graph([win], True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=960x540:r=10:d=6", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "6",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=120)
+            self.assertEqual(r.returncode, 0, f"{kind}: {r.stderr[-400:]}")
+            frames = []
+            for t in (0.5, 2.5, 4.5):
+                subprocess.run(["ffmpeg", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1", f"{tmp}/f{t}.png"], capture_output=True)
+                frames.append(Image.open(f"{tmp}/f{t}.png").convert("RGB"))
+            return frames
+
+    def test_each_kind_renders_and_is_hidden_outside_its_window(self):
+        from src import motion
+        from PIL import Image
+        extra = {"path": {"points": [(100, 100), (500, 200), (700, 400)]}, "slide": {"direction": "up"}}
+        for kind in motion.KINDS:
+            with self.subTest(kind=kind):
+                before, during, after = self._render(kind, **extra.get(kind, {}))
+                from PIL import ImageChops
+                box = (0, 0, 960, 540)
+                def energy(img):                 # how far the frame is from the flat grey background (lossy video noise < 6)
+                    return max(ImageChops.difference(img, Image.new("RGB", img.size, (48, 48, 48))).getextrema()[c][1] for c in range(3))
+                self.assertLess(energy(before), 12, f"{kind}: picture visible before the window")
+                self.assertLess(energy(after), 12, f"{kind}: picture visible after the window")
+                self.assertGreater(energy(during), 40, f"{kind}: nothing drawn during the window")
+
+    def test_unknown_kind_is_rejected(self):
+        from src import motion
+        with self.assertRaises(ValueError):
+            motion.overlay("spin_wildly", 0, 1, "0:v", 0, 1, 0, 0)
+
+    def test_morph_makes_two_overlapping_windows(self):
+        from src import motion
+        w = motion.morph("a.png", "b.png", 2.0, 8.0, 10, 10)
+        self.assertEqual(len(w), 2)
+        self.assertLess(w[1][1], w[0][2])
+
+
+class IconLibraryTests(unittest.TestCase):
+    def test_all_24_categories_present_and_every_icon_draws(self):
+        from src import icons
+        want = {"human", "animal", "vehicle", "ship", "aircraft", "building", "location", "science", "technology", "medical", "nature",
+                "weather", "space", "time", "money", "warning", "measurement", "history", "communication", "education", "energy",
+                "transportation", "food", "environment"}
+        self.assertEqual(set(icons.CATEGORIES), want)
+        for cat, names in icons.CATEGORIES.items():
+            self.assertTrue(names, cat)
+            for n in names:
+                img = icons.icon_image(n, 76)
+                self.assertGreater(len(img.getcolors(10000) or []), 1, f"{cat}/{n} blank")
+                inner = img.crop((20, 20, 56, 56)).getcolors(10000)
+                self.assertTrue(any(c[1][:3] == (12, 12, 12) for c in inner), f"{cat}/{n}: no ink drawn (fell through to default?)")
+
+    def test_keywords_cover_new_icons(self):
+        from src import icons
+        found = {m[1] for m in icons.match("The scientist studied the atom, the heart, a bird, the forest, a train and the temple.")}
+        self.assertTrue({"atom", "heart", "bird", "tree", "train", "column"} <= found)
