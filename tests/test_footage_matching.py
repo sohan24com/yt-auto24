@@ -55,6 +55,38 @@ class WordTimingTests(unittest.TestCase):
             Path(tmp, "v00.src.words.json").write_text(json.dumps([[0, 1, "zzz"]]))
             self.assertEqual(voice.word_times(tmp, [_scene("a b c d e")]), [None])
 
+    def test_word_times_preserve_bengali_and_other_unicode_letters(self):
+        scene = _scene("বাংলাদেশের ইতিহাস বদলে গেল।")
+        spoken = [
+            [0.0, 0.35, "বাংলাদেশের,"],
+            [0.4, 0.65, "ইতিহাস"],
+            [0.7, 0.95, "বদলে"],
+            [1.0, 1.2, "গেল।"],
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "v00.src.words.json").write_text(json.dumps(spoken, ensure_ascii=False))
+            got = voice.word_times(tmp, [scene])[0]
+        self.assertEqual(len(got), 4)
+        self.assertAlmostEqual(got[0][0], 0.0)
+        self.assertAlmostEqual(got[-1][1], 1.2)
+
+    def test_word_times_ignore_invalid_boundary_rows(self):
+        scene = _scene("Hello world again today")
+        spoken = [
+            ["bad", 0.1, "Hello"],
+            [0.1, 0.2, "Hello"],
+            [0.3, 0.2, "world"],
+            [0.3, 0.4, "world"],
+            [0.5, 0.6, "again"],
+            [0.7, 0.8, "today"],
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "v00.src.words.json").write_text(json.dumps(spoken))
+            got = voice.word_times(tmp, [scene])[0]
+        self.assertEqual(len(got), 4)
+        self.assertAlmostEqual(got[0][0], 0.1)
+        self.assertAlmostEqual(got[-1][1], 0.8)
+
     def test_rescale_words(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp, "v00.src.words.json")
@@ -107,6 +139,16 @@ class IllustrationTests(unittest.TestCase):
         self.assertFalse(illustrate.is_weak(self._asset(match_score=3)))
         self.assertFalse(illustrate.is_weak(self._asset(source="Generated timeline graphics")))
         self.assertFalse(illustrate.is_weak(self._asset(is_illustration=True, vision_score=0)))
+
+    def test_prompt_preserves_recurring_character_identity_notes(self):
+        prompt = illustrate.build_prompt(
+            "A fictional inventor studies a mechanism. Recurring fictional character appearance "
+            "(keep identical): middle-aged woman, dark braided hair, indigo work coat, brass spectacles.",
+            "Victorian era",
+        )
+        self.assertIn("dark braided hair", prompt)
+        self.assertIn("indigo work coat", prompt)
+        self.assertIn("No recognizable real person", prompt)
 
     def test_prompt_forbids_text_and_real_faces(self):
         p = illustrate.build_prompt("tanks crossing a frozen river", "Eastern Front 1941")

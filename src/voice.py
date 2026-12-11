@@ -2,7 +2,7 @@
 Engine 1: Gemini TTS - style is steered by a plain-English direction ("Say in a hushed, suspenseful tone: ...").
 Engine 2 (fallback, free, always works): edge-tts with rate/pitch/volume changed per scene emotion.
 All scenes of one video use ONE engine so the voice never changes mid-video."""
-import asyncio, base64, hashlib, json, re, shutil, subprocess, time, wave
+import asyncio, base64, hashlib, json, re, shutil, subprocess, time, unicodedata, wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
@@ -303,7 +303,9 @@ def _rescale_words(wd, index, factor):
 
 
 def _norm(word):
-    return re.sub(r"[^a-z0-9]", "", str(word).lower())
+    """Normalize spoken tokens across Latin and non-Latin scripts without dropping letters."""
+    value = unicodedata.normalize("NFKC", str(word)).casefold()
+    return "".join(ch for ch in value if ch.isalnum())
 
 
 def word_times(wd, scenes):
@@ -330,7 +332,16 @@ def word_times(wd, scenes):
                 continue
             hit = None
             for k in range(j, min(j + 4, len(spoken))):
-                if _norm(spoken[k][2]) == key:
+                row = spoken[k]
+                if not isinstance(row, (list, tuple)) or len(row) < 3:
+                    continue
+                try:
+                    start, end = float(row[0]), float(row[1])
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if start < 0 or end < start:
+                    continue
+                if _norm(row[2]) == key:
                     hit = k
                     break
             if hit is None:                  # numbers, hyphens etc. may be split or spoken differently
