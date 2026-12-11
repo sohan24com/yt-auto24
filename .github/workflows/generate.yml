@@ -9,6 +9,11 @@ on:
       force:
         description: "Ignore daily quota / 30-day limit (1 = yes)"
         default: "0"
+      topic:
+        description: "Optional topic for this run; leave blank for automatic topic selection"
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: write
 concurrency:
@@ -40,6 +45,7 @@ jobs:
         env:
           CHECKPOINT_DIR: .work/checkpoint
           FORCE: ${{ github.event.inputs.force }}
+          DOCUMENTARY_TOPIC: ${{ github.event.inputs.topic }}
           PYTHONUNBUFFERED: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
