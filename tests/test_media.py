@@ -137,7 +137,7 @@ class PipelineTests(unittest.TestCase):
         common._MODEL_CATALOG = None
         common._MODEL_DISCOVERY_FAILED = False
 
-    def test_gemini_stops_at_quota_and_falls_back_to_groq(self):
+    def test_gemini_stops_after_one_429_and_falls_back_to_groq(self):
         gemini_quota = self._gemini_response(429, text="quota")
         groq_rejected = self._gemini_response(401, text="invalid key")
         groq_success = SimpleNamespace(
@@ -152,7 +152,7 @@ class PipelineTests(unittest.TestCase):
             }, clear=False),
             patch("src.common._model_list", return_value=["gemini-model"]),
             patch("src.common.requests.post", side_effect=[
-                gemini_quota, gemini_quota, groq_rejected, groq_success,
+                gemini_quota, groq_rejected, groq_success,
             ]) as post,
         ):
             result = common.gemini("test prompt", request_timeout=1, total_timeout=5)
@@ -177,7 +177,6 @@ class PipelineTests(unittest.TestCase):
             }, clear=False),
             patch("src.common._model_list", return_value=["gemini-model"]),
             patch("src.common.requests.post", side_effect=[
-                self._gemini_response(429, text="quota"),
                 self._gemini_response(429, text="quota"),
                 groq_quota, groq_success,
             ]) as post,
@@ -204,16 +203,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual({"ok": True}, result)
         self.assertTrue(groq.call_args.kwargs["grounding"])
 
-    def test_gemini_rotates_to_next_key_on_quota(self):
+    def test_gemini_does_not_rotate_keys_on_quota(self):
         with self._gemini_test_env(), \
              patch("src.common._model_list", return_value=["model-a"]), \
              patch("src.common.requests.post", return_value=self._gemini_response(429, text="quota")) as post:
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common.gemini("test prompt", request_timeout=1, total_timeout=5)
-        self.assertEqual(2, post.call_count)
+        self.assertEqual(1, post.call_count)
         self.assertEqual("test-key-1", post.call_args_list[0].kwargs["params"]["key"])
-        self.assertEqual("test-key-2", post.call_args_list[1].kwargs["params"]["key"])
-        self.assertIn("HTTP 429 x2", str(error.exception.__cause__))
+        self.assertIn("HTTP 429 x1", str(error.exception.__cause__))
 
     def test_gemini_moves_to_next_model_on_capacity_error(self):
         success = {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}
