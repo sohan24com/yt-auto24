@@ -18,11 +18,12 @@ The default workflow keeps dependencies light and uses Edge TTS word-boundary ev
 ## Setup (about 45 minutes, once)
 
 1. **Repository**: use this public repository. Never commit keys; credentials belong in Actions Secrets only.
-2. **Gemini keys**: add up to five API keys as GitHub Actions secrets: `GEMINI_API_KEY`,
-   `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, `GEMINI_API_KEY_4`, and `GEMINI_API_KEY_5`.
-   The code tries configured keys across Gemini requests; Gemini TTS also moves to the next key after a failure.
-   Add keys from separate Google Cloud projects if you need separate project quotas; multiple keys in one
-   project generally share that project's quota.
+2. **Gemini keys**: add up to seven API keys as GitHub Actions secrets: `GEMINI_API_KEY` and
+   `GEMINI_API_KEY_2` through `GEMINI_API_KEY_7`. Additional keys can recover from key-specific
+   authentication failures, but an HTTP 429 stops Gemini for the current run and the pipeline falls back
+   to other configured providers; it does not rotate Gemini keys to bypass quota limits. Gemini TTS also
+   falls back to Edge TTS on quota/authentication errors. Do not create extra accounts or projects to evade
+   provider limits.
 3. **Optional text fallbacks**: add `GROQ_API_KEY` and `GROQ_API_KEY_2` for Groq,
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for Cloudflare Workers AI, and
    `OPENROUTER_API_KEY` for OpenRouter. Ordinary text/JSON generation tries Gemini, Groq, Cloudflare,
