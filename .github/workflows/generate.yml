@@ -88,6 +88,16 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python -m src.pipeline
+      - name: Upload documentary quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentary-quality-reports-${{ github.run_id }}
+          path: |
+            .work/checkpoint/**/quality_report.json
+            .work/checkpoint/**/checkpoint.json
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Ensure checkpoint cache has a file
         if: always()
         run: touch .work/checkpoint/.checkpoint-state
