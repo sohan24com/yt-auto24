@@ -5,6 +5,8 @@ mood-aware edit -> quality gate -> distinct thumbnails -> Google Drive -> YouTub
 analytics loop. The pipeline uses open-source FFmpeg/Pillow plus existing free APIs; it keeps safe fallbacks and never
 uploads media that fails the media probes.
 
+Default YouTube `quota_mode: minimal` defers caption tracks, translated metadata, playlist updates, comments, Short covers and internal-tag cleanup so the daily three long videos plus three Shorts have priority. The default 10,000-unit quota remains tight; upload and thumbnail calls still consume quota, and provider-side exhaustion can pause publishing. Use `extended` only after a larger quota is approved.
+
 বাংলা thumbnail engine architecture, scoring limits এবং QC details: [`docs/THUMBNAIL_INTELLIGENCE_BN.md`](docs/THUMBNAIL_INTELLIGENCE_BN.md)।
 
 Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](docs/SECRET_USAGE_BN.md)।
