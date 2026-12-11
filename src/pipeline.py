@@ -5,7 +5,7 @@ from pathlib import Path
 from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
-from . import quality, story as STORY
+from . import quality, quality_score as QS, story as STORY
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
@@ -82,18 +82,22 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
     return blocking
 
 
-def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None):
     c = cfg()["video"]
     bad = []
+    audio_review = {}
+    caption_issues = []
     if not (c["min_seconds"] <= total <= c["max_seconds"]):
         bad.append(f"duration {total:.0f}s outside {c['min_seconds']}-{c['max_seconds']}")
     if reuse > c["max_footage_reuse"]:
         bad.append(f"footage reuse {reuse:.0%}")
     bad.extend(media_problems(final, expected_duration=total, min_bytes=20 << 20,
                               expected_fps=30, deep=True))
-    bad.extend(quality.validate_ass(Path(final).parent / "subs.ass", total))
+    caption_issues = quality.validate_ass(Path(final).parent / "subs.ass", total)
+    bad.extend(caption_issues)
     try:
         audio = E.audio_quality_review(final, total)
+        audio_review = audio
         target = float(cfg().get("audio", {}).get("target_lufs", -14.0))
         peak_limit = float(cfg().get("audio", {}).get("true_peak_dbtp", -1.0))
         if abs(float(audio["input_i"]) - target) > 1.5:
@@ -128,6 +132,21 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             bad.append(f"asset provenance is incomplete: {label}")
         if row.get("license_status") != "original_generated" and not row.get("license_url"):
             bad.append(f"asset license URL is missing: {label}")
+    try:
+        report = QS.score_documentary(
+            script=script, asset_manifest=asset_manifest, reuse=reuse, duration=total,
+            duration_range=(c["min_seconds"], c["max_seconds"]), media_issues=bad,
+            audio_review=audio_review, captions_ok=not caption_issues,
+        )
+        report_path = Path(final).parent / "quality_report.json"
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("DOCUMENTARY QUALITY SCORE:", report["score"], "/ 100")
+        for name, value in report["dimensions"].items():
+            print(f"  {name}: {value}/100")
+        for blocker in report["hard_blockers"]:
+            print("  QUALITY BLOCKER:", blocker)
+    except Exception as exc:
+        bad.append(f"quality score report failed: {type(exc).__name__}")
     return bad
 
 
@@ -646,7 +665,7 @@ def build_once(wd, validation_feedback=None):
                              category=(topic.get("category", "") if isinstance(topic, dict) else ""))
     problems = gate(final, total, reuse, script["_asset_manifest"],
                     music_path=Path(wd) / "music_normalized.wav",
-                    voice_path=Path(wd) / "voice_normalized.wav")
+                    voice_path=Path(wd) / "voice_normalized.wav", script=script)
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
