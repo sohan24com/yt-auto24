@@ -17,6 +17,17 @@ DOMAINS = {
     "gadget": "laptop smartphone iphone keyboard gadget robot headphones tablet monitor",
     "sport": "football soccer basketball tennis golf baseball cricket stadium athlete",
     "fashion": "runway fashion lipstick makeup hairstyle swimsuit",
+    "industrial": "factory factories refinery refineries warehouse warehouses oilfield oilfields pipeline pipelines "
+                 "drill drilling mining mine mines furnace furnaces smelter smelting steelworks foundry foundries "
+                 "powerplant turbine turbines generator generators reactor reactors nuclear uranium fuel rods",
+    "vehicle": "car cars truck trucks tractor tractors bus buses motorcycle motorcycles airplane aircraft helicopter "
+                "ship ships boat boats submarine submarines train trains locomotive locomotives tank tanks",
+    "military": "soldier soldiers army navy marines military battlefield weapon weapons rifle rifles artillery "
+                "missile missiles warship warships uniform uniforms barracks",
+    "medical": "hospital hospitals surgery surgical doctor doctors nurse nurses clinic clinics ambulance ambulances "
+               "patient patients medical medicine laboratory lab",
+    "legal": "court courtroom courthouse judge judges jury lawyer lawyers trial tribunal prison jail",
+    "agriculture": "farm farms farmer farmers tractor tractors crops harvest harvesting cattle livestock barn barns",
 }
 _WORD = re.compile(r"[a-z]{3,}")
 
