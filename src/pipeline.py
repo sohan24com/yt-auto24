@@ -2,7 +2,7 @@
 -> quality gate -> thumbnails -> Drive -> YouTube -> Short -> memory."""
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, traceback
 from pathlib import Path
-from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, split as SPLIT, report as REPORT
+from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
@@ -441,6 +441,7 @@ def build_once(wd, validation_feedback=None):
         plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i],
                               scene_index=i, scene_count=len(scenes)) for i, d in enumerate(durs)]
         F.set_historical(S.is_historical(topic, script))
+        F.set_topic(topic)
         if F.historical():
             print("historical topic: modern stock footage is off; archives and period illustrations only")
         beats_ = S.beats(scenes, durs, plans)
@@ -552,6 +553,17 @@ def build_once(wd, validation_feedback=None):
         (wd / f"shot{index:04d}.mp4").unlink(missing_ok=True)
         (wd / "final.mp4").unlink(missing_ok=True)
 
+    try:                                   # hard relevance check: off-subject shots are replaced, never kept to fill time
+        contexts = [" ".join((str(beats_[si][bi]), str(scenes[si].get("narration", "")),
+                              str(topic.get("topic", "") if isinstance(topic, dict) else topic), str(script.get("setting") or ""),
+                              *_query_fields(queries[si][bi])[:3]))
+                    for si, bi in positions]
+        RELEVANCE.audit(flat, contexts, regather, replaced,
+                        make_card=lambda i: F._context_card(_query_fields(queries[positions[i][0]][positions[i][1]])[0],
+                                                           beats_[positions[i][0]][positions[i][1]],
+                                                           script.get("setting") or "", wd, variant=i + 50))
+    except Exception as exc:
+        print(f"relevance audit skipped after an internal error ({type(exc).__name__})")
     try:
         VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
                               topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
@@ -608,6 +620,8 @@ def build_once(wd, validation_feedback=None):
         EX.plan(scenes, topic)
         MAPS.attach(scenes, wd)
         DIAG.attach(scenes, wd)
+        EX.limit_heavy(scenes)
+        PANELS.attach(scenes, wd)
         EVID.attach(scenes, assets, wd)
         if (cfg().get("before_after") or {}).get("enabled", True):
             SPLIT.apply(scenes, assets, wd)

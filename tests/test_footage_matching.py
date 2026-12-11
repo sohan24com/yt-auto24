@@ -1615,3 +1615,355 @@ class EvidenceFrameTests(unittest.TestCase):
                 for b2, e2 in spans[k + 1:]:
                     self.assertTrue(e1 <= b2 or e2 <= b1)
             self.assertFalse(any(10 + 30 <= b < 10 + 60 for _, b, _, _, _ in plan["evidence"]))   # busy timeline scene
+
+
+class LessonTests(unittest.TestCase):
+    NARR = ("The ship travelled at 22 knots. A knot is one nautical mile per hour, so in 10 hours at 22 knots "
+            "it covers 22 times 10, a total of 220 nautical miles.")
+    MATH = {"title": "Distance", "formula": "distance = speed x time",
+            "given": [{"symbol": "v", "name": "speed", "value": "22", "unit": "knots"},
+                      {"symbol": "t", "name": "time", "value": "10", "unit": "hours"}],
+            "expression": "22 * 10", "unit": "nautical miles"}
+
+    def test_math_is_computed_by_us_and_numbers_come_from_narration(self):
+        from src import explain
+        board = explain.sanitize_math(dict(self.MATH, result="220"), self.NARR)
+        self.assertEqual(board["lines"][-1], "= 220 nautical miles")
+        self.assertTrue(board["math"])
+
+    def test_wrong_or_invented_math_is_dropped(self):
+        from src import explain
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, result="250"), self.NARR))          # wrong answer claimed
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="22 * 12"), self.NARR))   # 12 not in narration
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="__import__('os')"), self.NARR))
+        bad_given = dict(self.MATH, given=[{"symbol": "v", "name": "speed", "value": "30", "unit": "knots"}])
+        self.assertIsNone(explain.sanitize_math(bad_given, self.NARR))
+        self.assertIsNone(explain.sanitize_math(dict(self.MATH, expression="22 / 0"), self.NARR))
+
+    def test_term_needs_the_narration_to_define_it(self):
+        from src import explain
+        narr = "An iceberg is a huge mass of floating ice that broke away from a glacier."
+        ok = explain.sanitize_term({"term": "iceberg", "meaning": "a huge mass of floating ice from a glacier"}, narr, narr)
+        self.assertEqual(ok["title"], "KEY TERM")
+        self.assertIsNone(explain.sanitize_term({"term": "iceberg", "meaning": "a frozen volcano on Mars surface"}, narr, narr))
+        self.assertIsNone(explain.sanitize_term({"term": "glacier", "meaning": "a huge mass of floating ice"}, "No such word", "x"))
+
+    def test_takeaways_drop_invented_points(self):
+        from src import explain
+        corpus = "Ships must carry lifeboats for everyone aboard after 1912 and keep radios on day and night."
+        good = ["Lifeboats for everyone aboard", "Radios on day and night", "Lifeboats and radios after 1912"]
+        self.assertEqual(len(explain.sanitize_takeaways(good, corpus)), 3)
+        self.assertEqual(explain.sanitize_takeaways(good[:2] + ["Built in Belfast in 1909"], corpus), [])
+
+    def test_takeaway_panel_renders_in_a_free_closing_scene(self):
+        from src import edit
+        pts = ["One point here", "Another point", "A third point"]
+        scenes = [{"narration": "a b", "explain": {}}, {"narration": "c d", "explain": {"takeaways": pts}}]
+        text = "\n".join(edit.explain_events(scenes, [10, 20]))
+        self.assertIn("KEY TAKEAWAYS", text)
+        self.assertIn("A third point", text)
+
+
+class PanelValidationTests(unittest.TestCase):
+    def test_pie(self):
+        from src import lessons
+        n = "Of the people aboard, 32% survived and 68% died."
+        ok = lessons.sanitize_pie({"title": "Who", "items": [{"label": "Survived", "value": "32%"}, {"label": "Died", "value": "68%"}]}, n)
+        self.assertAlmostEqual(ok["items"][0]["share"], 0.32)
+        bad = {"title": "Who", "items": [{"label": "Survived", "value": "40%"}, {"label": "Died", "value": "68%"}]}
+        self.assertIsNone(lessons.sanitize_pie(bad, n))                                       # 40% never stated
+        over = "Survived 60% and died 70%."
+        self.assertIsNone(lessons.sanitize_pie({"title": "x", "items": [{"label": "Survived", "value": "60%"}, {"label": "died", "value": "70%"}]}, over))
+
+    def test_line(self):
+        from src import lessons
+        n = "In 1900 it carried 12,000 passengers, in 1905 18,000 and in 1910 25,000."
+        pts = [{"x": "1900", "y": "12,000"}, {"x": "1905", "y": "18,000"}, {"x": "1910", "y": "25,000"}]
+        self.assertEqual(len(lessons.sanitize_line({"title": "t", "points": pts}, n)["points"]), 3)
+        self.assertIsNone(lessons.sanitize_line({"title": "t", "points": pts[:2]}, n))
+        self.assertIsNone(lessons.sanitize_line({"title": "t", "points": pts[:2] + [{"x": "1910", "y": "30,000"}]}, n))
+        self.assertIsNone(lessons.sanitize_line({"title": "t", "points": list(reversed(pts))}, n))     # not increasing
+
+    def test_qa(self):
+        from src import lessons
+        n = "Why did it sink? The ship struck an iceberg in 1912."
+        self.assertIsNotNone(lessons.sanitize_qa({"question": "Why did it sink?", "answer": "The ship struck an iceberg"}, n))
+        self.assertIsNone(lessons.sanitize_qa({"question": "Why did it sink?", "answer": "A fire in the boiler room"}, n))
+        self.assertIsNone(lessons.sanitize_qa({"question": "Why did it sink?", "answer": "The ship struck an iceberg in 1913"}, n))
+
+    def test_proscons_need_both_cues_and_grounding(self):
+        from src import lessons
+        n = "The ship had advantages: it was fast and luxurious. However, it carried too few lifeboats, a serious drawback."
+        raw = {"title": "Ship", "pros": ["fast and luxurious"], "cons": ["too few lifeboats", "serious drawback"]}
+        self.assertIsNotNone(lessons.sanitize_proscons(raw, n))
+        self.assertIsNone(lessons.sanitize_proscons(dict(raw, pros=["cheap tickets"]), n))
+        self.assertIsNone(lessons.sanitize_proscons(raw, "The ship was fast and luxurious."))
+
+    def test_risk_level_only_when_narration_says_so(self):
+        from src import lessons
+        n = "Icebergs were a deadly danger. A collision could tear the hull, and cold water was a fatal threat."
+        raw = {"items": [{"risk": "Icebergs", "effect": "collision could tear the hull", "level": "HIGH"},
+                         {"risk": "cold water", "effect": "fatal threat", "level": "LOW"}]}
+        out = lessons.sanitize_risk(raw, n)
+        self.assertEqual([i["level"] for i in out["items"]], ["HIGH", ""])
+        self.assertIsNone(lessons.sanitize_risk(raw, "Ships sail every day across the ocean."))
+
+    def test_cutaway_order_must_follow_narration(self):
+        from src import lessons
+        n = "Beneath the deck lay the boiler rooms, below them the engine room, and at the bottom the keel."
+        layers = [{"label": "Deck", "note": ""}, {"label": "Boiler rooms", "note": ""}, {"label": "Engine room", "note": ""}]
+        self.assertIsNotNone(lessons.sanitize_cutaway({"layers": layers}, n))
+        self.assertIsNone(lessons.sanitize_cutaway({"layers": list(reversed(layers))}, n))
+        extra = lessons.sanitize_cutaway({"layers": layers + [{"label": "Cargo hold", "note": ""}]}, n)
+        self.assertEqual([l["label"] for l in extra["layers"]], ["Deck", "Boiler rooms", "Engine room"])   # invented layer dropped
+        self.assertIsNone(lessons.sanitize_cutaway({"layers": layers[:2]}, n))                              # too few left
+
+
+def edit_panel_y():
+    from src import edit
+    return edit.PANEL_Y
+
+
+class PresentationLayoutTests(unittest.TestCase):
+    def test_one_heavy_board_per_scene_and_math_wins(self):
+        from src import explain
+        scene = {"explain": {"board": {"title": "t", "lines": ["a", "b", "c"], "math": True}, "chart": {"items": [1, 2]},
+                             "timeline": [1, 2], "chain": ["x", "y"], "place": "Here"}}
+        self.assertEqual(explain.limit_heavy([scene]), 2)
+        self.assertEqual(sorted(k for k in scene["explain"] if k in explain.HEAVY_PRIORITY), ["board"])
+        self.assertIn("chain", scene["explain"])                       # light items stay
+        plain = {"explain": {"board": {"title": "t", "lines": ["a"]}, "chart": {"items": [1, 2]}}}
+        explain.limit_heavy([plain])
+        self.assertIn("chart", plain["explain"])                       # data beats a plain board
+        self.assertNotIn("board", plain["explain"])
+
+    def test_takeaways_run_alone(self):
+        from src import edit
+        scenes = [{"narration": "a b", "explain": {}},
+                  {"narration": "Cost 40 million dollars today.", "explain": {"takeaways": ["One point", "Two point", "Three point"],
+                                                                         "callouts": ["40 million dollars"], "place": "Boston"}}]
+        text = "\n".join(edit.explain_events(scenes, [10, 20]))
+        self.assertIn("KEY TAKEAWAYS", text)
+        self.assertNotIn("Callout,", text)
+        self.assertNotIn("Place,", text)
+
+    def test_key_term_appears_when_spoken(self):
+        from src import edit
+        narr = ("The crew worked all night to keep the engines running steadily. Later the ship struck an iceberg, "
+                "a huge mass of floating ice that broke away from a glacier.")
+        scenes = [{"narration": "x y", "explain": {}},
+                  {"narration": narr, "explain": {"context": {"title": "KEY TERM", "text": "iceberg: a huge mass of floating ice"}}}]
+        line = next(l for l in edit.explain_events(scenes, [10, 30]) if ",Context," in l)
+        start = float(line.split(",")[1].split(":")[2]) + 60 * int(line.split(",")[1].split(":")[1])
+        self.assertGreater(start, 10 + 4.0)                            # not at the scene start: waits for the word
+
+    def test_everything_stays_inside_the_title_safe_area(self):
+        from src import edit, panels, evidence_frame as EF, mapview
+        self.assertLessEqual(edit.PANEL_X + panels.W + 28, edit.SAFE_R)
+        self.assertLessEqual(edit.PANEL_Y + panels.TALL, 1500)
+        self.assertLessEqual(edit.PANEL_Y + panels.H + 60, edit.SAFE_B)
+        self.assertLessEqual(edit.CHART_X + edit.CHART_W, edit.SAFE_R)
+        self.assertLessEqual(edit.CHART_Y + edit.CHART_H, edit.SAFE_B)
+        self.assertLessEqual(edit.CASE_X + edit.CASE_W, edit.SAFE_R)
+        self.assertLessEqual(1240 + mapview.SIZE[0], edit.SAFE_R)
+        self.assertLessEqual(1240 + EF.W, edit.SAFE_R)
+        self.assertGreaterEqual(edit.BOARD_X, edit.SAFE_L)
+        self.assertLessEqual(edit.BOARD_X + 780 + 8, edit.SAFE_R)
+
+    def test_long_text_is_fitted_not_cut(self):
+        from src import edit
+        from src.mapview import _font
+        worst = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+        size = edit.fit_size(worst, 31, edit.CASE_W - 48)
+        self.assertLessEqual(_font(size).getlength(worst), edit.CASE_W - 48)
+        self.assertLess(size, 31)
+        self.assertEqual(edit.fit_size("14 April 1912", 40, 380), 40)
+
+    def test_panels_render_inside_their_box(self):
+        import tempfile
+        from PIL import Image
+        from src import panels
+        with tempfile.TemporaryDirectory() as tmp:
+            scene = {"explain": {"pie": {"title": "Who", "items": [{"label": "A", "value": "30%", "number": 30.0, "pct": True, "share": 0.3},
+                                                                   {"label": "B", "value": "70%", "number": 70.0, "pct": True, "share": 0.7}]},
+                                 "chart": {"title": "t", "style3d": True, "items": [{"label": "a", "value": "1", "number": 1.0},
+                                                                                     {"label": "b", "value": "2", "number": 2.0},
+                                                                                     {"label": "c", "value": "3", "number": 3.0}]}}}
+            scene2 = {"explain": {"qa": {"question": "Why?", "answer": "Because it did"}}}
+            self.assertEqual(panels.attach([scene, scene2], tmp), 2)
+            self.assertEqual(len(scene2["explain"]["panel_pngs"]), 2)        # question, then question + answer
+            for sc in (scene, scene2):
+                for p in sc["explain"]["panel_pngs"]:
+                    im = Image.open(p)
+                    self.assertEqual(im.size[0], panels.W + 28)
+                    self.assertLessEqual(im.size[1] + edit_panel_y(), 1026)
+
+
+class PresentationRenderTests(unittest.TestCase):
+    def test_real_ffmpeg_render_with_subtitles_and_panel_overlay(self):
+        import shutil, subprocess, tempfile
+        from src import edit, explain, panels
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        narr = "Of the people aboard, 32% survived and 68% died. The ship carried 710 people in third class."
+        raw = {"pie": {"title": "Who survived", "items": [{"label": "Survived", "value": "32%"}, {"label": "Died", "value": "68%"}]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = [{"title": "One", "narration": "Opening words here.", "explain": {}},
+                      {"title": "Two", "narration": narr, "explain": explain.sanitize(raw, narr, narr)}]
+            self.assertIn("pie", scenes[1]["explain"])
+            panels.attach(scenes, tmp)
+            edit.make_ass(scenes, [6.0, 14.0], f"{tmp}/subs.ass")
+            wins = edit.panel_windows(scenes, [6.0, 14.0])
+            self.assertEqual(len(wins), 1)
+            png, a, b, x, y = wins[0]
+            graph = (f"[1:v]format=rgba,fade=t=in:st={a:.2f}:d=0.3:alpha=1[m];[0:v][m]overlay={x // 2}:{y // 2}:"
+                     f"enable='between(t,{a:.2f},{b:.2f})'[v];[v]subtitles=subs.ass[o]")
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x202020:s=960x540:r=10:d=20", "-loop", "1", "-i", png,
+                                "-filter_complex", graph, "-map", "[o]", "-t", "20", "-pix_fmt", "yuv420p", str(out)],
+                               cwd=tmp, capture_output=True, timeout=180)
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+            self.assertGreater(out.stat().st_size, 5000)
+
+
+class TimelineOrderTests(unittest.TestCase):
+    def test_out_of_order_dates_are_dropped(self):
+        from src import explain
+        n = "It began on 10 April 1912, ended on 15 April 1912 and the inquiry came on 2 May 1912 after the first report on 3 March 1912."
+        ev = lambda *d: {"timeline": [{"date": x, "label": "event"} for x in d]}
+        n = n.replace("event", "event")
+        ok = explain.sanitize(ev("10 April 1912", "15 April 1912"), n + " event", n + " event")
+        self.assertIn("timeline", ok)
+        bad = explain.sanitize(ev("15 April 1912", "10 April 1912"), n + " event", n + " event")
+        self.assertNotIn("timeline", bad)
+        self.assertEqual(ok["timeline"][0]["date"], "10 April 1912")        # full date, not cut
+
+
+class VisualDesignSystemTests(unittest.TestCase):
+    def test_glass_graph_for_panels_plain_for_maps_and_slide_only_on_first_stage(self):
+        import tempfile
+        from PIL import Image
+        from src import edit
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {}
+            for name in ("panel_01_qa_0.png", "panel_01_qa_1.png", "map_01.png"):
+                files[name] = str(Path(tmp) / name)
+                Image.new("RGBA", (676, 300), (0, 0, 0, 220)).save(files[name])
+            wins = [(files["panel_01_qa_0.png"], 5.0, 20.0, 1148, 170), (files["panel_01_qa_1.png"], 10.0, 20.0, 1148, 170),
+                    (files["map_01.png"], 25.0, 30.0, 1240, 150)]
+            graph, inputs = edit.overlay_graph(wins, glass=True)
+            self.assertEqual(graph.count("boxblur"), 2)                 # the two panel stages, not the map
+            self.assertEqual(graph.count("alphamerge"), 2)
+            self.assertEqual(graph.count("max(0,1-(t-"), 2)             # stage 1 only (glass + card); stage 2 stays put
+            self.assertTrue(graph.endswith("subtitles=subs.ass[vout]"))
+            self.assertEqual(inputs.count("-loop"), 3)
+            plain, _ = edit.overlay_graph(wins, glass=False)
+            self.assertNotIn("boxblur", plain)
+
+    def test_glass_overlay_renders_on_a_photo_background(self):
+        import shutil, subprocess, tempfile
+        from PIL import Image
+        from src import edit, panels
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = panels.pie({"title": "Who", "items": [{"label": "A", "value": "30%", "number": 30.0, "pct": True, "share": 0.3},
+                                                         {"label": "B", "value": "70%", "number": 70.0, "pct": True, "share": 0.7}]},
+                             Path(tmp) / "panel_00_pie.png")
+            self.assertEqual(Image.open(png).size[1] % 2, 0)             # even height: 4:2:0 video crops to even sizes
+            graph, inputs = edit.overlay_graph([(png, 1.0, 5.0, edit.PANEL_X, edit.PANEL_Y)], glass=True, first_input=1)
+            (Path(tmp) / "subs.ass").write_text("[Script Info]\nPlayResX: 1920\nPlayResY: 1080\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=6", *inputs, "-filter_complex", graph,
+                                "-map", "[vout]", "-t", "6", "-pix_fmt", "yuv420p", str(Path(tmp) / "o.mp4")],
+                               cwd=tmp, capture_output=True, timeout=180)
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+
+    def test_fallback_cards_are_not_one_repeated_blue(self):
+        from src import footage
+        colours = set()
+        for k in range(12):
+            key = f"{k * 7919 + 13:012x}"
+            im = footage._atmosphere("a quiet scene without any keyword", key)
+            colours.add(tuple(v // 32 for v in im.resize((1, 1)).getpixel((0, 0))))
+            r, g, b = im.resize((1, 1)).getpixel((0, 0))
+            self.assertFalse(b > r + 25 and b > g + 10 and b > 40, (r, g, b))        # no default blue wash
+        self.assertGreaterEqual(len(colours), 3)                                       # variety between scenes
+
+
+class FootageRelevanceRegressionTests(unittest.TestCase):
+    """The design_check.mp4 failures: an astronaut, a rocket, a cat and a coffee cup shown during a Titanic story."""
+    TITANIC = ("The Titanic sinking. In April 1912 the Titanic left Southampton with 2,224 people aboard. "
+               "Why did the ship sink? The ship struck an iceberg in the North Atlantic. North Atlantic, April 1912")
+    WRONG = ["Astronaut Eileen Collins in an orange flight suit", "Falcon 9 rocket on the launch pad at night",
+             "Close-up portrait of a tabby cat", "A cup of espresso on a red saucer"]
+
+    def _asset(self, text, **kw):
+        return {"path": Path("x.jpg"), "kind": "image", "source": "Openverse", "credit": f"{text} (Openverse; CC0)",
+                "match_words": set(), "illustrative": False, **kw}
+
+    def test_every_design_check_mismatch_is_vetoed(self):
+        from src import relevance
+        for text in self.WRONG:
+            ok, reason = relevance.verdict(self._asset(text), self.TITANIC)
+            self.assertFalse(ok, text)
+            self.assertIn("never mentions", reason)
+        self.assertTrue(relevance.verdict(self._asset("RMS Titanic leaving Southampton in 1912"), self.TITANIC)[0])
+
+    def test_domain_words_are_allowed_when_the_story_is_about_them(self):
+        from src import relevance
+        self.assertTrue(relevance.verdict(self._asset("Apollo 11 astronaut on the Moon"), "The Apollo astronaut walked on the Moon")[0])
+        self.assertTrue(relevance.verdict(self._asset("Boston Tea Party engraving"), "The Boston Tea Party of 1773")[0])
+        self.assertTrue(relevance.verdict(self._asset("Laika the dog before launch"), "Laika was a dog sent into orbit by rocket")[0])
+        self.assertFalse(relevance.verdict(self._asset("Boston Tea Party engraving"), "The Titanic sailed in 1912")[0])
+
+    def test_generated_graphics_are_never_vetoed(self):
+        from src import relevance
+        card = self._asset("Atlantic ocean", is_context_fallback=True)
+        self.assertTrue(relevance.verdict(card, "anything")[0])
+        self.assertTrue(relevance.verdict(self._asset("cat", is_illustration=True), "anything")[0])
+
+    def test_stock_clip_sharing_no_word_with_the_scene_is_rejected(self):
+        from src import relevance
+        stock = self._asset("Waves crashing on rocks", illustrative=True, source="Pixabay")
+        self.assertFalse(relevance.verdict(stock, self.TITANIC)[0])
+        ok = self._asset("Ocean liner at sea", illustrative=True, source="Pixabay")
+        self.assertFalse(relevance.verdict(ok, "The ship struck an iceberg")[0])      # 'ocean liner' shares no word either
+        self.assertTrue(relevance.verdict(self._asset("Ship at sea", illustrative=True, source="Pixabay"), "The ship struck an iceberg")[0])
+
+    def test_try_never_returns_the_wrong_footage(self):
+        import tempfile
+        from src import footage as F
+        F.reset()
+        F.set_topic("The sinking of the Titanic")
+        F._veto_context[0] = self.TITANIC
+        meta = {"license_status": "allowed_public_domain", "license": "CC0", "license_url": ""}
+        cands = [("image", f"w{i}", f"http://x/{i}.jpg", "Openverse", f"{t} ship 1912", meta) for i, t in enumerate(self.WRONG)]
+        cands.append(("image", "good", "http://x/good.jpg", "Openverse", "RMS Titanic ship leaving Southampton 1912", meta))
+        old = F._download
+        F._download = lambda url, dest: (Path(dest).write_bytes(b"jpg-" + str(url).encode()) or True)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                got = F._try(cands, "ship 1912", set(), tmp, 1)
+                self.assertIsNotNone(got)
+                self.assertEqual(got["asset_id"], "good")
+                self.assertIsNone(F._try(cands[:4], "ship 1912", set(), tmp, 1))
+        finally:
+            F._download = old
+            F._veto_context[0] = ""
+            F.reset()
+
+    def test_audit_replaces_bad_shots_and_never_keeps_them(self):
+        from src import relevance
+        flat = [self._asset(t) for t in self.WRONG] + [self._asset("Titanic leaving Southampton 1912")]
+        contexts = [self.TITANIC] * 5
+        replaced_idx = []
+        good = self._asset("RMS Titanic at Southampton quay 1912")
+
+        def regather(i, bad):                       # first search finds a good one, the rest find another wrong picture
+            return good if i == 0 else self._asset("Kitten on a sofa")
+        cards = lambda i: self._asset("Atlantic ocean map", is_context_fallback=True)
+        checked, replaced, unresolved = relevance.audit(flat, contexts, regather, replaced_idx.append, cards)
+        self.assertEqual((checked, replaced, unresolved), (5, 4, 0))
+        self.assertEqual(replaced_idx, [0, 1, 2, 3])
+        for asset in flat:
+            self.assertTrue(relevance.verdict(asset, self.TITANIC)[0])
