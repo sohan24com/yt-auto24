@@ -2,12 +2,8 @@ name: documentary-quality
 on:
   push:
     branches:
-      - "feature/**"
-      - "quality/**"
-      - "apply-update/**"
+      - "**"
   pull_request:
-    branches:
-      - main
 permissions:
   contents: read
 jobs:
