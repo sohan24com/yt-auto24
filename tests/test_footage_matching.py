@@ -682,8 +682,8 @@ class CloudflareSingleAccountTests(unittest.TestCase):
             "CLOUDFLARE_ACCOUNT_ID": "acc1", "CLOUDFLARE_API_TOKEN": "t1",
             "CLOUDFLARE_ACCOUNT_ID_2": "acc2", "CLOUDFLARE_API_TOKEN_2": "t2",
         }
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env, clear=True), \\
-             patch.object(illustrate, "_call", return_value="quota") as call, \\
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env, clear=True), \
+             patch.object(illustrate, "_call", return_value="quota") as call, \
              patch.object(illustrate, "_keyless", return_value=True) as keyless:
             state = illustrate.State(5)
             dest = Path(td) / "x.jpg"
