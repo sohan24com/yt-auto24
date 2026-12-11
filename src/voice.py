@@ -2,7 +2,7 @@
 Engine 1: Gemini TTS - style is steered by a plain-English direction ("Say in a hushed, suspenseful tone: ...").
 Engine 2 (fallback, free, always works): edge-tts with rate/pitch/volume changed per scene emotion.
 All scenes of one video use ONE engine so the voice never changes mid-video."""
-import asyncio, base64, hashlib, json, re, shutil, subprocess, time, wave
+import asyncio, base64, hashlib, json, os, re, shutil, subprocess, time, unicodedata, wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
@@ -303,52 +303,108 @@ def _rescale_words(wd, index, factor):
 
 
 def _norm(word):
-    return re.sub(r"[^a-z0-9]", "", str(word).lower())
+    """Normalize spoken tokens across Latin and non-Latin scripts without dropping letters."""
+    value = unicodedata.normalize("NFKC", str(word)).casefold()
+    return "".join(ch for ch in value if ch.isalnum())
+
+
+_WHISPER_MODEL = None
+
+
+def _whisper_boundaries(audio_path):
+    """Optional CPU-only faster-whisper word timestamps; disabled unless explicitly opted in."""
+    global _WHISPER_MODEL
+    if os.environ.get("YT_AUTO24_WHISPER_ALIGNMENT", "").strip() != "1":
+        return None
+    if not Path(audio_path).is_file():
+        return None
+    try:
+        from faster_whisper import WhisperModel
+        if _WHISPER_MODEL is None:
+            model_name = os.environ.get("YT_AUTO24_WHISPER_MODEL", "tiny").strip() or "tiny"
+            _WHISPER_MODEL = WhisperModel(model_name, device="cpu", compute_type="int8",
+                                           cpu_threads=2, num_workers=1)
+        language = os.environ.get("YT_AUTO24_WHISPER_LANGUAGE", "").strip() or None
+        segments, _info = _WHISPER_MODEL.transcribe(
+            str(audio_path), language=language, beam_size=1,
+            word_timestamps=True, vad_filter=False,
+        )
+        rows = []
+        for segment in segments:
+            for word in getattr(segment, "words", None) or []:
+                start, end = float(word.start), float(word.end)
+                token = str(word.word or "").strip()
+                if token and start >= 0 and end > start:
+                    rows.append((start, end, token))
+        return rows or None
+    except ImportError:
+        print("optional word aligner unavailable: install requirements-alignment.txt")
+    except Exception as exc:
+        print(f"optional word alignment skipped ({type(exc).__name__})")
+    return None
+
+
+def _match_word_boundaries(words, spoken):
+    """Match engine/ASR word events to script tokens; return None below 80% confidence."""
+    if not isinstance(spoken, list) or not spoken:
+        return None
+    times, j = [], 0
+    for word in words:
+        key = _norm(word)
+        if not key:
+            times.append(None)
+            continue
+        hit = None
+        for k in range(j, min(j + 4, len(spoken))):
+            row = spoken[k]
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                continue
+            try:
+                start, end = float(row[0]), float(row[1])
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if start < 0 or end <= start:
+                continue
+            if _norm(row[2]) == key:
+                hit = k
+                break
+        if hit is None:
+            times.append(None)
+            continue
+        times.append((float(spoken[hit][0]), float(spoken[hit][1])))
+        j = hit + 1
+    known = sum(value is not None for value in times)
+    if known < 0.8 * max(1, len(words)):
+        return None
+    for index, value in enumerate(times):
+        if value is None:
+            previous = next((times[k] for k in range(index - 1, -1, -1) if times[k]),
+                            (0.0, 0.0))
+            following = next((times[k] for k in range(index + 1, len(times)) if times[k]),
+                             previous)
+            midpoint = (previous[1] + following[0]) / 2
+            times[index] = (midpoint, midpoint)
+    return times
 
 
 def word_times(wd, scenes):
-    """Per scene: [(start, end)] for every word of ``narration.split()``, or None if unknown.
+    """Per scene: [(start, end)] for script words, or None when no timing source is usable.
 
-    edge-tts reports the spoken words; they are matched to the script's words in order
-    (punctuation ignored). A scene that cannot be matched cleanly returns None, and the
-    caller falls back to proportional timing for it.
+    Edge TTS word-boundary events are preferred. If they are absent or cannot be matched,
+    an explicitly enabled optional faster-whisper CPU pass can provide ASR word timestamps.
     """
     out = []
     for i, scene in enumerate(scenes):
-        f = Path(wd) / f"v{i:02d}.src.words.json"
-        try:
-            spoken = json.loads(f.read_text())
-        except (OSError, ValueError):
-            out.append(None)
-            continue
         words = scene["narration"].split()
-        times, j = [], 0
-        for w in words:
-            key = _norm(w)
-            if not key:                      # a lone dash or symbol is not spoken
-                times.append(None)
-                continue
-            hit = None
-            for k in range(j, min(j + 4, len(spoken))):
-                if _norm(spoken[k][2]) == key:
-                    hit = k
-                    break
-            if hit is None:                  # numbers, hyphens etc. may be split or spoken differently
-                times.append(None)
-                continue
-            times.append((float(spoken[hit][0]), float(spoken[hit][1])))
-            j = hit + 1
-        known = sum(t is not None for t in times)
-        if known < 0.8 * max(1, len(words)):
-            out.append(None)
-            continue
-        # fill unmatched words by interpolating between their matched neighbours
-        for k, t in enumerate(times):
-            if t is None:
-                prev = next((times[m] for m in range(k - 1, -1, -1) if times[m]), (0.0, 0.0))
-                nxt = next((times[m] for m in range(k + 1, len(times)) if times[m]), prev)
-                mid = (prev[1] + nxt[0]) / 2
-                times[k] = (mid, mid)
+        path = Path(wd) / f"v{i:02d}.src.words.json"
+        try:
+            spoken = json.loads(path.read_text())
+        except (OSError, ValueError):
+            spoken = None
+        times = _match_word_boundaries(words, spoken)
+        if times is None:
+            fallback = _whisper_boundaries(Path(wd) / f"v{i:02d}.wav")
+            times = _match_word_boundaries(words, fallback)
         out.append(times)
     return out
 
