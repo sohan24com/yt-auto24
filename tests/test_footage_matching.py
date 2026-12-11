@@ -68,6 +68,28 @@ class WordTimingTests(unittest.TestCase):
         self.assertEqual(4, len(got))
         self.assertAlmostEqual(0.75, got[-1][0])
 
+    def test_whisper_helper_requests_cpu_word_timestamps(self):
+        class FakeModel:
+            def __init__(self, name, **kwargs):
+                self.name, self.kwargs = name, kwargs
+            def transcribe(self, path, **kwargs):
+                word = SimpleNamespace(start=0.1, end=0.4, word="Hello")
+                segment = SimpleNamespace(words=[word])
+                return iter([segment]), SimpleNamespace(language="en")
+        with tempfile.TemporaryDirectory() as tmp:
+            audio = Path(tmp) / "v00.wav"
+            audio.write_bytes(b"audio")
+            with patch.dict(os.environ, {"YT_AUTO24_WHISPER_ALIGNMENT": "1",
+                                         "YT_AUTO24_WHISPER_MODEL": "tiny"}), \
+                 patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(WhisperModel=FakeModel)}):
+                voice._WHISPER_MODEL = None
+                rows = voice._whisper_boundaries(audio)
+                model = voice._WHISPER_MODEL
+            self.assertEqual([(0.1, 0.4, "Hello")], rows)
+            self.assertEqual("tiny", model.name)
+            self.assertEqual("cpu", model.kwargs["device"])
+            self.assertEqual("int8", model.kwargs["compute_type"])
+
     def test_whisper_alignment_is_opt_in(self):
         with tempfile.TemporaryDirectory() as tmp:
             audio = Path(tmp) / "v00.wav"
