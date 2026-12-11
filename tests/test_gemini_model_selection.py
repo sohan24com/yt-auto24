@@ -124,25 +124,23 @@ class GeminiModelSelectionTests(unittest.TestCase):
 
         responses = [
             Response(404, {"error": {"message": "not found"}}),
-            Response(429, {"error": {"message": "quota per minute"}}),
+            Response(503, {"error": {"message": "busy"}}),
+            Response(503, {"error": {"message": "busy"}}),
+            Response(503, {"error": {"message": "busy"}}),
             Response(200, {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}),
         ]
         with patch.object(common, "env", side_effect=lambda name, required=False:
-                          "test-key" if name == "GEMINI_API_KEY" else ""), \
-             patch.object(common, "_model_list", return_value=["model-404", "model-429", "model-ok"]), \
-             patch.object(common.requests, "post", side_effect=responses):
+                          "test-key" if name == "GEMINI_API_KEY" else ""), \\
+             patch.object(common, "_model_list", return_value=["model-404", "model-busy", "model-ok"]), \\
+             patch.object(common.requests, "post", side_effect=responses), \\
+             patch.object(common.random, "uniform", return_value=3.0), \\
+             patch.object(common.time, "sleep"):
             result = common._gemini("prompt")
 
         self.assertEqual({"ok": True}, result)
-        self.assertEqual({"success": 0, "404": 1, "429": 0},
-                         {key: common._GEMINI_MODEL_COUNTS["model-404"][key]
-                          for key in ("success", "404", "429")})
-        self.assertEqual({"success": 0, "404": 0, "429": 1},
-                         {key: common._GEMINI_MODEL_COUNTS["model-429"][key]
-                          for key in ("success", "404", "429")})
-        self.assertEqual({"success": 1, "404": 0, "429": 0},
-                         {key: common._GEMINI_MODEL_COUNTS["model-ok"][key]
-                          for key in ("success", "404", "429")})
+        self.assertEqual(1, common._GEMINI_MODEL_COUNTS["model-404"]["404"])
+        self.assertEqual(3, common._GEMINI_MODEL_COUNTS["model-busy"]["503"])
+        self.assertEqual(1, common._GEMINI_MODEL_COUNTS["model-ok"]["success"])
 
     @staticmethod
     def _generation_response(status, message="", payload=None):
@@ -158,22 +156,19 @@ class GeminiModelSelectionTests(unittest.TestCase):
         values.update({f"GEMINI_API_KEY_{i}": f"key-{i}" for i in range(2, count + 1)})
         return values
 
-    def test_limit_zero_or_404_skips_the_model_for_the_run(self):
+    def test_limit_zero_429_stops_gemini_for_the_run(self):
         keys = self._keys(2)
-        responses = [
-            self._generation_response(429, "limit: 0"),
-            self._generation_response(200, payload={
-                "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
-            }),
-        ]
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-zero", "model-ok"]), \
-             patch.object(common.requests, "post", side_effect=responses) as post:
-            self.assertEqual({"ok": True}, common._gemini("prompt"))
-        self.assertEqual(2, post.call_count)
+        quota = self._generation_response(429, "limit: 0")
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-zero", "model-ok"]), \\
+             patch.object(common.requests, "post", return_value=quota) as post:
+            with self.assertRaises(common.GeminiUnavailableError):
+                common._gemini("prompt")
+        self.assertEqual(1, post.call_count)
         self.assertIn("model-zero", common._GEMINI_DISABLED_MODELS)
-        self.assertIn("/model-ok:", post.call_args.args[0])
+        self.assertIn("429", common._GEMINI_PAUSED_REASON)
 
+        common._GEMINI_PAUSED_REASON = ""
         common._GEMINI_DISABLED_MODELS.clear()
         common._GEMINI_TOTAL_CALLS = 0
         common._GEMINI_LISTMODEL_CALLS = 0
@@ -184,31 +179,28 @@ class GeminiModelSelectionTests(unittest.TestCase):
                 "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
             }),
         ]
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-404", "model-after-404"]), \
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-404", "model-after-404"]), \\
              patch.object(common.requests, "post", side_effect=responses) as post:
             self.assertEqual({"ok": True}, common._gemini("prompt"))
         self.assertEqual(2, post.call_count)
         self.assertIn("model-404", common._GEMINI_DISABLED_MODELS)
 
-    def test_per_day_disables_pair_and_per_minute_waits_then_rotates(self):
+    def test_429_stops_gemini_without_trying_another_key(self):
         keys = self._keys(2)
-        success = self._generation_response(200, payload={
-            "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
-        })
         per_day = self._generation_response(429, "quota per day")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-day"]), \
-             patch.object(common.requests, "post", side_effect=[per_day, success, success]) as post:
-            self.assertEqual({"ok": True}, common._gemini("first"))
-            self.assertIn((1, "model-day"), common._GEMINI_DISABLED_PAIRS)
-            self.assertEqual({"ok": True}, common._gemini("second"))
-        self.assertEqual(3, post.call_count)
-        self.assertEqual(["key-1", "key-2", "key-2"], [
-            call.kwargs["params"]["key"] for call in post.call_args_list
-        ])
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-day"]), \\
+             patch.object(common.requests, "post", return_value=per_day) as post:
+            with self.assertRaises(common.GeminiUnavailableError):
+                common._gemini("first")
+            with self.assertRaises(common.GeminiUnavailableError):
+                common._gemini("second")
+        self.assertEqual(1, post.call_count)
+        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
+        self.assertIn("429", common._GEMINI_PAUSED_REASON)
 
-        common._GEMINI_DISABLED_PAIRS.clear()
+        common._GEMINI_PAUSED_REASON = ""
         common._GEMINI_DISABLED_MODELS.clear()
         common._GEMINI_429_KEYS_BY_MODEL.clear()
         common._GEMINI_TOTAL_CALLS = 0
@@ -219,39 +211,40 @@ class GeminiModelSelectionTests(unittest.TestCase):
                 {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "2s"}
             ]}
         })
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-minute"]), \
-             patch.object(common.requests, "post", side_effect=[minute, success]) as post, \
-             patch.object(common.time, "sleep") as sleep:
-            self.assertEqual({"ok": True}, common._gemini("minute"))
-        self.assertEqual([2.0], [call.args[0] for call in sleep.call_args_list])
-        self.assertEqual(["key-1", "key-2"], [
-            call.kwargs["params"]["key"] for call in post.call_args_list
-        ])
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-minute"]), \\
+             patch.object(common.requests, "post", return_value=minute) as post:
+            with self.assertRaises(common.GeminiUnavailableError):
+                common._gemini("minute")
+        self.assertEqual(1, post.call_count)
+        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
 
-    def test_all_keys_429_disables_model_and_503_retries_twice(self):
+    def test_first_429_stops_gemini_key_rotation_and_503_retries_twice(self):
         keys = self._keys(5)
         quota = self._generation_response(429, "quota exceeded")
-        success = self._generation_response(200, payload={
-            "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
-        })
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-quota", "model-after-quota"]), \
-             patch.object(common.requests, "post", side_effect=[quota] * 5 + [success]) as post:
-            self.assertEqual({"ok": True}, common._gemini("quota"))
-        self.assertEqual(6, post.call_count)
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-quota", "model-after-quota"]), \\
+             patch.object(common.requests, "post", return_value=quota) as post:
+            with self.assertRaises(common.GeminiUnavailableError):
+                common._gemini("quota")
+        self.assertEqual(1, post.call_count)
+        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
         self.assertIn("model-quota", common._GEMINI_DISABLED_MODELS)
 
+        common._GEMINI_PAUSED_REASON = ""
         common._GEMINI_DISABLED_MODELS.clear()
         common._GEMINI_429_KEYS_BY_MODEL.clear()
         common._GEMINI_TOTAL_CALLS = 0
         common._GEMINI_LISTMODEL_CALLS = 0
         common._GEMINI_MODEL_COUNTS.clear()
+        success = self._generation_response(200, payload={
+            "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
+        })
         overload = self._generation_response(503, "busy")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
-             patch.object(common, "_model_list", return_value=["model-busy", "model-ready"]), \
-             patch.object(common.requests, "post", side_effect=[overload] * 3 + [success]) as post, \
-             patch.object(common.random, "uniform", return_value=3.0), \
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
+             patch.object(common, "_model_list", return_value=["model-busy", "model-ready"]), \\
+             patch.object(common.requests, "post", side_effect=[overload] * 3 + [success]) as post, \\
+             patch.object(common.random, "uniform", return_value=3.0), \\
              patch.object(common.time, "sleep") as sleep:
             self.assertEqual({"ok": True}, common._gemini("busy"))
         self.assertEqual(4, post.call_count)
