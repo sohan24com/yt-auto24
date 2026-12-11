@@ -962,7 +962,14 @@ def _atmosphere(text, key):
         (("forest", "jungle", "animal", "wildlife", "nature", "plant", "tree"), ((8, 22, 14), (40, 100, 60), (170, 210, 130))),
         (("ancient", "temple", "desert", "pyramid", "egypt", "roman", "empire", "history"), ((30, 20, 10), (150, 100, 50), (230, 190, 120))),
     ]
-    base, mid, light = ((14, 18, 30), (60, 80, 120), (200, 190, 170))
+    # No keyword match: pick a cinematic palette per scene (never the same blue twice in a row).
+    neutral = [((26, 18, 12), (150, 96, 48), (235, 196, 140)),      # amber / sepia
+               ((18, 20, 18), (84, 96, 70), (190, 200, 160)),       # olive / moss
+               ((30, 14, 16), (132, 52, 48), (232, 170, 140)),      # oxblood
+               ((16, 22, 26), (52, 96, 104), (170, 210, 205)),      # teal
+               ((24, 22, 26), (110, 90, 120), (210, 195, 225)),     # dusk violet
+               ((20, 20, 20), (112, 108, 100), (225, 220, 205))]    # graphite
+    base, mid, light = neutral[int(key, 16) % len(neutral)]
     for words_, pal in palettes:
         if any(w in t for w in words_):
             base, mid, light = pal
@@ -1021,12 +1028,12 @@ def _timeline_card(beat, setting, wd):
     dest = Path(wd) / f"timeline-{key}.png"
     if not dest.is_file():
         width, height = 1920, 1080
-        image = Image.new("RGB", (width, height), (48, 60, 78))
+        image = Image.new("RGB", (width, height), (34, 28, 24))
         draw = ImageDraw.Draw(image)
         for x in range(90, width, 90):
-            draw.line((x, 0, x, height), fill=(22, 31, 47), width=1)
+            draw.line((x, 0, x, height), fill=(48, 40, 33), width=1)
         for y in range(90, height, 90):
-            draw.line((0, y, width, y), fill=(22, 31, 47), width=1)
+            draw.line((0, y, width, y), fill=(48, 40, 33), width=1)
         def font(names, size):
             for name in names:
                 try:

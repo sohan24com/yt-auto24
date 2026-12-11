@@ -556,7 +556,7 @@ def right_panel_plan(scenes, durs, case_rows=None):
     return plan
 
 
-PANEL_X, PANEL_Y = 1176, 190
+PANEL_X, PANEL_Y = 1148, 170
 
 
 def panel_windows(scenes, durs):
@@ -1246,6 +1246,40 @@ def resource_note(label, wd="."):
         pass
 
 
+SLIDE_PIXELS, SLIDE_SECONDS = 70, 0.45
+
+
+def overlay_graph(windows, glass=True, first_input=2):
+    """ffmpeg filter graph + input args that lay every PNG window over the video (input 0), then burn subs.ass.
+    Panels (files named panel_*) slide in from the right and sit on a frosted-glass blur of the footage behind them
+    (blurred copy of that region, masked by the card's own shape); maps and evidence fade in plainly."""
+    from PIL import Image as _Image
+    parts, last, inputs = [], "0:v", []
+    for k, (png, a, b, ox, oy) in enumerate(windows):
+        i = k + first_input                  # assemble(): input 0 = shots, 1 = mix.wav, PNGs follow
+        inputs += ["-loop", "1", "-i", png]
+        fade = f"fade=t=in:st={a:.2f}:d=0.3:alpha=1,fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1"
+        enable = f"enable='between(t,{a:.2f},{b:.2f})'"
+        if glass and Path(png).name.startswith("panel_"):
+            w, h = _Image.open(png).size
+            later_stage = bool(re.search(r"_[1-9]\.png$", Path(png).name))      # stage 2+ replaces stage 1 in place
+            x = str(ox) if later_stage else f"'{ox}+{SLIDE_PIXELS}*max(0,1-(t-{a:.2f})/{SLIDE_SECONDS})'"
+            parts += [f"[{last}]split=2[b{k}][c{k}]",
+                      f"[{i}:v]format=rgba,split=2[p{k}][q{k}]",
+                      f"[q{k}]alphaextract,lut=y='if(gt(val,190),255,0)'[mk{k}]",
+                      f"[c{k}]crop={w}:{h}:{ox}:{oy},boxblur=22:4,format=rgba[bl{k}]",
+                      f"[bl{k}][mk{k}]alphamerge,{fade}[g{k}]",
+                      f"[p{k}]{fade}[m{k}]",
+                      f"[b{k}][g{k}]overlay=x={x}:y={oy}:{enable}[t{k}]",
+                      f"[t{k}][m{k}]overlay=x={x}:y={oy}:{enable}[v{k}]"]
+        else:
+            parts += [f"[{i}:v]format=rgba,{fade}[m{k}]",
+                      f"[{last}][m{k}]overlay={ox}:{oy}:{enable}[v{k}]"]
+        last = f"v{k}"
+    parts.append(f"[{last}]subtitles=subs.ass[vout]")
+    return ";".join(parts), inputs
+
+
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
@@ -1316,17 +1350,20 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                 + flow_windows(scenes, durs))[:20]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
-                graph, last = [], "0:v"
-                for k, (png, a, b, ox, oy) in enumerate(maps):
-                    graph.append(f"[{k + 2}:v]format=rgba,fade=t=in:st={a:.2f}:d=0.3:alpha=1,"
-                                 f"fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1[m{k}]")
-                    graph.append(f"[{last}][m{k}]overlay={ox}:{oy}:enable='between(t,{a:.2f},{b:.2f})'[v{k}]")
-                    last = f"v{k}"
-                graph.append(f"[{last}]subtitles=subs.ass[vout]")
-                inputs = [x for png, *_ in maps for x in ("-loop", "1", "-i", png)]
-                cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", *inputs,
-                       "-filter_complex", ";".join(graph), "-map", "[vout]", "-map", "1:a"] + tail
-                run(cmd, cwd=wd)
+                failure = None
+                for glass in (True, False):               # frosted-glass panels first, plain overlays if ffmpeg objects
+                    try:
+                        graph, inputs = overlay_graph(maps, glass)
+                        cmd = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", "shots.txt", "-i", "mix.wav", *inputs,
+                               "-filter_complex", graph, "-map", "[vout]", "-map", "1:a"] + tail
+                        run(cmd, cwd=wd)
+                        failure = None
+                        break
+                    except Exception as exc:
+                        failure = exc
+                        print(f"overlay render ({'glass' if glass else 'plain'}) failed ({type(exc).__name__})", flush=True)
+                if failure is not None:
+                    raise failure
             else:
                 run(base + ["-vf", "subtitles=subs.ass"] + tail, cwd=wd)
             return starts

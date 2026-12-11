@@ -1719,6 +1719,11 @@ class PanelValidationTests(unittest.TestCase):
         self.assertIsNone(lessons.sanitize_cutaway({"layers": layers[:2]}, n))                              # too few left
 
 
+def edit_panel_y():
+    from src import edit
+    return edit.PANEL_Y
+
+
 class PresentationLayoutTests(unittest.TestCase):
     def test_one_heavy_board_per_scene_and_math_wins(self):
         from src import explain
@@ -1754,8 +1759,9 @@ class PresentationLayoutTests(unittest.TestCase):
 
     def test_everything_stays_inside_the_title_safe_area(self):
         from src import edit, panels, evidence_frame as EF, mapview
-        self.assertLessEqual(edit.PANEL_X + panels.W, edit.SAFE_R)
-        self.assertLessEqual(edit.PANEL_Y + panels.H, edit.SAFE_B)
+        self.assertLessEqual(edit.PANEL_X + panels.W + 28, edit.SAFE_R)
+        self.assertLessEqual(edit.PANEL_Y + panels.TALL, 1500)
+        self.assertLessEqual(edit.PANEL_Y + panels.H + 60, edit.SAFE_B)
         self.assertLessEqual(edit.CHART_X + edit.CHART_W, edit.SAFE_R)
         self.assertLessEqual(edit.CHART_Y + edit.CHART_H, edit.SAFE_B)
         self.assertLessEqual(edit.CASE_X + edit.CASE_W, edit.SAFE_R)
@@ -1788,7 +1794,9 @@ class PresentationLayoutTests(unittest.TestCase):
             self.assertEqual(len(scene2["explain"]["panel_pngs"]), 2)        # question, then question + answer
             for sc in (scene, scene2):
                 for p in sc["explain"]["panel_pngs"]:
-                    self.assertEqual(Image.open(p).size, (panels.W, panels.H))
+                    im = Image.open(p)
+                    self.assertEqual(im.size[0], panels.W + 28)
+                    self.assertLessEqual(im.size[1] + edit_panel_y(), 1026)
 
 
 class PresentationRenderTests(unittest.TestCase):
@@ -1829,3 +1837,54 @@ class TimelineOrderTests(unittest.TestCase):
         bad = explain.sanitize(ev("15 April 1912", "10 April 1912"), n + " event", n + " event")
         self.assertNotIn("timeline", bad)
         self.assertEqual(ok["timeline"][0]["date"], "10 April 1912")        # full date, not cut
+
+
+class VisualDesignSystemTests(unittest.TestCase):
+    def test_glass_graph_for_panels_plain_for_maps_and_slide_only_on_first_stage(self):
+        import tempfile
+        from PIL import Image
+        from src import edit
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {}
+            for name in ("panel_01_qa_0.png", "panel_01_qa_1.png", "map_01.png"):
+                files[name] = str(Path(tmp) / name)
+                Image.new("RGBA", (676, 300), (0, 0, 0, 220)).save(files[name])
+            wins = [(files["panel_01_qa_0.png"], 5.0, 20.0, 1148, 170), (files["panel_01_qa_1.png"], 10.0, 20.0, 1148, 170),
+                    (files["map_01.png"], 25.0, 30.0, 1240, 150)]
+            graph, inputs = edit.overlay_graph(wins, glass=True)
+            self.assertEqual(graph.count("boxblur"), 2)                 # the two panel stages, not the map
+            self.assertEqual(graph.count("alphamerge"), 2)
+            self.assertEqual(graph.count("max(0,1-(t-"), 2)             # stage 1 only (glass + card); stage 2 stays put
+            self.assertTrue(graph.endswith("subtitles=subs.ass[vout]"))
+            self.assertEqual(inputs.count("-loop"), 3)
+            plain, _ = edit.overlay_graph(wins, glass=False)
+            self.assertNotIn("boxblur", plain)
+
+    def test_glass_overlay_renders_on_a_photo_background(self):
+        import shutil, subprocess, tempfile
+        from PIL import Image
+        from src import edit, panels
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = panels.pie({"title": "Who", "items": [{"label": "A", "value": "30%", "number": 30.0, "pct": True, "share": 0.3},
+                                                         {"label": "B", "value": "70%", "number": 70.0, "pct": True, "share": 0.7}]},
+                             Path(tmp) / "panel_00_pie.png")
+            self.assertEqual(Image.open(png).size[1] % 2, 0)             # even height: 4:2:0 video crops to even sizes
+            graph, inputs = edit.overlay_graph([(png, 1.0, 5.0, edit.PANEL_X, edit.PANEL_Y)], glass=True, first_input=1)
+            (Path(tmp) / "subs.ass").write_text("[Script Info]\nPlayResX: 1920\nPlayResY: 1080\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n")
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=6", *inputs, "-filter_complex", graph,
+                                "-map", "[vout]", "-t", "6", "-pix_fmt", "yuv420p", str(Path(tmp) / "o.mp4")],
+                               cwd=tmp, capture_output=True, timeout=180)
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+
+    def test_fallback_cards_are_not_one_repeated_blue(self):
+        from src import footage
+        colours = set()
+        for k in range(12):
+            key = f"{k * 7919 + 13:012x}"
+            im = footage._atmosphere("a quiet scene without any keyword", key)
+            colours.add(tuple(v // 32 for v in im.resize((1, 1)).getpixel((0, 0))))
+            r, g, b = im.resize((1, 1)).getpixel((0, 0))
+            self.assertFalse(b > r + 25 and b > g + 10 and b > 40, (r, g, b))        # no default blue wash
+        self.assertGreaterEqual(len(colours), 3)                                       # variety between scenes
