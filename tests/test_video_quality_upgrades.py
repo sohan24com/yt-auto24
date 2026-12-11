@@ -245,6 +245,11 @@ class VideoQualityUpgradeTests(unittest.TestCase):
         ]
         self.assertTrue(pipeline._is_render_media_feedback(problems))
 
+    def test_default_youtube_quota_mode_skips_optional_api_extras(self):
+        self.assertFalse(pipeline.youtube_optional_ops_enabled({"youtube": {"quota_mode": "minimal"}}))
+        self.assertFalse(pipeline.youtube_optional_ops_enabled({"youtube": {}}))
+        self.assertTrue(pipeline.youtube_optional_ops_enabled({"youtube": {"quota_mode": "extended"}}))
+
     def test_unverified_footage_does_not_enter_render_only_retry_loop(self):
         self.assertFalse(pipeline._is_render_media_feedback(["footage relevance is unverified: asset-1"]))
 
