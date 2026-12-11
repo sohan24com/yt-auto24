@@ -55,3 +55,8 @@ Automated checks validate files, timing metadata, source records, and audio meas
 ## Word timing clarification
 
 Edge TTS supplies per-word boundary events; the pipeline now matches these against narration using Unicode-aware normalization, including Bengali and other non-Latin scripts. Invalid boundary rows are ignored. This improves matching when the selected TTS engine actually emits word boundaries; it is **not** a general forced-alignment engine and does not create exact timestamps for Gemini TTS audio. Missing/low-confidence timings continue to use the existing estimated fallback and must not be described as word-level forced alignment.
+
+
+## Character continuity boundary
+
+Shot-query planning can now carry a stable textual appearance description for recurring fictional characters into the generated-illustration prompt. This is a prompt-level continuity aid only: the current FLUX/Pollinations image routes do not receive a persistent reference image or identity embedding, so visual identity consistency is not guaranteed. Real named people must not be given invented facial descriptions; use verified, rights-cleared archival imagery or non-identifying illustrations instead.
