@@ -106,7 +106,7 @@ class CloudflareAccountFailoverTests(unittest.TestCase):
             "CLOUDFLARE_API_TOKEN_2": "token-two",
             "CLOUDFLARE_ACCOUNT_ID_2": "account-two",
         }
-        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \
              patch.object(common.requests, "post", side_effect=[limited, success]) as post:
             result = common._cloudflare("Return JSON")
         self.assertEqual(result, {"ok": True})
@@ -127,7 +127,7 @@ class CloudflareAccountFailoverTests(unittest.TestCase):
             "CLOUDFLARE_API_TOKEN_3": "orphan-token",
             "CLOUDFLARE_ACCOUNT_ID_3": "",
         }
-        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \
              patch.object(common.requests, "post", return_value=success) as post:
             self.assertEqual(common._cloudflare("prompt", json_out=False), "plain text")
         post.assert_called_once()
@@ -147,7 +147,7 @@ class CloudflareAccountFailoverTests(unittest.TestCase):
             "CLOUDFLARE_ACCOUNT_ID_3": "",
             "CLOUDFLARE_ACCOUNT_ID_4": "",
         }
-        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \
              patch.object(common.requests, "post", return_value=invalid) as post:
             with self.assertRaises(common.CloudflareUnavailableError):
                 common._cloudflare("prompt")
