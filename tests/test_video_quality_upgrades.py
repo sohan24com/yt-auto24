@@ -18,6 +18,12 @@ class VideoQualityUpgradeTests(unittest.TestCase):
         self.assertIn(r"{\kf", content)
         self.assertIn("Evidence", content)
 
+    def test_wrong_frame_rate_is_publish_blocking(self):
+        with patch("src.pipeline.quality.validate_video",
+                   return_value=["wrong frame rate: 24 fps"]):
+            problems = pipeline.media_problems("unused.mp4", expected_fps=30)
+        self.assertEqual(["wrong frame rate: 24 fps"], problems)
+
     def test_music_phone_band_gate_rejects_inaudible_track(self):
         with tempfile.TemporaryDirectory() as tmp:
             track = Path(tmp) / "music.wav"
