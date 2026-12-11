@@ -1,4 +1,5 @@
 import tempfile
+import json
 import unittest
 import shutil
 import subprocess
@@ -6,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src import common, edit, pipeline, shorts
+from src import common, edit, pipeline, quality, shorts
 
 
 class VideoQualityUpgradeTests(unittest.TestCase):
@@ -17,6 +18,71 @@ class VideoQualityUpgradeTests(unittest.TestCase):
             content = path.read_text(encoding="utf-8")
         self.assertIn(r"{\kf", content)
         self.assertIn("Evidence", content)
+
+    def test_nonstandard_master_codec_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "master.mp4"
+            path.write_bytes(b"container")
+            probe = {
+                "format": {"duration": "5.0"},
+                "streams": [
+                    {"codec_type": "video", "codec_name": "av1", "pix_fmt": "yuv420p",
+                     "width": 1920, "height": 1080, "duration": "5.0", "avg_frame_rate": "30/1"},
+                    {"codec_type": "audio", "codec_name": "aac", "duration": "5.0",
+                     "sample_rate": "48000", "channels": 2},
+                ],
+            }
+            with patch("src.quality.subprocess.run", return_value=SimpleNamespace(
+                    returncode=0, stdout=json.dumps(probe))):
+                issues = quality.validate_video(path, min_bytes=0, expected_fps=30, deep=False)
+        self.assertIn("wrong video codec: av1 (required h264)", issues)
+
+    def test_wrong_frame_rate_is_publish_blocking(self):
+        with patch("src.pipeline.quality.validate_video",
+                   return_value=["wrong frame rate: 24 fps"]):
+            problems = pipeline.media_problems("unused.mp4", expected_fps=30)
+        self.assertEqual(["wrong frame rate: 24 fps"], problems)
+
+    def test_nonstandard_pixel_format_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "master.mp4"
+            path.write_bytes(b"container")
+            probe = {
+                "format": {"duration": "5.0"},
+                "streams": [
+                    {"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv444p",
+                     "width": 1920, "height": 1080, "duration": "5.0", "avg_frame_rate": "30/1"},
+                    {"codec_type": "audio", "codec_name": "aac", "duration": "5.0",
+                     "sample_rate": "48000", "channels": 2},
+                ],
+            }
+            with patch("src.quality.subprocess.run", return_value=SimpleNamespace(
+                    returncode=0, stdout=json.dumps(probe))):
+                issues = quality.validate_video(path, min_bytes=0, expected_fps=30, deep=False)
+        self.assertIn("wrong pixel format: yuv444p (required yuv420p)", issues)
+
+    def test_non_aac_audio_codec_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "master.mp4"
+            path.write_bytes(b"container")
+            probe = {
+                "format": {"duration": "5.0"},
+                "streams": [
+                    {"codec_type": "video", "codec_name": "h264", "pix_fmt": "yuv420p",
+                     "width": 1920, "height": 1080, "duration": "5.0", "avg_frame_rate": "30/1"},
+                    {"codec_type": "audio", "codec_name": "mp3", "duration": "5.0",
+                     "sample_rate": "48000", "channels": 2},
+                ],
+            }
+            with patch("src.quality.subprocess.run", return_value=SimpleNamespace(
+                    returncode=0, stdout=json.dumps(probe))):
+                issues = quality.validate_video(path, min_bytes=0, expected_fps=30, deep=False)
+        self.assertIn("wrong audio codec: mp3 (required aac)", issues)
+
+    def test_relevance_audit_internal_failure_holds_publication(self):
+        with patch.object(pipeline.RELEVANCE, "audit", side_effect=ValueError("audit failed")):
+            with self.assertRaisesRegex(RuntimeError, "publish held: mandatory footage relevance audit failed"):
+                pipeline._audit_relevance([], [], lambda *_: None, lambda *_: None)
 
     def test_music_phone_band_gate_rejects_inaudible_track(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -212,6 +278,18 @@ class VideoQualityUpgradeTests(unittest.TestCase):
              patch.object(common.time, "sleep"):
             common.notify("render failed")
         self.assertEqual(2, post.call_count)
+
+    def test_codec_and_pixel_format_failures_use_media_only_retry(self):
+        problems = [
+            "wrong video codec: av1 (required h264)",
+            "wrong pixel format: yuv444p (required yuv420p)",
+        ]
+        self.assertTrue(pipeline._is_render_media_feedback(problems))
+
+    def test_default_youtube_quota_mode_skips_optional_api_extras(self):
+        self.assertFalse(pipeline.youtube_optional_ops_enabled({"youtube": {"quota_mode": "minimal"}}))
+        self.assertFalse(pipeline.youtube_optional_ops_enabled({"youtube": {}}))
+        self.assertTrue(pipeline.youtube_optional_ops_enabled({"youtube": {"quota_mode": "extended"}}))
 
     def test_unverified_footage_does_not_enter_render_only_retry_loop(self):
         self.assertFalse(pipeline._is_render_media_feedback(["footage relevance is unverified: asset-1"]))
