@@ -1,4 +1,5 @@
 import tempfile
+import json
 import unittest
 import shutil
 import subprocess
@@ -6,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from src import common, edit, pipeline, shorts
+from src import common, edit, pipeline, quality, shorts
 
 
 class VideoQualityUpgradeTests(unittest.TestCase):
@@ -17,6 +18,24 @@ class VideoQualityUpgradeTests(unittest.TestCase):
             content = path.read_text(encoding="utf-8")
         self.assertIn(r"{\kf", content)
         self.assertIn("Evidence", content)
+
+    def test_nonstandard_master_codec_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "master.mp4"
+            path.write_bytes(b"container")
+            probe = {
+                "format": {"duration": "5.0"},
+                "streams": [
+                    {"codec_type": "video", "codec_name": "av1", "pix_fmt": "yuv420p",
+                     "width": 1920, "height": 1080, "duration": "5.0", "avg_frame_rate": "30/1"},
+                    {"codec_type": "audio", "codec_name": "aac", "duration": "5.0",
+                     "sample_rate": "48000", "channels": 2},
+                ],
+            }
+            with patch("src.quality.subprocess.run", return_value=SimpleNamespace(
+                    returncode=0, stdout=json.dumps(probe))):
+                issues = quality.validate_video(path, min_bytes=0, expected_fps=30, deep=False)
+        self.assertIn("wrong video codec: av1 (required h264)", issues)
 
     def test_wrong_frame_rate_is_publish_blocking(self):
         with patch("src.pipeline.quality.validate_video",
