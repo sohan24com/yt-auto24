@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import edit as E, evidence_frame as EVID, explain as EX, footage as F, mapview as MAPS, diagram as DIAG
-from . import panels as PANELS, voice as V
+from . import panels as PANELS, relevance as RELEVANCE, voice as V
 
 TOPIC = "The sinking of the Titanic"
 SETTING = "North Atlantic, April 1912"
@@ -41,6 +41,7 @@ def main():
     report.append(f"voice {total:.0f}s ({engine})")
     F.reset()
     F.set_historical(True)
+    F.set_topic(TOPIC)
     plans = [E.plan_shots(d, fast=10.0 if i == 0 else 0.0, scene=scenes[i], scene_index=i, scene_count=len(scenes))
              for i, d in enumerate(durs)]
     wiki = F.wiki_pool([TOPIC, SETTING], wd)
@@ -53,6 +54,17 @@ def main():
                                      used, wd, wiki, total_shots=n_shots))
         assets.append(row)
     flat = [a for row in assets for a in row]
+    positions = [(si, bi) for si, row in enumerate(assets) for bi, _ in enumerate(row)]
+    contexts = [" ".join((scenes[si]["narration"], TOPIC, SETTING, SCENES[si][2], SCENES[si][3])) for si, _ in positions]
+    kept = set(RELEVANCE.audit(flat, contexts,
+                               lambda i, bad: F.gather_shot(SCENES[positions[i][0]][3], SCENES[positions[i][0]][2],
+                                                            scenes[positions[i][0]]["narration"], SETTING, used, wd, wiki,
+                                                            total_shots=n_shots, rejected={a.get("asset_id", "") for a in bad}),
+                               lambda i: None,
+                               make_card=lambda i: F._context_card(SCENES[positions[i][0]][2], scenes[positions[i][0]]["narration"],
+                                                                   SETTING, wd, variant=i + 50)))
+    it = iter(flat)
+    assets = [[next(it) for _ in row] for row in assets]       # the audit edited `flat` in place
     cards = sum(1 for a in flat if a.get("is_context_fallback"))
     real = sum(1 for a in flat if not a.get("is_context_fallback") and not a.get("is_illustration"))
     report.append(f"shots {len(flat)}: real footage/photos {real}, illustrations {sum(1 for a in flat if a.get('is_illustration'))}, "

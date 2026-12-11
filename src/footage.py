@@ -3,6 +3,7 @@ One search query per SHOT (written from the sentence spoken during that shot), r
 their tags/title match the query, plus real photos of real places from Wikimedia Commons (CC0 / public
 domain / CC BY only, with attribution added to the description)."""
 import hashlib
+from . import relevance as RELEVANCE
 import html, os, random, re, requests, subprocess, time
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
@@ -103,6 +104,15 @@ def _words(text):
 
 def _score(query, text):
     return len(_words(query) & _words(text))
+
+
+_veto_context = [""]          # scene beat + queries + setting + video topic, set by gather_shot / set_topic
+_topic_text = [""]
+
+
+def set_topic(topic):
+    """The video topic joins every scene's relevance context (a Titanic video may mention ice, ships, people)."""
+    _topic_text[0] = str(topic.get("topic", "") if isinstance(topic, dict) else topic or "")
 
 
 _cooldown = {}        # host -> time until which it is skipped (rate-limited or unreachable)
@@ -855,6 +865,7 @@ def _try(cands, q, used, wd, min_score, strict=True):
     # The later non-strict pass accepts one, only to avoid a text card.
     if strict:
         min_score = max(int(min_score), min(2, max(1, len(_words(q)))))
+    cands = [c for c in cands if not RELEVANCE.vetoed(c[4], _veto_context[0] or q)]    # plainly off-subject: never
     ranked = sorted((c for c in cands if c[1] not in used and _score(q, c[4]) >= min_score),
                     key=lambda c: (-_score(q, c[4]), c[0] != "video", random.random()))
     for candidate in ranked[:4]:
@@ -1095,6 +1106,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
     bw = _words(beat)
     qwords = _words(q + " " + alt)
     target = bw | qwords
+    _veto_context[0] = " ".join((str(beat), q, alt, str(setting or ""), _topic_text[0]))
     if re.search(r"\b(?:before|after|later|earlier|between|by|from|until|century|decade)\b",
                  str(beat), re.I):
         timeline = _timeline_card(beat, setting, wd)
@@ -1103,7 +1115,7 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
             return timeline
     if wiki and _wiki_used[0] < wiki_cap * total_shots:
         for w in wiki:
-            if not w["used"] and (w["words"] & target):
+            if not w["used"] and (w["words"] & target) and not RELEVANCE.vetoed(" ".join(w["words"]), _veto_context[0]):
                 w["used"] = True
                 _wiki_used[0] += 1
                 attributions.append(w["credit"])
@@ -1171,7 +1183,8 @@ def gather_shot(q, alt, beat, setting, used, wd, wiki, wiki_cap=0.3, total_shots
                 if a.get("asset_id") not in rejected
                 and Path(a.get("path", "")).stem not in rejected
                 and a.get("content_hash") not in rejected
-                and len(a.get("match_words", set()) & target) >= min(2, max(1, len(target)))]
+                and len(a.get("match_words", set()) & target) >= min(2, max(1, len(target)))
+                and not RELEVANCE.vetoed(RELEVANCE.asset_text(a), _veto_context[0])]
     if reusable:
         a = dict(max(reusable, key=lambda item: len(item.get("match_words", set()) & target)))
         a["reused"] = True

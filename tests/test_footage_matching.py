@@ -1888,3 +1888,82 @@ class VisualDesignSystemTests(unittest.TestCase):
             r, g, b = im.resize((1, 1)).getpixel((0, 0))
             self.assertFalse(b > r + 25 and b > g + 10 and b > 40, (r, g, b))        # no default blue wash
         self.assertGreaterEqual(len(colours), 3)                                       # variety between scenes
+
+
+class FootageRelevanceRegressionTests(unittest.TestCase):
+    """The design_check.mp4 failures: an astronaut, a rocket, a cat and a coffee cup shown during a Titanic story."""
+    TITANIC = ("The Titanic sinking. In April 1912 the Titanic left Southampton with 2,224 people aboard. "
+               "Why did the ship sink? The ship struck an iceberg in the North Atlantic. North Atlantic, April 1912")
+    WRONG = ["Astronaut Eileen Collins in an orange flight suit", "Falcon 9 rocket on the launch pad at night",
+             "Close-up portrait of a tabby cat", "A cup of espresso on a red saucer"]
+
+    def _asset(self, text, **kw):
+        return {"path": Path("x.jpg"), "kind": "image", "source": "Openverse", "credit": f"{text} (Openverse; CC0)",
+                "match_words": set(), "illustrative": False, **kw}
+
+    def test_every_design_check_mismatch_is_vetoed(self):
+        from src import relevance
+        for text in self.WRONG:
+            ok, reason = relevance.verdict(self._asset(text), self.TITANIC)
+            self.assertFalse(ok, text)
+            self.assertIn("never mentions", reason)
+        self.assertTrue(relevance.verdict(self._asset("RMS Titanic leaving Southampton in 1912"), self.TITANIC)[0])
+
+    def test_domain_words_are_allowed_when_the_story_is_about_them(self):
+        from src import relevance
+        self.assertTrue(relevance.verdict(self._asset("Apollo 11 astronaut on the Moon"), "The Apollo astronaut walked on the Moon")[0])
+        self.assertTrue(relevance.verdict(self._asset("Boston Tea Party engraving"), "The Boston Tea Party of 1773")[0])
+        self.assertTrue(relevance.verdict(self._asset("Laika the dog before launch"), "Laika was a dog sent into orbit by rocket")[0])
+        self.assertFalse(relevance.verdict(self._asset("Boston Tea Party engraving"), "The Titanic sailed in 1912")[0])
+
+    def test_generated_graphics_are_never_vetoed(self):
+        from src import relevance
+        card = self._asset("Atlantic ocean", is_context_fallback=True)
+        self.assertTrue(relevance.verdict(card, "anything")[0])
+        self.assertTrue(relevance.verdict(self._asset("cat", is_illustration=True), "anything")[0])
+
+    def test_stock_clip_sharing_no_word_with_the_scene_is_rejected(self):
+        from src import relevance
+        stock = self._asset("Waves crashing on rocks", illustrative=True, source="Pixabay")
+        self.assertFalse(relevance.verdict(stock, self.TITANIC)[0])
+        ok = self._asset("Ocean liner at sea", illustrative=True, source="Pixabay")
+        self.assertFalse(relevance.verdict(ok, "The ship struck an iceberg")[0])      # 'ocean liner' shares no word either
+        self.assertTrue(relevance.verdict(self._asset("Ship at sea", illustrative=True, source="Pixabay"), "The ship struck an iceberg")[0])
+
+    def test_try_never_returns_the_wrong_footage(self):
+        import tempfile
+        from src import footage as F
+        F.reset()
+        F.set_topic("The sinking of the Titanic")
+        F._veto_context[0] = self.TITANIC
+        meta = {"license_status": "allowed_public_domain", "license": "CC0", "license_url": ""}
+        cands = [("image", f"w{i}", f"http://x/{i}.jpg", "Openverse", f"{t} ship 1912", meta) for i, t in enumerate(self.WRONG)]
+        cands.append(("image", "good", "http://x/good.jpg", "Openverse", "RMS Titanic ship leaving Southampton 1912", meta))
+        old = F._download
+        F._download = lambda url, dest: (Path(dest).write_bytes(b"jpg-" + str(url).encode()) or True)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                got = F._try(cands, "ship 1912", set(), tmp, 1)
+                self.assertIsNotNone(got)
+                self.assertEqual(got["asset_id"], "good")
+                self.assertIsNone(F._try(cands[:4], "ship 1912", set(), tmp, 1))
+        finally:
+            F._download = old
+            F._veto_context[0] = ""
+            F.reset()
+
+    def test_audit_replaces_bad_shots_and_never_keeps_them(self):
+        from src import relevance
+        flat = [self._asset(t) for t in self.WRONG] + [self._asset("Titanic leaving Southampton 1912")]
+        contexts = [self.TITANIC] * 5
+        replaced_idx = []
+        good = self._asset("RMS Titanic at Southampton quay 1912")
+
+        def regather(i, bad):                       # first search finds a good one, the rest find another wrong picture
+            return good if i == 0 else self._asset("Kitten on a sofa")
+        cards = lambda i: self._asset("Atlantic ocean map", is_context_fallback=True)
+        checked, replaced, unresolved = relevance.audit(flat, contexts, regather, replaced_idx.append, cards)
+        self.assertEqual((checked, replaced, unresolved), (5, 4, 0))
+        self.assertEqual(replaced_idx, [0, 1, 2, 3])
+        for asset in flat:
+            self.assertTrue(relevance.verdict(asset, self.TITANIC)[0])
