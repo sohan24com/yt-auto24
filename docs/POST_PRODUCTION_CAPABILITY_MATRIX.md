@@ -24,7 +24,7 @@
 | R — Render/export | আংশিক | resumable H.264 MP4 16:9 master ও 9:16 Short | ProRes/HEVC, render queue, color tag বা square/HDR preset নেই |
 | S — Sound design | আংশিক | সীমিত generated hit/whoosh, license-aware ambience, score crossfade ও source credit | recorded foley library, surround mix বা dynamic perspective automation নেই |
 | T — Toolchain | আংশিক | FFmpeg/ffprobe version/filter check, portable `.work/ffmpeg`, ঐচ্ছিক editor inventory | DaVinci Resolve/After Effects/Blender adapter সংযুক্ত নয় |
-| U — Automation/orchestration | বাস্তবায়িত অংশ | GitHub Actions, checkpoint restore/save, retry/resume, asset/render reuse | স্বতন্ত্র job queue বা live progress dashboard নেই |
+| U — Automation/orchestration | আংশিক | GitHub Actions, checkpoint restore/save, retry/resume, asset/render reuse, resumable delivery-job queue with priority/age ordering and persisted delivery-stage progress | পূর্ণ generation-stage queue, cancellation controls ও live dashboard নেই |
 | V — Version/project management | আংশিক | atomic checkpoint, config fingerprint, reusable intermediate file | timeline history বা one-click rollback UI নেই |
 | W — Asset/workflow safety | আংশিক | hash, attribution, safe audio path, bounded download, secret redaction, সীমিত workflow permission | provider license দাবির source-page যাচাই এখনও দরকার |
 | X — Extensible architecture | আংশিক | audio/director/toolchain module boundary এবং free FFmpeg fallback | plugin registry, remote worker বা third-party adapter contract নেই |
@@ -65,3 +65,8 @@ Shot-query planning can now carry a stable textual appearance description for re
 ## Optional local ASR word timing
 
 Set the GitHub repository variable `YT_AUTO24_WHISPER_ALIGNMENT=1` to install the optional `requirements-alignment.txt` dependency and enable CPU `faster-whisper` word timestamps when Edge TTS boundary events are missing or cannot be matched. The default model is `tiny`; set `YT_AUTO24_WHISPER_MODEL` to another supported faster-whisper model only if runner time and memory allow it. `YT_AUTO24_WHISPER_LANGUAGE` can pin a language code; otherwise Whisper detects it. The first enabled run downloads model files, so expect extra time and cache use. This is ASR-derived word timing, not phoneme-level forced alignment, and captions must still pass the normal media review.
+
+
+## Delivery queue scope
+
+Pending long-video upload and Short retry jobs are now read as a deterministic queue: higher explicit priority first, then oldest creation time, then job ID. Persisted job records include a delivery-stage progress marker (80/90/95/100%). This is a delivery/recovery queue, not yet a general multi-worker queue for research, scripting, rendering, cancellation or live dashboard updates. GitHub Actions concurrency remains the outer single-run guard.
