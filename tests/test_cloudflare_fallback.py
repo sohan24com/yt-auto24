@@ -90,3 +90,67 @@ class CloudflareFallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudflareAccountFailoverTests(unittest.TestCase):
+    def test_rate_limited_account_uses_next_configured_account(self):
+        limited = unittest.mock.Mock()
+        limited.status_code = 429
+        limited.json.return_value = {"errors": [{"code": 1015}]}
+        success = unittest.mock.Mock()
+        success.status_code = 200
+        success.json.return_value = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        env_values = {
+            "CLOUDFLARE_API_TOKEN": "token-one",
+            "CLOUDFLARE_ACCOUNT_ID": "account-one",
+            "CLOUDFLARE_API_TOKEN_2": "token-two",
+            "CLOUDFLARE_ACCOUNT_ID_2": "account-two",
+        }
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+             patch.object(common.requests, "post", side_effect=[limited, success]) as post:
+            result = common._cloudflare("Return JSON")
+        self.assertEqual(result, {"ok": True})
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("/accounts/account-one/", post.call_args_list[0].args[0])
+        self.assertIn("/accounts/account-two/", post.call_args_list[1].args[0])
+        self.assertEqual(post.call_args_list[1].kwargs["headers"]["Authorization"], "Bearer token-two")
+
+    def test_incomplete_and_duplicate_account_pairs_are_ignored(self):
+        success = unittest.mock.Mock()
+        success.status_code = 200
+        success.json.return_value = {"choices": [{"message": {"content": "plain text"}}]}
+        env_values = {
+            "CLOUDFLARE_API_TOKEN": "same-token",
+            "CLOUDFLARE_ACCOUNT_ID": "same-account",
+            "CLOUDFLARE_API_TOKEN_2": "same-token",
+            "CLOUDFLARE_ACCOUNT_ID_2": "same-account",
+            "CLOUDFLARE_API_TOKEN_3": "orphan-token",
+            "CLOUDFLARE_ACCOUNT_ID_3": "",
+        }
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+             patch.object(common.requests, "post", return_value=success) as post:
+            self.assertEqual(common._cloudflare("prompt", json_out=False), "plain text")
+        post.assert_called_once()
+        self.assertIn("/accounts/same-account/", post.call_args.args[0])
+
+    def test_invalid_request_does_not_repeat_same_bad_model_request(self):
+        invalid = unittest.mock.Mock()
+        invalid.status_code = 400
+        invalid.json.return_value = {"errors": [{"code": 1000}]}
+        env_values = {
+            "CLOUDFLARE_API_TOKEN": "token-one",
+            "CLOUDFLARE_API_TOKEN_2": "token-two",
+            "CLOUDFLARE_API_TOKEN_3": "",
+            "CLOUDFLARE_API_TOKEN_4": "",
+            "CLOUDFLARE_ACCOUNT_ID": "account-one",
+            "CLOUDFLARE_ACCOUNT_ID_2": "account-two",
+            "CLOUDFLARE_ACCOUNT_ID_3": "",
+            "CLOUDFLARE_ACCOUNT_ID_4": "",
+        }
+        with patch.object(common, "env", side_effect=lambda name, required=True: env_values.get(name, "")), \\
+             patch.object(common.requests, "post", return_value=invalid) as post:
+            with self.assertRaises(common.CloudflareUnavailableError):
+                common._cloudflare("prompt")
+        post.assert_called_once()
+
+
