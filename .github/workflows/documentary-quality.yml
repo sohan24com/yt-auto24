@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - "feature/**"
+      - "quality/**"
       - "apply-update/**"
   pull_request:
     branches:
