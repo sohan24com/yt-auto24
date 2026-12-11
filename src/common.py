@@ -435,7 +435,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                               f"stopping Gemini for this run and using other providers. {message}")
                         retry_after_key_429.add(key_index)
                         _GEMINI_DISABLED_MODELS.add(model)
-                        _GEMINI_PAUSED_REASON = "HTTP 429 quota/rate limit; use another configured provider"
+                        _GEMINI_PAUSED_REASON = "quota or rate limit (HTTP 429); use another configured provider"
                         stop_model = True
                         stop_provider = True
                         break
@@ -489,8 +489,9 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
     summary = ", ".join(f"HTTP {code} x{count}" for code, count in sorted(status_counts.items()))
     if not summary:
         summary = f"{attempts} request attempt(s)"
+    paused = f"; run paused: {_GEMINI_PAUSED_REASON}" if _GEMINI_PAUSED_REASON else ""
     raise GeminiUnavailableError(
-        f"Gemini unavailable after {attempts} bounded attempt(s) ({summary}); last response: {last}"
+        f"Gemini unavailable after {attempts} bounded attempt(s) ({summary}); last response: {last}{paused}"
     )
 
 
