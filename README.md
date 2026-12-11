@@ -74,7 +74,10 @@ only after a real provider-grounded request succeeds and its returned URLs are v
   "inauthentic content" policy. Unique scripts, real analysis and sources help; they do not guarantee anything.
 - **Nobody can guarantee #1.** What the system does is the proven loop: strong hook, retention pacing,
   title/thumbnail testing, learning from analytics. Expect the first 2-4 weeks to have low views.
-- **Quotas**: 2 videos + 2 Shorts = ~6,400 of 10,000 daily API units.
+- **Quotas**: 2 long videos + 2 Shorts use about 6,400 of the 10,000 daily API units for video inserts alone.
+  Optional caption tracks, translations, playlists, comments, Short covers and tag cleanup use additional quota.
+  The default `youtube.quota_mode: minimal` protects the four main uploads; burned-in captions remain in the video.
+  Set `quota_mode: extended` only after confirming enough approved daily quota.
 - **Fact-check** uses Gemini with Google Search grounding. It reduces errors, it does not eliminate them.
   Publication is held if source-linked evidence is unavailable; review generated claims and references before relying on them.
 - **edge-tts** calls Microsoft's online voices; if they ever block GitHub IPs, swap `voice.py` for another TTS.
