@@ -62,7 +62,7 @@ def validate_video(path, expected_duration=None, portrait=False, min_bytes=1 << 
         return ["missing or undersized output file"]
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,width,height,duration,avg_frame_rate,sample_rate,channels",
+         "format=duration:stream=codec_type,codec_name,pix_fmt,width,height,duration,avg_frame_rate,sample_rate,channels",
          "-of", "json", str(path)], capture_output=True, text=True)
     if probe.returncode:
         return ["ffprobe could not read output"]
