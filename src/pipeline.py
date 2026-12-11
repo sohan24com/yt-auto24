@@ -292,15 +292,21 @@ def _script_repair_feedback(problems):
     return feedback
 
 
+def _requested_topic():
+    """Return a validated one-run topic override, or None for automatic selection."""
+    value = os.environ.get("DOCUMENTARY_TOPIC", "").strip()
+    if len(value) > 240:
+        raise ValueError("DOCUMENTARY_TOPIC must be 240 characters or fewer")
+    return value or None
+
+
 def build_once(wd, validation_feedback=None):
     wd = Path(wd)
     state = _load_state(wd)
     F.reset()
     require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", False))
     # A manual topic is optional; an empty input preserves the curated automatic topic queue.
-    requested_topic = os.environ.get("DOCUMENTARY_TOPIC", "").strip()
-    if len(requested_topic) > 240:
-        raise ValueError("DOCUMENTARY_TOPIC must be 240 characters or fewer")
+    requested_topic = _requested_topic()
     topic = state.get("topic") or (requested_topic if requested_topic else T.choose_topic())
     state["topic"] = topic
     _save_state(wd, state)
