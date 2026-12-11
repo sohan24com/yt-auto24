@@ -11,6 +11,10 @@ uploads media that fails the media probes.
 
 Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](docs/SECRET_USAGE_BN.md)।
 
+## Optional local word-timing engine
+
+The default workflow keeps dependencies light and uses Edge TTS word-boundary events when available. If you want an additional open-source CPU ASR fallback for narration engines without word timings, add the repository variable `YT_AUTO24_WHISPER_ALIGNMENT=1`. The workflow then installs `requirements-alignment.txt` and uses faster-whisper's `tiny` model by default. The first run downloads the model. Optional settings: `YT_AUTO24_WHISPER_MODEL` and `YT_AUTO24_WHISPER_LANGUAGE`. This produces ASR word timestamps, not phoneme-level forced alignment; the feature is off by default to avoid extra install time, disk use and CPU cost.
+
 ## Setup (about 45 minutes, once)
 
 1. **Repository**: use this public repository. Never commit keys; credentials belong in Actions Secrets only.
