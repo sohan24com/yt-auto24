@@ -140,6 +140,16 @@ class IllustrationTests(unittest.TestCase):
         self.assertFalse(illustrate.is_weak(self._asset(source="Generated timeline graphics")))
         self.assertFalse(illustrate.is_weak(self._asset(is_illustration=True, vision_score=0)))
 
+    def test_prompt_preserves_recurring_character_identity_notes(self):
+        prompt = illustrate.build_prompt(
+            "A fictional inventor studies a mechanism. Recurring fictional character appearance "
+            "(keep identical): middle-aged woman, dark braided hair, indigo work coat, brass spectacles.",
+            "Victorian era",
+        )
+        self.assertIn("dark braided hair", prompt)
+        self.assertIn("indigo work coat", prompt)
+        self.assertIn("No recognizable real person", prompt)
+
     def test_prompt_forbids_text_and_real_faces(self):
         p = illustrate.build_prompt("tanks crossing a frozen river", "Eastern Front 1941")
         self.assertIn("No text", p)
