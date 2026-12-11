@@ -1313,9 +1313,18 @@ def overlay_graph(windows, glass=True, first_input=2):
     (blurred copy of that region, masked by the card's own shape); maps and evidence fade in plainly."""
     from PIL import Image as _Image
     parts, last, inputs = [], "0:v", []
-    for k, (png, a, b, ox, oy) in enumerate(windows):
+    for k, win in enumerate(windows):
+        png, a, b, ox, oy = win[:5]
+        anim = win[5] if len(win) > 5 and isinstance(win[5], dict) else None
         i = k + first_input                  # assemble(): input 0 = shots, 1 = mix.wav, PNGs follow
         inputs += ["-loop", "1", "-i", png]
+        if anim:                             # reusable animation from motion.py (fade, scale, pulse, rotate, draw, path ...)
+            from . import motion
+            size = _Image.open(png).size
+            kw = {key: v for key, v in anim.items() if key != "kind"}
+            more, last = motion.overlay(anim["kind"], k, i, last, a, b, ox, oy, size=size, **kw)
+            parts += more
+            continue
         fade = f"fade=t=in:st={a:.2f}:d=0.3:alpha=1,fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1"
         enable = f"enable='between(t,{a:.2f},{b:.2f})'"
         if Path(png).name.startswith("ricon_"):
