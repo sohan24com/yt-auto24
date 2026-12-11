@@ -75,7 +75,7 @@ def _keyless(prompt, dest, state):
 
 
 def build_prompt(draw, setting="", beat=""):
-    subject = " ".join(str(draw or beat).split())[:420]
+    subject = " ".join(str(draw or beat).split())[:620]
     place = " ".join(str(setting or "").split())[:120]
     where = f" Setting and period: {place}." if place else ""
     return (STYLE + "Scene: " + subject + "." + where + RULES)[:1500]
