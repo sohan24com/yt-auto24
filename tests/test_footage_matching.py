@@ -665,67 +665,32 @@ class ThumbnailHeadlineFirstTests(unittest.TestCase):
             self.assertTrue(lead["text"], "lead thumbnail must carry the headline")
 
 
-class CloudflareSecondAccountTests(unittest.TestCase):
-    def test_switches_to_spare_account_when_first_is_out_of_quota(self):
+class CloudflareSingleAccountTests(unittest.TestCase):
+    def test_credentials_uses_only_primary_cloudflare_account(self):
         from src import illustrate
-        import base64, io
-        from PIL import Image, ImageDraw
-        im = Image.new("RGB", (640, 640), (30, 60, 90))
-        ImageDraw.Draw(im).ellipse((100, 100, 500, 500), fill=(200, 120, 40))
-        buf = io.BytesIO(); im.save(buf, "JPEG")
-        ok_body = {"result": {"image": base64.b64encode(buf.getvalue()).decode()}}
+        env = {
+            "CLOUDFLARE_ACCOUNT_ID": "acc1", "CLOUDFLARE_API_TOKEN": "t1",
+            "CLOUDFLARE_ACCOUNT_ID_2": "acc2", "CLOUDFLARE_API_TOKEN_2": "t2",
+            "CLOUDFLARE_ACCOUNT_ID_3": "acc3", "CLOUDFLARE_API_TOKEN_3": "t3",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual([("acc1", "t1")], illustrate.credentials())
 
-        class R:
-            def __init__(self, code, body=None):
-                self.status_code, self._b = code, body or {}
-            def json(self): return self._b
-        seen = []
-
-        def fake_post(url, **kw):
-            seen.append(url)
-            return R(429) if "acc1" in url else R(200, ok_body)
-        env = {"CLOUDFLARE_ACCOUNT_ID": "acc1", "CLOUDFLARE_API_TOKEN": "t1",
-               "CLOUDFLARE_ACCOUNT_ID_2": "acc2", "CLOUDFLARE_API_TOKEN_2": "t2"}
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env), \
-                patch.object(illustrate.requests, "post", side_effect=fake_post), \
-                patch.object(illustrate.time, "sleep"):
+    def test_quota_exhaustion_uses_keyless_fallback_without_account_rotation(self):
+        from src import illustrate
+        env = {
+            "CLOUDFLARE_ACCOUNT_ID": "acc1", "CLOUDFLARE_API_TOKEN": "t1",
+            "CLOUDFLARE_ACCOUNT_ID_2": "acc2", "CLOUDFLARE_API_TOKEN_2": "t2",
+        }
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env, clear=True), \
+             patch.object(illustrate, "_call", return_value="quota") as call, \
+             patch.object(illustrate, "_keyless", return_value=True) as keyless:
             state = illustrate.State(5)
-            self.assertTrue(illustrate.generate("p", Path(td) / "x.jpg", state))
-            self.assertFalse(state.stopped)
-            self.assertTrue(any("acc2" in u for u in seen))
-
-
-class CloudflareFourAccountsTests(unittest.TestCase):
-    def test_walks_through_four_accounts(self):
-        from src import illustrate
-        import base64, io
-        from PIL import Image, ImageDraw
-        im = Image.new("RGB", (640, 640), (30, 60, 90))
-        ImageDraw.Draw(im).ellipse((100, 100, 500, 500), fill=(200, 120, 40))
-        buf = io.BytesIO(); im.save(buf, "JPEG")
-        ok_body = {"result": {"image": base64.b64encode(buf.getvalue()).decode()}}
-
-        class R:
-            def __init__(self, code, body=None):
-                self.status_code, self._b = code, body or {}
-            def json(self): return self._b
-        seen = []
-
-        def fake_post(url, **kw):
-            seen.append(url)
-            return R(200, ok_body) if "acc4" in url else R(429)
-        env = {}
-        for n, suffix in enumerate(("", "_2", "_3", "_4"), 1):
-            env[f"CLOUDFLARE_ACCOUNT_ID{suffix}"] = f"acc{n}"
-            env[f"CLOUDFLARE_API_TOKEN{suffix}"] = f"t{n}"
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, env), \
-                patch.object(illustrate.requests, "post", side_effect=fake_post), \
-                patch.object(illustrate.time, "sleep"):
-            self.assertEqual(len(illustrate.credentials()), 4)
-            state = illustrate.State(9)
-            self.assertTrue(illustrate.generate("p", Path(td) / "x.jpg", state))
-            self.assertFalse(state.stopped)
-            self.assertTrue(any("acc4" in u for u in seen))
+            dest = Path(td) / "x.jpg"
+            self.assertTrue(illustrate.generate("p", dest, state))
+        call.assert_called_once_with("p", dest, state, "t1", "acc1")
+        keyless.assert_called_once()
+        self.assertTrue(state.cloudflare_spent)
 
 
 class DarkClipTests(unittest.TestCase):

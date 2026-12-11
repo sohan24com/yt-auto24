@@ -82,14 +82,10 @@ def build_prompt(draw, setting="", beat=""):
 
 
 def credentials():
-    """Cloudflare (account, token) pairs from the environment; _2, _3 and _4 are spare quotas."""
-    pairs = []
-    for suffix in ("", "_2", "_3", "_4"):
-        account = os.environ.get(f"CLOUDFLARE_ACCOUNT_ID{suffix}", "").strip()
-        token = os.environ.get(f"CLOUDFLARE_API_TOKEN{suffix}", "").strip()
-        if account and token:
-            pairs.append((account, token))
-    return pairs
+    """Return only the primary Cloudflare account; never rotate accounts after quota exhaustion."""
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    return [(account, token)] if account and token else []
 
 
 def _call(prompt, dest, state, token, account):
@@ -131,7 +127,7 @@ def _stop_if_spent(state):
 
 
 def generate(prompt, dest, state, token=None, account=None):
-    """Write one illustration to ``dest``. True on success; sets state.stopped when every account is spent."""
+    """Write one illustration to ``dest``. True on success; stops after the primary account and keyless fallback are unavailable."""
     if token is not None or account is not None:
         creds = [((account or "").strip(), (token or "").strip())]
     else:
@@ -141,19 +137,13 @@ def generate(prompt, dest, state, token=None, account=None):
         return False
     if not creds or getattr(state, "cloudflare_spent", False):
         return _keyless(prompt, dest, state) or _stop_if_spent(state)
-    while True:
-        index = min(getattr(state, "account", 0), len(creds) - 1)
-        account_id, api_token = creds[index]
-        result = _call(prompt, dest, state, api_token, account_id)
-        if result != "quota":
-            return bool(result)
-        if index + 1 < len(creds):
-            state.account = index + 1       # switch to the spare account and retry this shot
-            print(f"illustrations: switching to Cloudflare account {index + 2} of {len(creds)}")
-            continue
+    account_id, api_token = creds[0]
+    result = _call(prompt, dest, state, api_token, account_id)
+    if result == "quota":
         state.cloudflare_spent = True
-        print("illustrations: every Cloudflare account is out of allocation; trying the keyless source")
+        print("illustrations: primary Cloudflare account is unavailable or out of allocation; trying the keyless source")
         return _keyless(prompt, dest, state) or _stop_if_spent(state)
+    return bool(result)
 
 
 def make_asset(draw, beat, setting, wd, state):
