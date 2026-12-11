@@ -130,10 +130,10 @@ class GeminiModelSelectionTests(unittest.TestCase):
             Response(200, {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]}),
         ]
         with patch.object(common, "env", side_effect=lambda name, required=False:
-                          "test-key" if name == "GEMINI_API_KEY" else ""), \\
-             patch.object(common, "_model_list", return_value=["model-404", "model-busy", "model-ok"]), \\
-             patch.object(common.requests, "post", side_effect=responses), \\
-             patch.object(common.random, "uniform", return_value=3.0), \\
+                          "test-key" if name == "GEMINI_API_KEY" else ""), \
+             patch.object(common, "_model_list", return_value=["model-404", "model-busy", "model-ok"]), \
+             patch.object(common.requests, "post", side_effect=responses), \
+             patch.object(common.random, "uniform", return_value=3.0), \
              patch.object(common.time, "sleep"):
             result = common._gemini("prompt")
 
@@ -159,8 +159,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
     def test_limit_zero_429_stops_gemini_for_the_run(self):
         keys = self._keys(2)
         quota = self._generation_response(429, "limit: 0")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-zero", "model-ok"]), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-zero", "model-ok"]), \
              patch.object(common.requests, "post", return_value=quota) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("prompt")
@@ -179,8 +179,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
                 "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
             }),
         ]
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-404", "model-after-404"]), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-404", "model-after-404"]), \
              patch.object(common.requests, "post", side_effect=responses) as post:
             self.assertEqual({"ok": True}, common._gemini("prompt"))
         self.assertEqual(2, post.call_count)
@@ -189,8 +189,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
     def test_429_stops_gemini_without_trying_another_key(self):
         keys = self._keys(2)
         per_day = self._generation_response(429, "quota per day")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-day"]), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-day"]), \
              patch.object(common.requests, "post", return_value=per_day) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("first")
@@ -211,8 +211,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
                 {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "2s"}
             ]}
         })
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-minute"]), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-minute"]), \
              patch.object(common.requests, "post", return_value=minute) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("minute")
@@ -222,8 +222,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
     def test_first_429_stops_gemini_key_rotation_and_503_retries_twice(self):
         keys = self._keys(5)
         quota = self._generation_response(429, "quota exceeded")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-quota", "model-after-quota"]), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-quota", "model-after-quota"]), \
              patch.object(common.requests, "post", return_value=quota) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("quota")
@@ -241,10 +241,10 @@ class GeminiModelSelectionTests(unittest.TestCase):
             "candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]
         })
         overload = self._generation_response(503, "busy")
-        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \\
-             patch.object(common, "_model_list", return_value=["model-busy", "model-ready"]), \\
-             patch.object(common.requests, "post", side_effect=[overload] * 3 + [success]) as post, \\
-             patch.object(common.random, "uniform", return_value=3.0), \\
+        with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
+             patch.object(common, "_model_list", return_value=["model-busy", "model-ready"]), \
+             patch.object(common.requests, "post", side_effect=[overload] * 3 + [success]) as post, \
+             patch.object(common.random, "uniform", return_value=3.0), \
              patch.object(common.time, "sleep") as sleep:
             self.assertEqual({"ok": True}, common._gemini("busy"))
         self.assertEqual(4, post.call_count)
