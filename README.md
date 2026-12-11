@@ -96,7 +96,8 @@ only after a real provider-grounded request succeeds and its returned URLs are v
   secrets and are never written to the checkpoint.
 - Exact byte-identical downloads from different stock providers are detected and not counted as new footage.
   The editor also applies a restrained emotion-aware color grade and reuses complete shot renders after an
-  interrupted run. Subtitle timings remain estimated from narration length; they are not forced-aligned.
+  interrupted run. Subtitle timing uses available Edge TTS boundaries or optional ASR timestamps; estimated timing
+  remains the fallback for voice engines without usable word-level data.
 - The editorial pass assigns each scene a story role, varies shot lengths from scene energy and narration density,
   constrains camera movement suggestions, preserves real movement in video footage, and limits synthetic movement
   to restrained treatment of stills. A final review fully decodes the master, measures integrated loudness/true peak,

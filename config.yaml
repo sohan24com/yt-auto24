@@ -4,7 +4,7 @@ channel:
 
 start_date: "2026-11-30"   # reporting anchor (UTC)
 days: 0                    # 0 = recurring schedule with no end date; positive value = bounded run
-videos_per_day: 3
+videos_per_day: 2
 
 # Equal exploration across broad factual subjects; analytics can tune performance over time.
 category_mix:
@@ -21,9 +21,8 @@ category_mix:
 
 # Which categories each daily slot draws from (slot = order of the day's runs, UTC day).
 slot_categories:
-  1: [ocean, wildlife, technology]                                   # 00:00 UTC = 06:00 Dhaka = 7 PM US Eastern
-  2: [space, natural_disasters]                                      # 15:00 UTC = 21:00 Dhaka = 10 AM US Eastern
-  3: [ancient_history, war, lost_places, unsolved_mysteries, business]  # 19:00 UTC = 01:00 Dhaka = 2 PM US Eastern
+  1: [ocean, wildlife, technology, ancient_history, war]              # 00:00 UTC = 06:00 Dhaka
+  2: [space, natural_disasters, lost_places, unsolved_mysteries, business] # 15:00 UTC = 21:00 Dhaka
 
 gemini_model: "gemini-2.5-flash"
 gemini_fallbacks: ["gemini-2.5-flash-lite", "gemini-2.0-flash"] # discovered Gemini Flash text models

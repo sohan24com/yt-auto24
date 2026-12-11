@@ -3,7 +3,6 @@ on:
   schedule:
     - cron: "0 0 * * *"     # slot 1: 06:00 Dhaka / 7 PM US Eastern (UTC)
     - cron: "0 15 * * *"    # slot 2: 21:00 Dhaka / 10 AM US Eastern (UTC)
-    - cron: "0 19 * * *"    # slot 3: 01:00 Dhaka / 2 PM US Eastern (UTC)
   workflow_dispatch:
     inputs:
       force:
