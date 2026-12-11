@@ -12,7 +12,7 @@
 | F — Color | আংশিক | আবেগভিত্তিক FFmpeg contrast/saturation/tint/vignette preset | shot matching, scopes, LUT pipeline, color-space/HDR management নেই |
 | G — Audio post | বাস্তবায়িত অংশ | scene-aware score/SFX, অনুমোদিত local/Openverse asset, গুরুত্বপূর্ণ বক্তব্যে music কমানো, voice ducking, EQ/compression/limiting, loudness/peak/silence/RMS review | perceptual intelligibility model বা acoustic noise classification নেই; মানব শ্রবণ-পর্যালোচনা দরকার |
 | H — শিরোনাম ও typography | আংশিক | animated opening title, chapter ও source label | lower-third, location card, outro credits animation বা typography review নেই |
-| I — Caption/accessibility | আংশিক | phrase cue, দুই-লাইন wrapping, burned caption এবং উপস্থিতি যাচাই | ASR forced alignment, speaker label, translated subtitle track নেই |
+| I — Caption/accessibility | আংশিক | Edge TTS word-boundary timing, Unicode-aware matching, optional CPU faster-whisper word timestamps, phrase cue, two-line wrapping and translated subtitle tracks | faster-whisper supplies ASR-derived word timestamps, not phoneme-level forced alignment; no speaker diarization |
 | J — Motion graphics | আংশিক | animated hook text ও তৈরি chronology card | পুনর্ব্যবহারযোগ্য keyframe/easing, animated chart বা tracked callout নেই |
 | K — VFX/compositing | অনুপস্থিত | masking, tracking, keying, cleanup বা layer compositor নেই | আলাদা compositor এবং shot-aware review দরকার |
 | L — Map/geography | নকশাগতভাবে সীমিত | যাচাইহীন map তৈরি হয় না; checked narration-এর সাল থেকে timeline হতে পারে | verified coordinate ও offline map dataset নেই |
@@ -50,3 +50,8 @@
 
 Automated checks validate files, timing metadata, source records, and audio measurements. They cannot establish that every image's cultural or historical interpretation is correct, fully align captions to phonemes, or replace editorial review. A human should review early uploads and every AI reconstruction label. The current Windows workspace has no FFmpeg/FFprobe executable, so a full-length sample render could not be produced here; FFmpeg-dependent tests are explicitly skipped. The GitHub quality job has FFmpeg installed and will exercise its enabled media tests.
 
+
+
+## Optional local ASR word timing
+
+Set the GitHub repository variable `YT_AUTO24_WHISPER_ALIGNMENT=1` to install the optional `requirements-alignment.txt` dependency and enable CPU `faster-whisper` word timestamps when Edge TTS boundary events are missing or cannot be matched. The default model is `tiny`; set `YT_AUTO24_WHISPER_MODEL` to another supported faster-whisper model only if runner time and memory allow it. `YT_AUTO24_WHISPER_LANGUAGE` can pin a language code; otherwise Whisper detects it. The first enabled run downloads model files, so expect extra time and cache use. This is ASR-derived word timing, not phoneme-level forced alignment, and captions must still pass the normal media review.
