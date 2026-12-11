@@ -66,7 +66,7 @@ reported as verified. Search-linked verification is now required by default. If 
   "inauthentic content" policy. Unique scripts, real analysis and sources help; they do not guarantee anything.
 - **Nobody can guarantee #1.** What the system does is the proven loop: strong hook, retention pacing,
   title/thumbnail testing, learning from analytics. Expect the first 2-4 weeks to have low views.
-- **Quotas**: 2 videos + 2 Shorts = ~6,400 of 10,000 daily API units.
+- **Quotas (critical)**: 3 long videos + 3 Shorts require about 9,600 units for the six `videos.insert` uploads alone under the standard 10,000-unit daily quota. Thumbnails, playlist operations, comments, localization and caption uploads need additional units, so the full feature set can exceed the default quota. Request a free YouTube API quota extension before relying on all 6 daily uploads; otherwise the pipeline must prioritize the 3 long documentaries and defer optional Shorts/metadata operations when quota is insufficient.
 - **Fact-check** uses Gemini with Google Search grounding. It reduces errors, it does not eliminate them.
   Publication is held if source-linked evidence is unavailable; review generated claims and references before relying on them.
 - **edge-tts** calls Microsoft's online voices; if they ever block GitHub IPs, swap `voice.py` for another TTS.
