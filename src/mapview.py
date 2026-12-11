@@ -136,6 +136,9 @@ def compass(a, b):
     return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][int((brg + 22.5) // 45) % 8]
 
 
+LAST_ROUTE = None
+
+
 def render_route(a, b, path):
     """Map with two pins, an arrow from a to b, the distance and the direction. Returns the path."""
     w, h = SIZE
@@ -153,6 +156,8 @@ def render_route(a, b, path):
     ang = math.atan2(y2 - y1, x2 - x1)
     gap = 14
     sx, sy, ex, ey = x1 + gap * math.cos(ang), y1 + gap * math.sin(ang), x2 - gap * math.cos(ang), y2 - gap * math.sin(ang)
+    global LAST_ROUTE
+    LAST_ROUTE = (round(sx), round(sy), round(ex), round(ey))          # pixel ends of the arrow, for the moving vehicle icon
     d.line([(sx, sy), (ex, ey)], fill=(0, 0, 0, 255), width=9)
     d.line([(sx, sy), (ex, ey)], fill=(255, 214, 0, 255), width=5)
     head = 24
@@ -219,6 +224,15 @@ def attach(scenes, wd, limit=6):
                 if a and b and (a["lat"], a["lon"]) != (b["lat"], b["lon"]):
                     ex["map_png"] = str(render_route(a, b, Path(wd) / f"map_{i:02d}.png"))
                     ex["route_info"] = {"km": round(distance_km(a, b)), "direction": compass(a, b)}
+                    try:                      # a ship / plane icon will travel along the arrow while the map is shown
+                        from .icons import vehicle_for, icon_image
+                        kind = vehicle_for(scene.get("narration", ""))
+                        if kind and LAST_ROUTE:
+                            icon_path = Path(wd) / f"ricon_{i:02d}.png"
+                            icon_image(kind, 56).save(icon_path)
+                            ex["route_anim"] = {"png": str(icon_path), "from": LAST_ROUTE[:2], "to": LAST_ROUTE[2:], "kind": kind}
+                    except Exception:
+                        pass
                     made += 1
                     last = None
                     continue
