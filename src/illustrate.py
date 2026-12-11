@@ -127,7 +127,7 @@ def _stop_if_spent(state):
 
 
 def generate(prompt, dest, state, token=None, account=None):
-    """Write one illustration to ``dest``. True on success; sets state.stopped when every account is spent."""
+    """Write one illustration to ``dest``. True on success; stops after the primary account and keyless fallback are unavailable."""
     if token is not None or account is not None:
         creds = [((account or "").strip(), (token or "").strip())]
     else:
