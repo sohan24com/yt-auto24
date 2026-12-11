@@ -577,6 +577,39 @@ def panel_windows(scenes, durs):
     return out
 
 
+CHIP_X, CHIP_Y, CHIP_SECONDS = 84, 676, 4.2
+
+
+def chip_windows(scenes, durs):
+    """[(png, start, end, x, y)] for the icon chips: each pops in when its keyword is spoken, one at a time, never
+    over a takeaways scene, never before the hook title has gone."""
+    from .explain import _key
+    out, t0, free = [], 0.0, 0.0
+    for i, (sc, d) in enumerate(zip(scenes, durs)):
+        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
+        board = ex.get("board") if isinstance(ex.get("board"), dict) else {}
+        if ex.get("takeaways") or not ex.get("chips") or ex.get("math") or len(board.get("lines") or []) >= 5:
+            t0 += d
+            continue
+        cues = caption_schedule(sc.get("narration", ""), d, t0)
+        for item in ex["chips"]:
+            if not Path(str(item["png"])).is_file():
+                continue
+            start = t0 + (5.6 if i == 0 else 0.8)
+            if item.get("cue"):
+                want = f" {_key(item['cue'])} "
+                hit = next((c for c in cues if want in f" {_key(c[0])} "), None)
+                if hit:
+                    start = max(start, hit[1] - 0.15)
+            start = max(start, free)
+            end = min(start + CHIP_SECONDS, t0 + d - 0.3)
+            if end - start >= 2.2:
+                out.append((str(item["png"]), start, end, CHIP_X, CHIP_Y))
+                free = end + 0.5
+        t0 += d
+    return out
+
+
 def evidence_windows(scenes, durs):
     """[(png, start, end, x, y)] for the evidence frames, scheduled together with map and case file."""
     case_rows = next((sc["explain"]["casefile"] for sc in scenes
@@ -1260,7 +1293,13 @@ def overlay_graph(windows, glass=True, first_input=2):
         inputs += ["-loop", "1", "-i", png]
         fade = f"fade=t=in:st={a:.2f}:d=0.3:alpha=1,fade=t=out:st={b - 0.3:.2f}:d=0.3:alpha=1"
         enable = f"enable='between(t,{a:.2f},{b:.2f})'"
-        if glass and Path(png).name.startswith("panel_"):
+        if Path(png).name.startswith("chip_"):
+            # pops in from above with a damped bounce, holds, fades out; sits on a soft blur of the footage when glass
+            dt = f"(t-{a:.2f})"
+            y = f"'{oy}-150*exp(-6*{dt})*abs(cos(10*{dt}))'"
+            parts += [f"[{i}:v]format=rgba,{fade}[m{k}]",
+                      f"[{last}][m{k}]overlay=x={ox}:y={y}:{enable}[v{k}]"]
+        elif glass and Path(png).name.startswith("panel_"):
             w, h = _Image.open(png).size
             later_stage = bool(re.search(r"_[1-9]\.png$", Path(png).name))      # stage 2+ replaces stage 1 in place
             x = str(ox) if later_stage else f"'{ox}+{SLIDE_PIXELS}*max(0,1-(t-{a:.2f})/{SLIDE_SECONDS})'"
@@ -1347,7 +1386,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     resource_note("before final render", wd)
     if (cfg().get("video") or {}).get("burn_subtitles", True):
         maps = (map_windows(scenes, durs)[:6] + evidence_windows(scenes, durs)[:2] + panel_windows(scenes, durs)[:12]
-                + flow_windows(scenes, durs))[:20]
+                + flow_windows(scenes, durs) + chip_windows(scenes, durs)[:14])[:34]
         try:                                   # captions with word highlight + all explainers, burned into the picture
             if maps:
                 failure = None

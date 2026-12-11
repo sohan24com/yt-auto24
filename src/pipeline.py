@@ -2,7 +2,7 @@
 -> quality gate -> thumbnails -> Drive -> YouTube -> Short -> memory."""
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, tempfile, traceback
 from pathlib import Path
-from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
+from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, icons as ICONS, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
 from . import quality, story as STORY
@@ -623,6 +623,7 @@ def build_once(wd, validation_feedback=None):
         EX.limit_heavy(scenes)
         PANELS.attach(scenes, wd)
         EVID.attach(scenes, assets, wd)
+        ICONS.attach(scenes, wd)
         if (cfg().get("before_after") or {}).get("enabled", True):
             SPLIT.apply(scenes, assets, wd)
         marks = cfg().get("focus") or {}
