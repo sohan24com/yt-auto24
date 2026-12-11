@@ -661,6 +661,7 @@ def build_once(wd, validation_feedback=None):
         PANELS.attach(scenes, wd)
         EVID.attach(scenes, assets, wd)
         ICONS.attach(scenes, wd)
+        ICONS.attach(scenes, wd)
         if (cfg().get("before_after") or {}).get("enabled", True):
             SPLIT.apply(scenes, assets, wd)
         marks = cfg().get("focus") or {}
