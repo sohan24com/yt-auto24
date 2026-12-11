@@ -80,6 +80,15 @@ def validate_video(path, expected_duration=None, portrait=False, min_bytes=1 << 
     size = (1080, 1920) if portrait else (1920, 1080)
     if (width, height) != size:
         issues.append(f"wrong resolution: {width}x{height}")
+    video_codec = str(video.get("codec_name") or "").lower()
+    pixel_format = str(video.get("pix_fmt") or "").lower()
+    audio_codec = str(audio.get("codec_name") or "").lower()
+    if video_codec and video_codec != "h264":
+        issues.append(f"wrong video codec: {video_codec} (required h264)")
+    if pixel_format and pixel_format != "yuv420p":
+        issues.append(f"wrong pixel format: {pixel_format} (required yuv420p)")
+    if audio_codec and audio_codec != "aac":
+        issues.append(f"wrong audio codec: {audio_codec} (required aac)")
     if expected_fps is not None and abs(fps - expected_fps) > 0.05:
         issues.append(f"wrong frame rate: {fps:g} fps")
     if expected_duration is not None and abs(duration - expected_duration) > 1.5:
