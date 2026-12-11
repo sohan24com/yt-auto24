@@ -2032,3 +2032,95 @@ class RenderPriorityTests(unittest.TestCase):
         with mock.patch.object(edit.subprocess, "run", fake):
             edit.run(["ffmpeg", "-version"])
         self.assertEqual(seen["cmd"][:3], ["nice", "-n", "15"])
+
+
+class MotionChipTests(unittest.TestCase):
+    NARR = ("The ship left port in April 1912 with 2,224 people. Four days later it struck an iceberg. "
+            "A fire broke out and water flooded the lower decks.")
+
+    def _scenes(self, tmp):
+        from src import icons
+        scenes = [{"title": "A", "narration": "Opening words here.", "explain": {}},
+                  {"title": "B", "narration": self.NARR, "explain": {}}]
+        icons.attach(scenes, tmp)
+        return scenes
+
+    def test_labels_come_from_the_narration(self):
+        import tempfile
+        from src import icons
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = self._scenes(tmp)
+            self.assertTrue(scenes[1]["explain"]["chips"])
+            self.assertLessEqual(len(scenes[1]["explain"]["chips"]), icons.MAX_PER_SCENE)
+            self.assertEqual(scenes[0]["explain"].get("chips") or [], [])        # no keyword -> no chip
+        self.assertEqual(icons._label("The ship sailed north.", "ship"), "ship sailed")
+        self.assertEqual(icons._label("A ship and more", "ship"), "ship")
+
+    def test_all_icons_render(self):
+        from src import icons
+        for name in icons.NAMES:
+            self.assertIsNotNone(icons.icon_image(name).getbbox(), name)
+
+    def test_windows_are_one_at_a_time_and_skip_takeaways(self):
+        import tempfile
+        from src import edit
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = self._scenes(tmp)
+            wins = edit.chip_windows(scenes, [8.0, 20.0])
+            self.assertTrue(wins)
+            for (_, a1, b1, *_), (_, a2, b2, *_) in zip(wins, wins[1:]):
+                self.assertGreaterEqual(a2, b1)
+            scenes[1]["explain"]["takeaways"] = ["a", "b", "c"]
+            self.assertEqual(edit.chip_windows(scenes, [8.0, 20.0]), [])
+
+    def test_real_ffmpeg_bounce_render(self):
+        import shutil, subprocess, tempfile
+        from src import edit
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = self._scenes(tmp)
+            wins = edit.chip_windows(scenes, [8.0, 20.0])
+            edit.make_ass(scenes, [8.0, 20.0], f"{tmp}/subs.ass")
+            graph, inputs = edit.overlay_graph(wins, True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=28", *inputs,
+                                "-filter_complex", graph, "-map", "[vout]", "-t", "28", "-pix_fmt", "yuv420p", str(out)],
+                               cwd=tmp, capture_output=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            self.assertGreater(out.stat().st_size, 5000)
+
+
+class RouteAnimationTests(unittest.TestCase):
+    def test_vehicle_icon_travels_along_route_in_real_render(self):
+        import shutil, subprocess, tempfile
+        from src import edit, mapview, icons
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        a = {"name": "Southampton", "lat": 50.9, "lon": -1.4, "kind": "city", "country": "United Kingdom"}
+        b = {"name": "New York", "lat": 40.7, "lon": -74.0, "kind": "city", "country": "United States"}
+        self.assertIsNone(icons.vehicle_for("The company built a factory."))
+        self.assertEqual(icons.vehicle_for("The Titanic sailed west."), "ship")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = mapview.render_route(a, b, Path(tmp) / "map_01.png")
+            sx, sy, ex, ey = mapview.LAST_ROUTE
+            self.assertGreater(abs(ex - sx) + abs(ey - sy), 100)
+            ipath = Path(tmp) / "ricon_01.png"
+            icons.icon_image("ship", 56).save(ipath)
+            scenes = [{"narration": "x", "explain": {}},
+                      {"narration": "The ship sailed.", "explain": {"map_png": str(png), "route_anim": {"png": str(ipath), "from": [sx, sy], "to": [ex, ey]}}}]
+            maps = [(str(png), 8.0, 15.0, 1240, 150)]
+            wins = edit.route_windows(scenes, [8.0, 8.0], maps)
+            self.assertEqual(len(wins), 1)
+            graph, inputs = edit.overlay_graph(maps + wins, True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=16", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "16",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            for t in (8.8, 13.5):
+                subprocess.run(["ffmpeg", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1", f"{tmp}/f{t}.png"], capture_output=True)
+            from PIL import Image
+            f1, f2 = Image.open(f"{tmp}/f8.8.png").convert("RGB"), Image.open(f"{tmp}/f13.5.png").convert("RGB")
+            Image.open(f"{tmp}/f13.5.png").save("/tmp/route_late.png")
+            self.assertNotEqual(f1.crop((1240, 150, 1800, 490)).tobytes(), f2.crop((1240, 150, 1800, 490)).tobytes())
