@@ -621,39 +621,6 @@ def chip_windows(scenes, durs):
     return out
 
 
-CHIP_X, CHIP_Y, CHIP_SECONDS = 84, 676, 4.2
-
-
-def chip_windows(scenes, durs):
-    """[(png, start, end, x, y)] for the icon chips: each pops in when its keyword is spoken, one at a time, never
-    over a takeaways scene, never before the hook title has gone."""
-    from .explain import _key
-    out, t0, free = [], 0.0, 0.0
-    for i, (sc, d) in enumerate(zip(scenes, durs)):
-        ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
-        board = ex.get("board") if isinstance(ex.get("board"), dict) else {}
-        if ex.get("takeaways") or not ex.get("chips") or ex.get("math") or len(board.get("lines") or []) >= 5:
-            t0 += d
-            continue
-        cues = caption_schedule(sc.get("narration", ""), d, t0)
-        for item in ex["chips"]:
-            if not Path(str(item["png"])).is_file():
-                continue
-            start = t0 + (5.6 if i == 0 else 0.8)
-            if item.get("cue"):
-                want = f" {_key(item['cue'])} "
-                hit = next((c for c in cues if want in f" {_key(c[0])} "), None)
-                if hit:
-                    start = max(start, hit[1] - 0.15)
-            start = max(start, free)
-            end = min(start + CHIP_SECONDS, t0 + d - 0.3)
-            if end - start >= 2.2:
-                out.append((str(item["png"]), start, end, CHIP_X, CHIP_Y))
-                free = end + 0.5
-        t0 += d
-    return out
-
-
 def evidence_windows(scenes, durs):
     """[(png, start, end, x, y)] for the evidence frames, scheduled together with map and case file."""
     case_rows = next((sc["explain"]["casefile"] for sc in scenes
@@ -1305,20 +1272,6 @@ def map_windows(scenes, durs):
             if end - start >= 2.5:
                 out.append((str(png), start, end, 1240, 150))
         t0 += d
-    return out
-
-
-def route_windows(scenes, durs, maps):
-    """[(png, start, end, (x0, x1), (y0, y1))]: the vehicle icon glides along the route arrow of each route map,
-    starting half a second after the map appears and arriving before it goes."""
-    out = []
-    for png, a, b, mx, my in maps:
-        for i, sc in enumerate(scenes):
-            ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
-            anim = ex.get("route_anim")
-            if anim and ex.get("map_png") == png and Path(str(anim["png"])).is_file():
-                (x0, y0), (x1, y1) = anim["from"], anim["to"]
-                out.append((str(anim["png"]), a + 0.5, b, (mx + x0 - 28, mx + x1 - 28), (my + y0 - 28, my + y1 - 28)))
     return out
 
 
