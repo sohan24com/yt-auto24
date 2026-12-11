@@ -5,6 +5,8 @@ mood-aware edit -> quality gate -> distinct thumbnails -> Google Drive -> YouTub
 analytics loop. The pipeline uses open-source FFmpeg/Pillow plus existing free APIs; it keeps safe fallbacks and never
 uploads media that fails the media probes.
 
+সম্পূর্ণ A–Z Master Documentary Studio লক্ষ্য, hard publishing gates, provider policy ও test acceptance: [`docs/MASTER_DOCUMENTARY_STUDIO_AZ_BN.md`](docs/MASTER_DOCUMENTARY_STUDIO_AZ_BN.md)।
+
 বাংলা thumbnail engine architecture, scoring limits এবং QC details: [`docs/THUMBNAIL_INTELLIGENCE_BN.md`](docs/THUMBNAIL_INTELLIGENCE_BN.md)।
 
 Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](docs/SECRET_USAGE_BN.md)।
