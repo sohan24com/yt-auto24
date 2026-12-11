@@ -332,7 +332,9 @@ GEMINI_KEY_SLOTS = 7     # GEMINI_API_KEY, _2 ... _7; unset slots are skipped
 
 def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9,
            tries=None, request_timeout=90, total_timeout=300, max_output_tokens=32000):
-    global _GEMINI_KEY_COUNT_LOGGED, _GEMINI_TOTAL_CALLS
+    global _GEMINI_KEY_COUNT_LOGGED, _GEMINI_TOTAL_CALLS, _GEMINI_PAUSED_REASON
+    if _GEMINI_PAUSED_REASON:
+        raise GeminiUnavailableError(f"Gemini paused for this run: {_GEMINI_PAUSED_REASON}")
     body = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"maxOutputTokens": max(128, min(32000, int(max_output_tokens)))},
@@ -367,6 +369,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
     last = "no usable response"
     status_counts = {}
     permission_denied = False
+    stop_provider = False
     for model in models:
         if model in _GEMINI_DISABLED_MODELS:
             continue
@@ -428,26 +431,13 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                         payload = _provider_payload(r)
                         message = _provider_error_message(
                             r, (secret for _, secret in keys), payload=payload)
-                        print(f"Gemini rate limited: key {key_index}/{GEMINI_KEY_SLOTS}, model {model}, "
-                              f"HTTP 429, provider error: {message}")
+                        print(f"Gemini quota/rate limit reached: model {model}, HTTP 429; "
+                              f"stopping Gemini for this run and using other providers. {message}")
                         retry_after_key_429.add(key_index)
-                        if _provider_zero_limit(payload, message):
-                            _GEMINI_DISABLED_MODELS.add(model)
-                            print(f"Gemini model skipped for this run: {model} (provider limit: 0)")
-                            stop_model = True
-                            break
-                        if "per day" in message.lower():
-                            _GEMINI_DISABLED_PAIRS.add(pair)
-                            print(f"Gemini key/model disabled for this run: key {key_index}/{GEMINI_KEY_SLOTS}, model {model} (per day quota)")
-                            break
-                        if "per minute" in message.lower():
-                            delay = _provider_retry_delay(payload, message)
-                            if delay is not None and delay > 0:
-                                wait = min(delay, max(0.0, deadline - time.monotonic()))
-                                print(f"Gemini per-minute retry delay: {wait:.1f}s, then next key")
-                                time.sleep(wait)
-                            else:
-                                print("Gemini per-minute retryDelay unavailable; moving to next key")
+                        _GEMINI_DISABLED_MODELS.add(model)
+                        _GEMINI_PAUSED_REASON = "HTTP 429 quota/rate limit; use another configured provider"
+                        stop_model = True
+                        stop_provider = True
                         break
 
                     print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/{GEMINI_KEY_SLOTS}, model {model}")
@@ -486,7 +476,7 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
 
             if stop_model:
                 break
-        if permission_denied:
+        if permission_denied or stop_provider:
             break
         if key_slots and key_slots <= retry_after_key_429:
             _GEMINI_DISABLED_MODELS.add(model)
