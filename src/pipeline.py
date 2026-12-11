@@ -297,7 +297,11 @@ def build_once(wd, validation_feedback=None):
     state = _load_state(wd)
     F.reset()
     require_evidence = bool(cfg().get("publishing", {}).get("require_search_linked_fact_check", False))
-    topic = state.get("topic") or T.choose_topic()
+    # A manual topic is optional; an empty input preserves the curated automatic topic queue.
+    requested_topic = os.environ.get("DOCUMENTARY_TOPIC", "").strip()
+    if len(requested_topic) > 240:
+        raise ValueError("DOCUMENTARY_TOPIC must be 240 characters or fewer")
+    topic = state.get("topic") or (requested_topic if requested_topic else T.choose_topic())
     state["topic"] = topic
     _save_state(wd, state)
     print("TOPIC:", topic)
