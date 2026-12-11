@@ -6,7 +6,7 @@
 |---|---|---|
 | `GEMINI_API_KEY`–`GEMINI_API_KEY_5` | Gemini text/JSON ও grounded research; `video.gemini_tts` চালু থাকলে Gemini voice | `src/common.py`, `src/voice.py`; `generate.yml`, `analytics.yml` |
 | `GROQ_API_KEY`, `GROQ_API_KEY_2` | Gemini ব্যর্থ বা quota শেষ হলে text/JSON এবং সমর্থিত grounded search fallback | `src/common.py`; `generate.yml`, `analytics.yml` |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Groq-এর পর বিদ্যমান Cloudflare Workers AI fallback | `src/common.py`; এই পরিবর্তনে `generate.yml` ও `analytics.yml`-এ wiring করা হয়েছে |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` এবং ঐচ্ছিক `_2`, `_3`, `_4` জোড়া | Groq-এর পর Cloudflare Workers AI fallback; একটি account unavailable/rate-limited হলে পরের সম্পূর্ণ account pair চেষ্টা | `src/common.py`; `generate.yml`, `analytics.yml` |
 | `OPENROUTER_API_KEY` | শেষ text fallback; code `openrouter/free` router-ই চায় | `src/common.py`; `generate.yml`, `analytics.yml` |
 | `PIXABAY_API_KEY` | Pixabay ভিডিও ও ছবির search | `src/footage.py`; `generate.yml` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | OAuth refresh করে Google API client তৈরি | `src/google_auth.py`; `generate.yml`, `analytics.yml`, `cleanup.yml` |
