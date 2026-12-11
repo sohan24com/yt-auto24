@@ -2,7 +2,7 @@
 import re
 
 
-MOVEMENTS = ("push_in", "pull_out", "drift_left", "drift_right", "hold")
+MOVEMENTS = ("push_in", "pull_out", "drift_left", "drift_right", "drift_up", "drift_down", "hold")
 FRAMINGS = ("wide", "medium", "detail", "graphic", "archival")
 
 
@@ -118,7 +118,7 @@ def shot_decision(scene, beat, ai_brief=None, shot_index=0, previous_move=None):
         elif any(k in emotion for k in ("somber", "reflect", "calm", "hushed")):
             requested = "hold" if shot_index % 2 == 0 else "drift_left"
         else:
-            requested = ("drift_left", "push_in", "drift_right", "pull_out")[shot_index % 4]
+            requested = ("drift_left", "push_in", "drift_right", "pull_out", "drift_up", "drift_down")[shot_index % 6]
     if requested == previous_move and requested != "hold":
         requested = MOVEMENTS[(MOVEMENTS.index(requested) + 1) % (len(MOVEMENTS) - 1)]
     transition = str(brief.get("transition", "cut")).lower()
