@@ -24,7 +24,7 @@ The default workflow keeps dependencies light and uses Edge TTS word-boundary ev
    Add keys from separate Google Cloud projects if you need separate project quotas; multiple keys in one
    project generally share that project's quota.
 3. **Optional text fallbacks**: add `GROQ_API_KEY` and `GROQ_API_KEY_2` for Groq,
-   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for Cloudflare Workers AI, and
+   `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` plus optional matched `_2`, `_3`, `_4` pairs for Cloudflare Workers AI, and
    `OPENROUTER_API_KEY` for OpenRouter. Ordinary text/JSON generation tries Gemini, Groq, Cloudflare,
    then OpenRouter's `openrouter/free` router only; it never selects a paid OpenRouter model. The free
    router is rate limited (currently 50 requests/day); provider availability can still vary. Google Search
