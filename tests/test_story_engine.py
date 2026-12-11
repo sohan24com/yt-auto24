@@ -318,6 +318,28 @@ class StoryBlueprintTests(unittest.TestCase):
             self.assertIn(",Reveal,", text)
             self.assertIn("150,400", text)
 
+    def test_vertical_pan_uses_a_real_y_axis_zoompan(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            source = Path(td) / "source.png"
+            output = Path(td) / "vertical-pan.mp4"
+            Image.new("RGB", (640, 480), "navy").save(source)
+            with patch.object(edit, "run") as run:
+                edit.render_shot({"path": str(source), "kind": "image"}, 2.0, output, 1,
+                                 camera_movement="pan up")
+            args = run.call_args.args[0]
+            vf = args[args.index("-vf") + 1]
+            self.assertIn("zoompan", vf)
+            self.assertIn("y='(ih-ih/zoom)*(1-on/", vf)
+            self.assertIn("s=1920x1080", vf)
+
+    def test_director_accepts_vertical_camera_movements(self):
+        for movement in ("drift_up", "drift_down"):
+            decision = __import__("src.director", fromlist=["shot_decision"]).shot_decision(
+                {"role": "investigation", "emotion": "curious"}, "a mountain rises",
+                {"q": "mountain landscape", "movement": movement})
+            self.assertEqual(movement, decision["movement"])
+
     def test_story_camera_pan_renders_with_ffmpeg(self):
         import shutil
         from PIL import Image
