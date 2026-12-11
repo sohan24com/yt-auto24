@@ -238,6 +238,13 @@ class VideoQualityUpgradeTests(unittest.TestCase):
             common.notify("render failed")
         self.assertEqual(2, post.call_count)
 
+    def test_codec_and_pixel_format_failures_use_media_only_retry(self):
+        problems = [
+            "wrong video codec: av1 (required h264)",
+            "wrong pixel format: yuv444p (required yuv420p)",
+        ]
+        self.assertTrue(pipeline._is_render_media_feedback(problems))
+
     def test_unverified_footage_does_not_enter_render_only_retry_loop(self):
         self.assertFalse(pipeline._is_render_media_feedback(["footage relevance is unverified: asset-1"]))
 
