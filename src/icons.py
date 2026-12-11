@@ -224,3 +224,13 @@ def attach(scenes, wd):
             print(f"chips skipped in scene {i + 1} ({type(exc).__name__})")
     print(f"motion chips: {made}")
     return made
+
+
+def vehicle_for(text):
+    """'ship' / 'plane' when the narration says the thing travels that way, else None (no icon is invented)."""
+    t = str(text).lower()
+    if re.search(r"\b(ship|liner|vessel|boat|sail\w*|voyage|steamer)\b", t):
+        return "ship"
+    if re.search(r"\b(plane|aircraft|flight|flew|flying|airliner)\b", t):
+        return "plane"
+    return None

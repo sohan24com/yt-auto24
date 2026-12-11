@@ -2024,3 +2024,38 @@ class MotionChipTests(unittest.TestCase):
                                cwd=tmp, capture_output=True, timeout=240)
             self.assertEqual(r.returncode, 0, r.stderr[-500:])
             self.assertGreater(out.stat().st_size, 5000)
+
+
+class RouteAnimationTests(unittest.TestCase):
+    def test_vehicle_icon_travels_along_route_in_real_render(self):
+        import shutil, subprocess, tempfile
+        from src import edit, mapview, icons
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        a = {"name": "Southampton", "lat": 50.9, "lon": -1.4, "kind": "city", "country": "United Kingdom"}
+        b = {"name": "New York", "lat": 40.7, "lon": -74.0, "kind": "city", "country": "United States"}
+        self.assertIsNone(icons.vehicle_for("The company built a factory."))
+        self.assertEqual(icons.vehicle_for("The Titanic sailed west."), "ship")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = mapview.render_route(a, b, Path(tmp) / "map_01.png")
+            sx, sy, ex, ey = mapview.LAST_ROUTE
+            self.assertGreater(abs(ex - sx) + abs(ey - sy), 100)
+            ipath = Path(tmp) / "ricon_01.png"
+            icons.icon_image("ship", 56).save(ipath)
+            scenes = [{"narration": "x", "explain": {}},
+                      {"narration": "The ship sailed.", "explain": {"map_png": str(png), "route_anim": {"png": str(ipath), "from": [sx, sy], "to": [ex, ey]}}}]
+            maps = [(str(png), 8.0, 15.0, 1240, 150)]
+            wins = edit.route_windows(scenes, [8.0, 8.0], maps)
+            self.assertEqual(len(wins), 1)
+            graph, inputs = edit.overlay_graph(maps + wins, True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=10:d=16", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "16",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            for t in (8.8, 13.5):
+                subprocess.run(["ffmpeg", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1", f"{tmp}/f{t}.png"], capture_output=True)
+            from PIL import Image
+            f1, f2 = Image.open(f"{tmp}/f8.8.png").convert("RGB"), Image.open(f"{tmp}/f13.5.png").convert("RGB")
+            Image.open(f"{tmp}/f13.5.png").save("/tmp/route_late.png")
+            self.assertNotEqual(f1.crop((1240, 150, 1800, 490)).tobytes(), f2.crop((1240, 150, 1800, 490)).tobytes())
