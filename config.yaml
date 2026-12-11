@@ -74,6 +74,10 @@ publishing:
   require_license_manifest: true
 
 youtube:
+  # Two long videos + two Shorts use about 6,400 units for video inserts alone.
+  # Keep optional caption tracks, localization, playlists, comments, Short covers and tag cleanup off by default.
+  # Set to "extended" only when the channel has sufficient approved daily quota.
+  quota_mode: "minimal"
   privacy: "public"     # retain the repository's configured publication policy
   category_id: "27"     # Education
   synthetic_disclosure: true
