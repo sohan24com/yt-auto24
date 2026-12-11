@@ -1,22 +1,22 @@
 {
  "weights": {
-  "space": 0.098,
+  "space": 0.099,
   "ancient_history": 0.098,
   "ocean": 0.098,
-  "technology": 0.118,
+  "technology": 0.116,
   "wildlife": 0.098,
   "war": 0.098,
-  "lost_places": 0.098,
+  "lost_places": 0.101,
   "business": 0.098,
   "natural_disasters": 0.098,
   "unsolved_mysteries": 0.098
  },
  "lessons": [
-  "Focus topics on globally recognized phenomena with high inherent curiosity gaps, as seen with high-performing titles like Tabby's Star and the 80 Million Trees Tunguska event.",
-  "Draft titles that use direct, intriguing questions or clear stakes rather than overly poetic or vague statements, which severely hurt views (e.g., nitrogen or protein phrasing).",
-  "Hook viewers immediately by posing the central mystery within the first sentence instead of starting with dry context or abstract scene-setting.",
-  "Fix early pacing drop-offs by eliminating heavy exposition between 2% and 5% into the video, where the data shows consistent viewer abandonment.",
-  "Structure the second and third scenes to directly answer the tension raised in the hook to prevent the sharp retention drop observed near early scene markers.",
-  "Avoid niche historical or overly academic subjects with low search volume, prioritizing universally captivating mysteries over hyper-localized or technical ones."
+  "Focus topics on globally recognized historical or scientific anomalies like Tabby's Star or the Tunguska event, which consistently drive higher view counts.",
+  "Draft titles that use direct curiosity gaps and clear stakes, avoiding overly poetic or vague phrasing that fails to attract clicks.",
+  "Structure the hook to immediately address the core mystery within the first 5 seconds to prevent early viewer abandonment.",
+  "Fix early drop-offs happening consistently around the 2% to 5% mark (e.g., 'The First Anomaly' or 'The Silent Horizon') by tightening scene transitions and removing slow exposition.",
+  "Improve pacing in the opening chapters by cutting repetitive historical background and jumping straight into the conflict or puzzle.",
+  "Avoid hyper-niche or overly abstract scientific concepts that result in near-zero retention and prioritize universally compelling narratives."
  ]
 }

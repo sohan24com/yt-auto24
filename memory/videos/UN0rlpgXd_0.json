@@ -2381,6 +2381,12 @@
    "averageViewPercentage": 2.74,
    "averageViewDuration": 17,
    "public_views": 7
+  },
+  "7d": {
+   "views": 7,
+   "averageViewPercentage": 30.510000000000005,
+   "averageViewDuration": 199,
+   "public_views": 7
   }
  },
  "localized": [
@@ -2405,5 +2411,6 @@
  "active_thumbnail_drive_id": "1PoKi-ZY3gF_zcxaP5jESvfgNro_PJy7q",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "hero_right",
- "active_thumbnail_heuristic_score": 75
+ "active_thumbnail_heuristic_score": 75,
+ "drop": null
 }

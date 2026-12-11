@@ -2132,7 +2132,11 @@
  ],
  "fact_check_changes": [],
  "swapped": false,
- "snapshots": {},
+ "snapshots": {
+  "24h": {
+   "public_views": 2
+  }
+ },
  "localized": [
   "ar",
   "bn",
@@ -2147,6 +2151,6 @@
  ],
  "short_scene": "Centralia's Reality",
  "latest": {
-  "public_views": 1
+  "public_views": 2
  }
 }
