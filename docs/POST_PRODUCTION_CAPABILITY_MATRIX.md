@@ -12,7 +12,7 @@
 | F — Color | আংশিক | আবেগভিত্তিক FFmpeg contrast/saturation/tint/vignette preset | shot matching, scopes, LUT pipeline, color-space/HDR management নেই |
 | G — Audio post | বাস্তবায়িত অংশ | scene-aware score/SFX, অনুমোদিত local/Openverse asset, গুরুত্বপূর্ণ বক্তব্যে music কমানো, voice ducking, EQ/compression/limiting, loudness/peak/silence/RMS review | perceptual intelligibility model বা acoustic noise classification নেই; মানব শ্রবণ-পর্যালোচনা দরকার |
 | H — শিরোনাম ও typography | আংশিক | animated opening title, chapter ও source label | lower-third, location card, outro credits animation বা typography review নেই |
-| I — Caption/accessibility | আংশিক | phrase cue, দুই-লাইন wrapping, burned caption এবং উপস্থিতি যাচাই | ASR forced alignment, speaker label, translated subtitle track নেই |
+| I — Caption/accessibility | আংশিক | Edge TTS word-boundary timing, Unicode-aware token matching, phrase cue, দুই-লাইন wrapping, burned caption এবং উপস্থিতি যাচাই | Gemini TTS-সহ যেসব engine word boundary দেয় না, তাদের জন্য forced-alignment model এখনও যুক্ত নয়; speaker label ও translated subtitle track-ও নেই |
 | J — Motion graphics | আংশিক | animated hook text ও তৈরি chronology card | পুনর্ব্যবহারযোগ্য keyframe/easing, animated chart বা tracked callout নেই |
 | K — VFX/compositing | অনুপস্থিত | masking, tracking, keying, cleanup বা layer compositor নেই | আলাদা compositor এবং shot-aware review দরকার |
 | L — Map/geography | নকশাগতভাবে সীমিত | যাচাইহীন map তৈরি হয় না; checked narration-এর সাল থেকে timeline হতে পারে | verified coordinate ও offline map dataset নেই |
@@ -50,3 +50,13 @@
 
 Automated checks validate files, timing metadata, source records, and audio measurements. They cannot establish that every image's cultural or historical interpretation is correct, fully align captions to phonemes, or replace editorial review. A human should review early uploads and every AI reconstruction label. The current Windows workspace has no FFmpeg/FFprobe executable, so a full-length sample render could not be produced here; FFmpeg-dependent tests are explicitly skipped. The GitHub quality job has FFmpeg installed and will exercise its enabled media tests.
 
+
+
+## Word timing clarification
+
+Edge TTS supplies per-word boundary events; the pipeline now matches these against narration using Unicode-aware normalization, including Bengali and other non-Latin scripts. Invalid boundary rows are ignored. This improves matching when the selected TTS engine actually emits word boundaries; it is **not** a general forced-alignment engine and does not create exact timestamps for Gemini TTS audio. Missing/low-confidence timings continue to use the existing estimated fallback and must not be described as word-level forced alignment.
+
+
+## Character continuity boundary
+
+Shot-query planning can now carry a stable textual appearance description for recurring fictional characters into the generated-illustration prompt. This is a prompt-level continuity aid only: the current FLUX/Pollinations image routes do not receive a persistent reference image or identity embedding, so visual identity consistency is not guaranteed. Real named people must not be given invented facial descriptions; use verified, rights-cleared archival imagery or non-identifying illustrations instead.
