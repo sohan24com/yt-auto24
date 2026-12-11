@@ -2630,6 +2630,12 @@
  "snapshots": {
   "24h": {
    "public_views": 7
+  },
+  "72h": {
+   "views": 7,
+   "averageViewPercentage": 42.9,
+   "averageViewDuration": 302,
+   "public_views": 7
   }
  },
  "localized": [
@@ -2646,9 +2652,9 @@
  ],
  "short_scene": "The Setup",
  "latest": {
-  "views": 4,
-  "averageViewPercentage": 32.07,
-  "averageViewDuration": 226,
+  "views": 7,
+  "averageViewPercentage": 42.9,
+  "averageViewDuration": 302,
   "public_views": 7
  },
  "active_thumbnail_drive_id": "1LLf2WxzhNwdw_-Xhk2Ms793k2GsLnKEc",
