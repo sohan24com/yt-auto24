@@ -1,6 +1,6 @@
 # Universal Documentary Automation (GitHub Actions)
 
-2 documentaries/day (9-12 min, English) on a recurring schedule: topic -> script -> fact-check -> voice -> matched footage ->
+3 documentaries/day (9-12 min, English) on a recurring schedule: topic -> script -> fact-check -> voice -> matched footage ->
 mood-aware edit -> quality gate -> distinct thumbnails -> Google Drive -> YouTube (+ story-selected Short) ->
 analytics loop. The pipeline uses open-source FFmpeg/Pillow plus existing free APIs; it keeps safe fallbacks and never
 uploads media that fails the media probes.
@@ -52,11 +52,9 @@ Configured GitHub Secrets-এর source-code map: [`docs/SECRET_USAGE_BN.md`](do
    Then Actions tab -> **generate-video -> Run workflow**
    with force = 1 for a first test. Check the video before trusting the schedule.
 
-Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.yml` every 12 h,
+Schedule: `generate.yml` runs 00:00, 15:00 and 19:00 UTC (3 runs/day), `analytics.yml` every 12 h,
 `cleanup.yml` daily. A failed or incomplete grounded fact-check now holds publication; missing evidence is never
-reported as verified. Search-linked verification is currently optional because grounding availability has not
-been confirmed against the configured providers. Keep editorial review in place; re-enable the publication gate
-only after a real provider-grounded request succeeds and its returned URLs are validated.
+reported as verified. Search-linked verification is now required by default. If grounded evidence is unavailable or its source URLs cannot be validated, publication is held. Confirm that the configured Gemini grounding provider is available before enabling unattended production; never disable this gate merely to force an upload.
 
 ## Read this before expecting results
 
@@ -72,7 +70,7 @@ only after a real provider-grounded request succeeds and its returned URLs are v
 - **Fact-check** uses Gemini with Google Search grounding. It reduces errors, it does not eliminate them.
   Publication is held if source-linked evidence is unavailable; review generated claims and references before relying on them.
 - **edge-tts** calls Microsoft's online voices; if they ever block GitHub IPs, swap `voice.py` for another TTS.
-- Footage results are matched to each narration shot. Pexels/Pixabay are labeled illustrative; Wikimedia reference
+- Footage results are matched to each narration shot. Weak-quality footage is rejected by default. Pexels/Pixabay are labeled illustrative; Wikimedia reference
   images and Internet Archive clips carry source labels. NASA results with unresolved third-party rights are rejected.
   When nothing relevant is available, the video shows a
   generated context card instead of unrelated stock.
