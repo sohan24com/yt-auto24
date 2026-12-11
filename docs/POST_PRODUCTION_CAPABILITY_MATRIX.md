@@ -60,3 +60,8 @@ Edge TTS supplies per-word boundary events; the pipeline now matches these again
 ## Character continuity boundary
 
 Shot-query planning can now carry a stable textual appearance description for recurring fictional characters into the generated-illustration prompt. This is a prompt-level continuity aid only: the current FLUX/Pollinations image routes do not receive a persistent reference image or identity embedding, so visual identity consistency is not guaranteed. Real named people must not be given invented facial descriptions; use verified, rights-cleared archival imagery or non-identifying illustrations instead.
+
+
+## Optional local ASR word timing
+
+Set the GitHub repository variable `YT_AUTO24_WHISPER_ALIGNMENT=1` to install the optional `requirements-alignment.txt` dependency and enable CPU `faster-whisper` word timestamps when Edge TTS boundary events are missing or cannot be matched. The default model is `tiny`; set `YT_AUTO24_WHISPER_MODEL` to another supported faster-whisper model only if runner time and memory allow it. `YT_AUTO24_WHISPER_LANGUAGE` can pin a language code; otherwise Whisper detects it. The first enabled run downloads model files, so expect extra time and cache use. This is ASR-derived word timing, not phoneme-level forced alignment, and captions must still pass the normal media review.
