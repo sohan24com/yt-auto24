@@ -133,6 +133,7 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
 _RENDER_MEDIA_MARKERS = (
     "long black section", "frozen section", "loudness", "audio/video duration",
     "output duration", "audio peak", "true peak", "wrong resolution", "wrong frame rate",
+    "wrong video codec", "wrong pixel format",
     "full-file ffmpeg decode failed", "missing or undersized output file",
     "subtitle file", "subtitle event", "malformed subtitle", "invalid subtitle",
     "asset license needs review", "asset provenance is incomplete", "asset license url is missing",
