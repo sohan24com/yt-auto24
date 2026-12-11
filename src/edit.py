@@ -1,4 +1,4 @@
-import json, re, subprocess
+import json, re, shutil, subprocess
 from pathlib import Path
 from PIL import Image
 from . import director
@@ -11,6 +11,10 @@ X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv
 
 
 def run(cmd, cwd=None):
+    # Low CPU priority: on the 2-core hosted runner a long ffmpeg render at full priority starved the runner agent
+    # (GitHub then reported "runner received a shutdown signal", exit 143). Niced, the agent keeps answering.
+    if cmd and cmd[0] == "ffmpeg" and shutil.which("nice"):
+        cmd = ["nice", "-n", "15"] + list(cmd)
     r = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
     if r.returncode:
         raise RuntimeError("ffmpeg failed:\n" + r.stderr[-1500:])

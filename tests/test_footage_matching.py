@@ -1967,3 +1967,19 @@ class FootageRelevanceRegressionTests(unittest.TestCase):
         self.assertEqual(replaced_idx, [0, 1, 2, 3])
         for asset in flat:
             self.assertTrue(relevance.verdict(asset, self.TITANIC)[0])
+
+
+class RenderPriorityTests(unittest.TestCase):
+    def test_ffmpeg_runs_niced(self):
+        import shutil
+        from unittest import mock
+        from src import edit
+        if not shutil.which("nice"):
+            self.skipTest("nice missing")
+        seen = {}
+        def fake(cmd, **kw):
+            seen["cmd"] = cmd
+            return mock.Mock(returncode=0, stderr="")
+        with mock.patch.object(edit.subprocess, "run", fake):
+            edit.run(["ffmpeg", "-version"])
+        self.assertEqual(seen["cmd"][:3], ["nice", "-n", "15"])
