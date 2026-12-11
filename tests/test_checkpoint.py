@@ -184,11 +184,46 @@ class CheckpointAndSafetyTests(unittest.TestCase):
                 self.assertEqual("complete", saved["state"])
                 self.assertEqual("abandoned", saved["short_status"])
                 self.assertEqual("abandoned", saved["record"]["short_status"])
+                self.assertEqual(100, saved["progress"]["percent"])
                 self.assertEqual("existing-long-id", saved["record"]["video_id"])
                 upload.assert_not_called()
                 save_video.assert_called_once()
                 self.assertIsNone(pipeline._pending_job())
                 notify.assert_called_once()
+
+    def test_delivery_queue_orders_by_priority_then_oldest_creation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            rows = [
+                {"job_id": "later-low", "state": "upload_pending", "priority": 0,
+                 "created": "2026-12-12T10:00:00+00:00"},
+                {"job_id": "later-high", "state": "short_failed", "priority": 5,
+                 "created": "2026-12-12T11:00:00+00:00", "short_attempts": 1},
+                {"job_id": "older-high", "state": "long_uploaded", "priority": 5,
+                 "created": "2026-12-12T09:00:00+00:00"},
+            ]
+            for row in rows:
+                (jobs / f"{row['job_id']}.json").write_text(json.dumps(row), encoding="utf-8")
+            with patch("src.pipeline._job_dir", return_value=jobs):
+                queued = pipeline._queued_jobs()
+                pending = pipeline._pending_job()
+            self.assertEqual(["older-high", "later-high", "later-low"],
+                             [row["job_id"] for row in queued])
+            self.assertEqual("older-high", pending["job_id"])
+
+    def test_job_state_writes_delivery_progress_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = Path(tmp)
+            payload = {"job_id": "progress-test", "state": "long_uploaded"}
+            with patch("src.pipeline._job_dir", return_value=jobs), \
+                 patch("src.pipeline.now", return_value=__import__("datetime").datetime(
+                     2026, 12, 12, 12, 0, 0, tzinfo=__import__("datetime").timezone.utc)):
+                pipeline._write_job_state(payload)
+            saved = json.loads((jobs / "progress-test.json").read_text(encoding="utf-8"))
+            self.assertEqual("delivery", saved["progress"]["scope"])
+            self.assertEqual("long_uploaded", saved["progress"]["stage"])
+            self.assertEqual(90, saved["progress"]["percent"])
+            self.assertFalse((jobs / "progress-test.tmp").exists())
 
     def test_short_pending_at_retry_limit_is_abandoned_on_resume_scan(self):
         with tempfile.TemporaryDirectory() as tmp:
