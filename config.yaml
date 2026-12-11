@@ -76,6 +76,9 @@ publishing:
 
 youtube:
   # 3 long + 3 Shorts use ~9,600 upload units/day before thumbnails and other API calls.
+  # minimal = prioritize 3 long videos + 3 Shorts; defer optional API extras.
+  # Use extended only after a larger daily quota is approved.
+  quota_mode: "minimal"
   # Obtain a free quota extension or reduce uploads/optional operations before unattended publishing.
   privacy: "public"     # retain the repository's configured publication policy
   category_id: "27"     # Education
