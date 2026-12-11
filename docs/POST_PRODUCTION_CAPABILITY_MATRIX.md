@@ -7,7 +7,7 @@
 | A — গল্প ও বর্ণনা | আংশিক | গবেষণা, fact-check, scene role, আবেগের নির্দেশনা, গল্প review এবং shot rhythm | মানুষের মতো পূর্ণ-দৈর্ঘ্য গল্প বিচার বা QC থেকে স্বয়ংক্রিয় rewrite নেই |
 | B — Media ingest/assets | আংশিক | Stock/Commons/archive/NASA ingest, byte-hash duplicate শনাক্ত, source label, audio license/hash manifest, অনুপস্থিত media fallback | সর্বজনীন codec catalog বা proxy catalog নেই |
 | C — Timeline/editing | আংশিক | নির্ধারিত shot plan, assembly, caption/audio layer, checkpoint ও retry | সম্পাদনাযোগ্য NLE timeline, track revision বা montage UI নেই |
-| D — Cinematography/framing | আংশিক | asset query/framing, ভিডিওর আসল motion সংরক্ষণ, still ছবিতে সীমিত pan/zoom | subject tracking, stabilization, নিয়ন্ত্রিত tilt/parallax নেই |
+| D — Cinematography/framing | আংশিক | asset query/framing, ভিডিওর আসল motion সংরক্ষণ, still ছবিতে push/pull, horizontal ও vertical pan/zoom | subject tracking, stabilization, tilt/parallax নেই |
 | E — Transition/continuity | আংশিক | পরিষ্কার hard cut, score crossfade, গুরুত্বপূর্ণ গল্প বদলে সীমিত whoosh, source matching | video dissolve, match-cut analysis এবং J/L-cut editing logic নেই |
 | F — Color | আংশিক | আবেগভিত্তিক FFmpeg contrast/saturation/tint/vignette preset | shot matching, scopes, LUT pipeline, color-space/HDR management নেই |
 | G — Audio post | বাস্তবায়িত অংশ | scene-aware score/SFX, অনুমোদিত local/Openverse asset, গুরুত্বপূর্ণ বক্তব্যে music কমানো, voice ducking, EQ/compression/limiting, loudness/peak/silence/RMS review | perceptual intelligibility model বা acoustic noise classification নেই; মানব শ্রবণ-পর্যালোচনা দরকার |
@@ -60,3 +60,8 @@ Edge TTS supplies per-word boundary events; the pipeline now matches these again
 ## Character continuity boundary
 
 Shot-query planning can now carry a stable textual appearance description for recurring fictional characters into the generated-illustration prompt. This is a prompt-level continuity aid only: the current FLUX/Pollinations image routes do not receive a persistent reference image or identity embedding, so visual identity consistency is not guaranteed. Real named people must not be given invented facial descriptions; use verified, rights-cleared archival imagery or non-identifying illustrations instead.
+
+
+## Camera movement scope
+
+Still-image shots now support deterministic vertical pan-up and pan-down in addition to the existing push-in, pull-out and horizontal drift. The movement is generated with FFmpeg zoompan and a small overscan crop; source video clips keep their native camera motion. This does not add optical camera simulation, 3D parallax, face tracking or stabilization.
