@@ -204,8 +204,8 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(groq.call_args.kwargs["grounding"])
 
     def test_gemini_does_not_rotate_keys_on_quota(self):
-        with self._gemini_test_env(), \\
-             patch("src.common._model_list", return_value=["model-a"]), \\
+        with self._gemini_test_env(), \
+             patch("src.common._model_list", return_value=["model-a"]), \
              patch("src.common.requests.post", return_value=self._gemini_response(429, text="quota")) as post:
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common.gemini("test prompt", request_timeout=1, total_timeout=5)
