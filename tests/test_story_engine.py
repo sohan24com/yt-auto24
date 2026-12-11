@@ -16,6 +16,22 @@ def sample_blueprint():
 
 
 class StoryBlueprintTests(unittest.TestCase):
+    def test_shot_queries_keep_recurring_fictional_character_appearance(self):
+        reply = {"shots": [
+            {"i": 0, "q": "old workshop", "alt": "workshop", "real": "",
+             "draw": "A fictional inventor studies a brass mechanism.",
+             "character": "middle-aged woman, dark braided hair, indigo work coat, brass spectacles"},
+        ]}
+        scenes = [{"title": "The inventor", "visual_plan": {}}]
+        with patch.object(script, "gemini", return_value=reply) as model:
+            rows = script.shot_queries({"topic": "A fictional invention"}, {"setting": "Victorian era"},
+                                       scenes, [["She studies the machine."]])
+        self.assertEqual(1, model.call_count)
+        draw = rows[0][0][3]
+        self.assertIn("dark braided hair", draw)
+        self.assertIn("keep identical", draw)
+        self.assertIn("Never invent a face or appearance for a real named person", model.call_args.args[0])
+
     def test_cold_open_is_four_distinct_fast_visual_beats(self):
         from src import director
         planned = director.plan_shots(4.4, {"narration": "A short evidence-based hook."},
