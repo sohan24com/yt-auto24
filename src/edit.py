@@ -118,6 +118,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
     if camera_movement:
         requested = str(camera_movement).lower().replace("-", "_").replace(" ", "_")
         movement = {"pan_left": "drift_left", "pan_right": "drift_right",
+                    "pan_up": "drift_up", "pan_down": "drift_down",
                     "slow_push_in": "push_in", "slow_pull_out": "pull_out",
                     "static": "hold"}.get(requested, requested)
     if movement not in director.MOVEMENTS:
@@ -148,7 +149,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
             movement = "push_in"
         if focus:
             movement = "zoom_focus" if focus.get("style") == "zoom" else "hold"
-        zoom = 1.08 if movement in ("pull_out", "drift_left", "drift_right") else 1.0
+        zoom = 1.08 if movement in ("pull_out", "drift_left", "drift_right", "drift_up", "drift_down") else 1.0
         fx, fy = 0.5, 0.5
         if movement == "zoom_focus":
             from . import focus as FOCUS
@@ -168,8 +169,14 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
             x = f"min(max({fx:.4f}*iw-iw/zoom/2,0),iw-iw/zoom)"
         else:
             x = "iw/2-(iw/zoom/2)"
-        y = (f"min(max({fy:.4f}*ih-ih/zoom/2,0),ih-ih/zoom)" if movement == "zoom_focus"
-             else "ih/2-(ih/zoom/2)")
+        if movement == "drift_up":
+            y = f"(ih-ih/zoom)*(1-on/{max(1,frames-1)})"
+        elif movement == "drift_down":
+            y = f"(ih-ih/zoom)*on/{max(1,frames-1)}"
+        elif movement == "zoom_focus":
+            y = f"min(max({fy:.4f}*ih-ih/zoom/2,0),ih-ih/zoom)"
+        else:
+            y = "ih/2-(ih/zoom/2)"
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
               f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
