@@ -153,5 +153,5 @@ class CloudflareAccountFailoverTests(unittest.TestCase):
                 common._cloudflare("prompt")
         post.assert_called_once()
 
-
-
+if __name__ == "__main__":
+    unittest.main()
