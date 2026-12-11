@@ -76,10 +76,9 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
     """Compatibility wrapper around the shared FFmpeg/FFprobe quality checker."""
     issues = quality.validate_video(path, expected_duration=expected_duration, portrait=portrait,
                                     min_bytes=min_bytes, expected_fps=expected_fps, deep=deep)
-    blocking = [i for i in issues if not i.startswith("wrong frame rate")]
-    for note in set(issues) - set(blocking):               # a small fps drift never blocks publishing
-        print("WARNING (non-blocking):", note)
-    return blocking
+    # Resolution, frame rate, decode, timing and audio failures are all blocking.
+    # Never publish a master that only passed because a technical defect was downgraded.
+    return issues
 
 
 def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None):
@@ -563,7 +562,9 @@ def build_once(wd, validation_feedback=None):
                                                            beats_[positions[i][0]][positions[i][1]],
                                                            script.get("setting") or "", wd, variant=i + 50))
     except Exception as exc:
-        print(f"relevance audit skipped after an internal error ({type(exc).__name__})")
+        raise RuntimeError(
+            f"publish held: mandatory footage relevance audit failed ({type(exc).__name__})"
+        ) from exc
     try:
         VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
                               topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
