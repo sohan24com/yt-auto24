@@ -230,6 +230,38 @@ SCENES:
                      max_output_tokens=4096, max_completion_tokens=1600)
         claims, reason = normalize_evidence(
             out, len(scenes), search_urls=out.get("_search_urls") if isinstance(out, dict) else None)
+        # The opening hook has its own hard publication requirement. The broad
+        # multi-act search can return eight well-supported scenes yet omit scene 1.
+        # Run one focused grounded search for the exact opening narration rather
+        # than weakening the evidence gate or attaching an unrelated citation.
+        if claims and not any(row["scene"] == 1 for row in claims):
+            opening = compact_scenes[0] if compact_scenes else {}
+            hook_prompt = f"""Use live web search to verify a factual claim made in this documentary's opening hook.
+Return one or more claims ONLY for original scene 1, quoting or closely matching a factual statement that
+actually appears in the opening narration. Provide supporting evidence, source name, direct HTTPS URL and
+confidence. The source URL MUST be present in the search results for this request. Do not infer, invent,
+or attach a source that only relates generally to the topic. If the hook contains no verifiable factual claim,
+or no search result supports it, return an empty claims list. Do not rewrite the narration.
+Return ONLY JSON: {{"claims":[{{"scene":1,"claim":"","evidence":"","source":"","source_url":"https://...","confidence":"medium"}}]}}
+TOPIC: {script.get("_topic_name", script.get("title", ""))}
+OPENING HOOK:
+{json.dumps(opening, ensure_ascii=False)}"""
+            try:
+                hook_out = gemini(hook_prompt, grounding=True, temperature=0.2,
+                                  max_output_tokens=1200, max_completion_tokens=700)
+                combined = list(out.get("claims", [])) if isinstance(out, dict) else []
+                if isinstance(hook_out, dict) and isinstance(hook_out.get("claims"), list):
+                    combined.extend(hook_out["claims"])
+                searched_urls = []
+                for response in (out, hook_out):
+                    if isinstance(response, dict):
+                        searched_urls.extend(response.get("_search_urls", []))
+                claims, reason = normalize_evidence(
+                    {"claims": combined}, len(scenes), search_urls=searched_urls)
+                if not any(row["scene"] == 1 for row in claims):
+                    print("fact_check: focused opening-hook search found no validated scene-1 claim")
+            except Exception as exc:
+                print("fact_check: focused opening-hook search unavailable:", type(exc).__name__)
         if claims:
             scene_acts = {
                 int(scene.get("number", index) or index): int(scene.get("act", 0) or 0)
