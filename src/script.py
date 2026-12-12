@@ -225,8 +225,8 @@ def _repair_opening_from_verified_claim(script, claims):
             continue
         terms = set(re.findall(r"[a-z]{4,}", claim.lower()))
         overlap = len(terms & promise_terms)
-        if promise_terms and overlap < 2:
-            continue
+        # Prefer claims matching the old promise, but keep a verified candidate
+        # when the old promise is stale; it will be replaced below.
         candidates.append((overlap, -len(words), row, claim))
     if not candidates:
         return claims
@@ -235,6 +235,13 @@ def _repair_opening_from_verified_claim(script, claims):
     repaired["scene"] = 1
     repaired["claim"] = claim
     scenes[0]["narration"] = claim
+    # The old title promise may describe the discarded hook. Align it only when
+    # it no longer shares the required terms with the verified opening claim.
+    promise_terms = set(re.findall(r"[a-z]{4,}", str(script.get("title_promise", "")).lower()))
+    claim_terms = set(re.findall(r"[a-z]{4,}", claim.lower()))
+    if len(promise_terms & claim_terms) < min(2, len(promise_terms)):
+        script["title_promise"] = claim
+        print("fact_check: aligned title promise to the verified Scene 1 claim")
     script["hook_text"] = " ".join(claim.split()[:5]).upper()
     print("fact_check: repaired Scene 1 from an existing verified source-linked claim")
     return list(claims) + [repaired]
