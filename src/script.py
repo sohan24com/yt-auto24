@@ -697,10 +697,6 @@ Below are numbered beats: what the narrator says during one ~5 second shot. For 
          would be titled in an archive. Otherwise "".
  "draw": one plain sentence describing exactly what an illustrator should paint to show THIS beat's meaning (who or
          what, where, what is happening). No real person's face, no text, no names.
- "character": if a recurring FICTIONAL character appears, provide a concise stable appearance sheet
-         (age range, hair, clothing palette, distinctive non-sensitive visual details); reuse exactly the same
-         description for that character in every beat in this batch. If no fictional character appears, return "".
-         Never invent a face or appearance for a real named person.
 BEATS:
 {lines}
 Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":"","character":""}}]}}"""
@@ -711,9 +707,6 @@ Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":"","character":
                 if not isinstance(it, dict) or "i" not in it:
                     continue
                 draw = str(it.get("draw", "") or "").strip()
-                character = " ".join(str(it.get("character", "") or "").split())[:180]
-                if character:
-                    draw = f"{draw} Recurring fictional character appearance (keep identical): {character}."
                 found[int(it["i"])] = (str(it.get("q", "")).strip(), str(it.get("alt", "")).strip(),
                                        str(it.get("real", "") or "").strip()[:60], draw[:650])
         except Exception as e:
