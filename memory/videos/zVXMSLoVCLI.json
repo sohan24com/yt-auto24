@@ -2330,6 +2330,12 @@
  "snapshots": {
   "24h": {
    "public_views": 1
+  },
+  "72h": {
+   "views": 1,
+   "averageViewPercentage": 4.81,
+   "averageViewDuration": 30,
+   "public_views": 1
   }
  },
  "localized": [
@@ -2346,10 +2352,10 @@
  ],
  "short_scene": "The Promise",
  "latest": {
-  "views": 0,
-  "averageViewPercentage": 0,
-  "averageViewDuration": 0,
-  "public_views": 0
+  "views": 1,
+  "averageViewPercentage": 4.81,
+  "averageViewDuration": 30,
+  "public_views": 1
  },
  "active_thumbnail_drive_id": "12aY93012ArfWDFAuaO4WWMy0Wr_4_0KU",
  "active_thumbnail_candidate_id": null,

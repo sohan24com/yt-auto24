@@ -3,20 +3,20 @@
   "space": 0.099,
   "ancient_history": 0.098,
   "ocean": 0.098,
-  "technology": 0.116,
+  "technology": 0.114,
   "wildlife": 0.098,
   "war": 0.098,
-  "lost_places": 0.101,
+  "lost_places": 0.102,
   "business": 0.098,
   "natural_disasters": 0.098,
   "unsolved_mysteries": 0.098
  },
  "lessons": [
-  "Focus topics on globally recognized historical anomalies or high-engagement mysteries like Tabby's Star and the Tunguska event, which drive the highest view counts.",
-  "Craft titles with clear, dramatic tension and questions rather than overly poetic or obscure statements to maximize click-through appeal.",
-  "Hook viewers immediately by promising a specific, mind-boggling resolution to avoid catastrophic early drop-offs within the first 2 to 5 percent of the runtime.",
-  "Fix early scene transitions around the 2% to 5% mark (e.g., 'The First Anomaly' or 'The Scorched Wilderness'), as this is where viewers consistently lose interest and abandon the video.",
-  "Improve pacing in the opening minutes by eliminating dry historical context or technical background (like mainframe eras) that causes viewers to exit before the main mystery unfolds.",
-  "Avoid vague or overly abstract phrasing in titles and hooks, ensuring the core conflict is instantly understandable to a broad audience."
+  "Choose high-curiosity, universally understood mystery topics like Tabby's Star and the Tunguska event, which drove the highest view counts.",
+  "Frame titles with clear, high-stakes questions rather than abstract statements to capture initial interest.",
+  "Fix severe drop-offs occurring consistently between 2% and 5% into the video by tightening the hook and delivering immediate value.",
+  "Avoid overly poetic or vague opening lines and titles (e.g., nitrogen or water molecule teasers), which resulted in low view counts and poor retention.",
+  "Improve early scene pacing around the 0.02 to 0.05 ratio mark, where viewers frequently abandon the video during transitional exposition scenes.",
+  "Balance niche technical subjects with broader human or environmental impacts to maintain audience retention above the 30% threshold."
  ]
 }

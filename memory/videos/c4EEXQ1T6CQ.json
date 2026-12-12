@@ -2441,6 +2441,12 @@
    "averageViewPercentage": 7.380000000000001,
    "averageViewDuration": 48,
    "public_views": 1
+  },
+  "7d": {
+   "views": 2,
+   "averageViewPercentage": 4.21,
+   "averageViewDuration": 27,
+   "public_views": 2
   }
  },
  "localized": [
@@ -2457,13 +2463,14 @@
  ],
  "short_scene": "Operation Fishbowl",
  "latest": {
-  "views": 1,
-  "averageViewPercentage": 7.380000000000001,
-  "averageViewDuration": 48,
+  "views": 2,
+  "averageViewPercentage": 4.21,
+  "averageViewDuration": 27,
   "public_views": 2
  },
  "active_thumbnail_drive_id": "1NcPPQXThzwKhQrEm18BOSSr1LqDwMY7c",
  "active_thumbnail_candidate_id": null,
  "active_thumbnail_concept": "hero_left",
- "active_thumbnail_heuristic_score": 74
+ "active_thumbnail_heuristic_score": 74,
+ "drop": null
 }
