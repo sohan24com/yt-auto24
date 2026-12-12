@@ -243,6 +243,8 @@ def _expand_short_script(topic, script, issues, limits, passes=3):
 
 
 def _fact_check_and_attach(script, enabled=True):
+    if isinstance(script, dict) and not script.get("_topic_name"):
+        script["_topic_name"] = str(_CURRENT_TOPIC.get("name", ""))
     """Run live claim checks when enabled and preserve the generated story plan."""
     if not enabled:
         checked = dict(script)
@@ -328,6 +330,9 @@ def _requested_topic():
     return value or None
 
 
+_CURRENT_TOPIC = {}
+
+
 def build_once(wd, validation_feedback=None):
     wd = Path(wd)
     state = _load_state(wd)
@@ -337,6 +342,7 @@ def build_once(wd, validation_feedback=None):
     requested_topic = _requested_topic()
     topic = state.get("topic") or (requested_topic if requested_topic else T.choose_topic())
     state["topic"] = topic
+    _CURRENT_TOPIC["name"] = topic.get("topic", "") if isinstance(topic, dict) else str(topic)
     _save_state(wd, state)
     print("TOPIC:", topic)
     script = None

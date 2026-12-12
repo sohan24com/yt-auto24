@@ -1,0 +1,89 @@
+import unittest
+from unittest.mock import patch
+
+from src import script as S, wiki_evidence as W
+from src.evidence import normalize_evidence
+
+ARTICLE = ("The Halifax Explosion occurred on the morning of 6 December 1917 in Halifax, Nova Scotia. "
+           "The French cargo ship SS Mont-Blanc, laden with high explosives, collided with the Norwegian vessel SS Imo in the harbour. "
+           "About 2,000 people were killed by the blast, debris, fires, or collapsed buildings. "
+           "Around 9,000 others were injured.")
+
+
+class FakeResp:
+    def __init__(self, data):
+        self._d = data
+    def raise_for_status(self):
+        pass
+    def json(self):
+        return self._d
+
+
+def fake_get(url, params=None, headers=None, timeout=None):
+    if params.get("list") == "search":
+        return FakeResp({"query": {"search": [{"title": "Halifax Explosion"}]}})
+    return FakeResp({"query": {"pages": [{"title": "Halifax Explosion", "extract": ARTICLE}]}})
+
+
+def script(narr_by_scene):
+    return {"title": "The Halifax Explosion", "wiki_terms": [], "scenes": [{"narration": n} for n in narr_by_scene]}
+
+
+class MatchTests(unittest.TestCase):
+    def test_agreeing_sentence_matches(self):
+        m = W.match("About 2,000 people were killed by the blast and collapsed buildings in Halifax.", W._sentences(ARTICLE))
+        self.assertIsNotNone(m)
+        self.assertIn("2,000", m[1])
+
+    def test_wrong_number_is_rejected(self):
+        self.assertIsNone(W.match("About 5,000 people were killed by the blast, debris, fires, or collapsed buildings.", W._sentences(ARTICLE)))
+
+    def test_unrelated_sentence_is_rejected(self):
+        self.assertIsNone(W.match("The captain loved sailing across the warm Pacific every single summer.", W._sentences(ARTICLE)))
+
+
+class CollectTests(unittest.TestCase):
+    NARR = ["The French cargo ship Mont-Blanc, laden with high explosives, collided with the Norwegian vessel Imo in the harbour.",
+            "About 2,000 people were killed by the blast, debris, fires, or collapsed buildings.",
+            "Around 9,000 others were injured in the city that morning."]
+
+    def test_rows_pass_the_real_evidence_validator(self):
+        with patch("src.wiki_evidence.requests.get", side_effect=fake_get):
+            found = W.collect(script(self.NARR), ["The Halifax Explosion"])
+        self.assertEqual({r["scene"] for r in found["claims"]}, {1, 2, 3})
+        rows, reason = normalize_evidence(found, 3, search_urls=found["_search_urls"])
+        self.assertEqual(len(rows), 3, reason)
+        self.assertTrue(all(r["source_url"].startswith("https://en.wikipedia.org/wiki/") for r in rows))
+
+    def test_nothing_is_invented_when_search_finds_nothing(self):
+        def empty(url, params=None, headers=None, timeout=None):
+            return FakeResp({"query": {"search": []}})
+        with patch("src.wiki_evidence.requests.get", side_effect=empty):
+            found = W.collect(script(self.NARR), ["x"])
+        self.assertEqual(found["claims"], [])
+
+    def test_network_errors_are_swallowed(self):
+        with patch("src.wiki_evidence.requests.get", side_effect=OSError("down")):
+            self.assertEqual(W.collect(script(self.NARR), ["x"])["claims"], [])
+
+
+class FactCheckFallbackTests(unittest.TestCase):
+    def test_quota_failure_falls_back_to_wikipedia_and_passes_the_gate(self):
+        narr = [f"{CollectTests.NARR[i % 3]}" for i in range(8)]
+        sc = script(narr)
+        with patch("src.script.gemini", side_effect=RuntimeError("quota")), \
+             patch("src.wiki_evidence.requests.get", side_effect=fake_get):
+            out = S.fact_check(sc)
+        self.assertEqual(out["_fact_check"]["status"], "search_linked")
+        self.assertTrue(out["sources"])
+
+    def test_still_held_when_wikipedia_covers_too_few_scenes(self):
+        sc = script(["Totally unrelated words about gardening and tulips in the spring season."] * 8)
+        with patch("src.script.gemini", side_effect=RuntimeError("quota")), \
+             patch("src.wiki_evidence.requests.get", side_effect=fake_get):
+            out = S.fact_check(sc)
+        self.assertEqual(out["_fact_check"]["status"], "not_verified")
+
+
+if __name__ == "__main__":
+    unittest.main()

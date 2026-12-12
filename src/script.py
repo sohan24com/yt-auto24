@@ -299,6 +299,23 @@ SCENES:
     except Exception as e:
         reason = type(e).__name__
         print("WARNING: fact_check failed; keeping original script:", reason)
+    # Gemini/Groq grounding unavailable (quota, 404): fall back to key-less Wikipedia evidence so a quota problem
+    # does not stop every video. Same validation (normalize_evidence); never invents anything.
+    try:
+        from . import wiki_evidence
+        queries = [script.get("_topic_name", ""), script.get("title", "")] + [str(t) for t in script.get("wiki_terms", [])[:3]]
+        found = wiki_evidence.collect(script, [q for q in queries if q])
+        claims, wiki_reason = normalize_evidence(found, len(scenes), search_urls=found.get("_search_urls"))
+        if claims:
+            print(f"fact_check: Wikipedia evidence for {len({r['scene'] for r in claims})} scenes, {len(claims)} claims")
+            result = dict(script)
+            result["sources"] = list(dict.fromkeys(row["source_url"] for row in claims))
+            result["_fact_check"] = evidence_record(claims)
+            return result
+        print(f"fact_check: Wikipedia fallback insufficient ({wiki_reason})")
+        reason = f"{reason}; wikipedia: {wiki_reason}"
+    except Exception as e:
+        print("fact_check: Wikipedia fallback failed:", type(e).__name__)
     fallback = dict(script)
     fallback["_fact_check"] = evidence_record([], reason)
     return fallback
