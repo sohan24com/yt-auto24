@@ -118,7 +118,8 @@ def plan(flat, narrations, verifier, limit=6):
                     import tempfile
                     with tempfile.TemporaryDirectory(prefix="focus-frame-") as root:
                         frame = Path(root) / "frame.jpg"
-                        if not verifier._frame(flat[i]["path"], frame):
+                        from . import vision as VISION
+                        if not VISION._frame(flat[i]["path"], frame):
                             continue
                         with Image.open(frame) as im:
                             width, height = im.size
