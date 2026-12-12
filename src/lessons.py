@@ -65,7 +65,10 @@ def sanitize_line(raw, narration):
     xs = [p["xn"] for p in pts]
     if not title or len(pts) < 3 or xs != sorted(xs) or len(set(xs)) != len(xs) or len({p["yn"] for p in pts}) < 2:
         return None
-    return {"title": title, "unit": _text(raw.get("unit"))[:14], "points": pts}
+    out = {"title": title, "unit": _text(raw.get("unit"))[:14], "points": pts}
+    if str(raw.get("style", "")).lower() == "area":
+        out["style"] = "area"                  # same validated points, drawn with the area under the line filled
+    return out
 
 
 def sanitize_qa(raw, narration):
