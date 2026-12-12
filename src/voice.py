@@ -409,6 +409,51 @@ def word_times(wd, scenes):
     return out
 
 
+
+def word_timing_report(wd, scenes, timings=None):
+    """Return honest per-scene measured word-timing coverage; zero-width fills are not counted."""
+    wd = Path(wd)
+    timings = word_times(wd, scenes) if timings is None else timings
+    rows, total_words, measured_words = [], 0, 0
+    for index, scene in enumerate(scenes):
+        words = str(scene.get("narration", "")).split()
+        values = timings[index] if isinstance(timings, list) and index < len(timings) else None
+        valid = []
+        for item in values or []:
+            try:
+                start, end = float(item[0]), float(item[1])
+                valid.append(start >= 0 and end > start)
+            except (TypeError, ValueError, IndexError, OverflowError):
+                valid.append(False)
+        count = min(len(words), len(valid))
+        measured = sum(valid[:count])
+        source = "estimated_scene_spread"
+        if measured:
+            source = "asr_word_timestamps"
+            path = wd / f"v{index:02d}.src.words.json"
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                if _match_word_boundaries(words, raw) is not None:
+                    source = "tts_word_boundary"
+            except (OSError, ValueError, TypeError):
+                pass
+        rows.append({"scene": index + 1, "word_count": len(words),
+                     "measured_word_count": measured,
+                     "coverage": round(measured / max(1, len(words)), 4),
+                     "source": source})
+        total_words += len(words)
+        measured_words += measured
+    coverage = measured_words / max(1, total_words)
+    return {"method": "tts_boundaries_or_optional_asr_with_explicit_estimated_fallback",
+            "word_count": total_words, "measured_word_count": measured_words,
+            "coverage": round(coverage, 4), "coverage_percent": round(coverage * 100, 1),
+            "status": "measured" if coverage >= 0.95 else "partial" if measured_words else "estimated",
+            "warning": "" if coverage >= 0.95 else
+                       "Some caption timing is estimated; review subtitle sync before publication.",
+            "scenes": rows}
+
+
+
 def fit_timing(wd, durations):
     """Nudge the speed (not the pitch) of scenes that narrowly miss the timing gate.
 

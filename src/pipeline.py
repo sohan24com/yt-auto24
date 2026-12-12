@@ -80,7 +80,7 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
     return issues
 
 
-def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None, word_timings=None):
     c = cfg()["video"]
     bad = []
     audio_review = {}
@@ -136,6 +136,19 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             duration_range=(c["min_seconds"], c["max_seconds"]), media_issues=bad,
             audio_review=audio_review, captions_ok=not caption_issues,
         )
+        report["word_timing"] = V.word_timing_report(
+            Path(final).parent, (script or {}).get("scenes", []), timings=word_timings)
+        if report["word_timing"]["warning"]:
+            print("CAPTION TIMING WARNING:", report["word_timing"]["warning"])
+        try:
+            report["visual_continuity"] = quality.visual_continuity_report(
+                final, total, Path(final).parent / "visual_review.jpg")
+            if report["visual_continuity"]["flagged_transitions"]:
+                print("VISUAL REVIEW WARNING:", len(report["visual_continuity"]["flagged_transitions"]),
+                      "large sampled shot changes; inspect visual_review.jpg")
+        except Exception as visual_exc:
+            report["visual_continuity"] = {"status": "unavailable",
+                                           "warning": type(visual_exc).__name__}
         report_path = Path(final).parent / "quality_report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print("DOCUMENTARY QUALITY SCORE:", report["score"], "/ 100")
@@ -473,6 +486,7 @@ def build_once(wd, validation_feedback=None):
         scene["category"] = topic.get("category", "") if isinstance(topic, dict) else ""
         scene["setting"] = script.get("setting") or ""
     geometry = state.get("geometry")
+    spoken_timings = None
     if geometry:
         plans, queries, beats_ = geometry["plans"], geometry["queries"], geometry["beats"]
     else:
@@ -484,10 +498,10 @@ def build_once(wd, validation_feedback=None):
             print("historical topic: modern stock footage is off; archives and period illustrations only")
         beats_ = S.beats(scenes, durs, plans)
         try:
-            spoken = V.word_times(wd, scenes)
-            if any(spoken):
-                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken)
-                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken if t)}/{len(scenes)} scenes")
+            spoken_timings = V.word_times(wd, scenes)
+            if any(spoken_timings):
+                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken_timings)
+                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken_timings if t)}/{len(scenes)} scenes")
             else:
                 print("word timings unavailable; shots use proportional timing")
         except Exception as exc:
@@ -674,7 +688,8 @@ def build_once(wd, validation_feedback=None):
                              category=(topic.get("category", "") if isinstance(topic, dict) else ""))
     problems = gate(final, total, reuse, script["_asset_manifest"],
                     music_path=Path(wd) / "music_normalized.wav",
-                    voice_path=Path(wd) / "voice_normalized.wav", script=script)
+                    voice_path=Path(wd) / "voice_normalized.wav", script=script,
+                    word_timings=spoken_timings if spoken_timings is not None else V.word_times(wd, scenes))
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
@@ -1053,6 +1068,12 @@ def main():
         drive_video = D.upload(final, f"{today}_{meta['title'][:40]}.mp4")
         manifest_drive_id = D.upload(manifest_path, f"{today}_asset_manifest.json")
         story_drive_id = D.upload(story_path, f"{today}_story_blueprint.json")
+        quality_report_path = Path(wd) / "quality_report.json"
+        visual_review_path = Path(wd) / "visual_review.jpg"
+        quality_report_drive_id = (D.upload(quality_report_path, f"{today}_quality_report.json")
+                                   if quality_report_path.is_file() else None)
+        visual_review_drive_id = (D.upload(visual_review_path, f"{today}_visual_review.jpg")
+                                  if visual_review_path.is_file() else None)
         thumb_ids = [D.upload(t, f"{today}_{t.name}") for t in thumbs]
 
         rec = {"video_id": None, "url": "", "created": now().isoformat(),
@@ -1063,6 +1084,8 @@ def main():
                                      for drive_id, item in zip(thumb_ids, selected_thumbs)],
                "drive_video_id": drive_video, "asset_manifest_drive_id": manifest_drive_id,
                "story_blueprint_drive_id": story_drive_id,
+               "quality_report_drive_id": quality_report_drive_id,
+               "visual_review_drive_id": visual_review_drive_id,
                "story_quality": script.get("story_quality", {}),
                "central_question": script.get("central_question", ""),
                "title_promise": script.get("title_promise", ""),

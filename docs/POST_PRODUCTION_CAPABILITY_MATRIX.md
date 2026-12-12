@@ -57,9 +57,9 @@ Automated checks validate files, timing metadata, source records, and audio meas
 Edge TTS supplies per-word boundary events; the pipeline now matches these against narration using Unicode-aware normalization, including Bengali and other non-Latin scripts. Invalid boundary rows are ignored. This improves matching when the selected TTS engine actually emits word boundaries; it is **not** a general forced-alignment engine and does not create exact timestamps for Gemini TTS audio. Missing/low-confidence timings continue to use the existing estimated fallback and must not be described as word-level forced alignment.
 
 
-## Character continuity boundary
+## Character consistency scope
 
-Shot-query planning can now carry a stable textual appearance description for recurring fictional characters into the generated-illustration prompt. This is a prompt-level continuity aid only: the current FLUX/Pollinations image routes do not receive a persistent reference image or identity embedding, so visual identity consistency is not guaranteed. Real named people must not be given invented facial descriptions; use verified, rights-cleared archival imagery or non-identifying illustrations instead.
+Character consistency / identity-reference generation is intentionally out of scope for this documentary pipeline. Prioritize verified real-world footage, archival material, maps, diagrams and clearly labelled non-identifying illustrations. Never invent facial descriptions for real named people.
 
 
 ## Optional local ASR word timing
@@ -75,3 +75,17 @@ Still-image shots now support deterministic vertical pan-up and pan-down in addi
 ## Delivery queue scope
 
 Pending long-video upload and Short retry jobs are read as a deterministic queue: higher explicit priority first, then oldest creation time, then job ID. Persisted job records include a delivery-stage progress marker (80/90/95/100%). This is a delivery/recovery queue, not yet a general multi-worker queue for research, scripting, rendering, cancellation or live dashboard updates. GitHub Actions concurrency remains the outer single-run guard.
+
+
+## Caption timing coverage report
+
+The quality report now records measured word-level timestamp coverage per scene. Edge TTS word-boundary events are labelled separately from optional faster-whisper ASR timestamps. Zero-width interpolated tokens and proportional scene-spread timing are not counted as measured words. If coverage is below 95%, the report raises a review warning; it does not falsely claim exact synchronization or silently promote estimated timings to measured alignment. This diagnostic is not a substitute for listening to the final narration while reviewing captions.
+
+## Production sign-off boundary
+
+The pipeline records technical checks and editorial heuristics, but it cannot certify factual interpretation, historical authenticity, natural voice performance, or audience retention. Review the complete rendered master and Shorts on a phone and desktop before public release. Thumbnail scores remain design heuristics, not CTR predictions.
+
+
+## Sampled visual continuity review
+
+After rendering, the quality report creates a low-resolution contact sheet sampled from the finished master and flags unusually large adjacent brightness or saturation changes. The contact sheet is a human-review aid only: a hard cut, flashback, archival insert, night-to-day transition or intentional grade change may be correct. The system does not automatically flatten those differences or claim semantic understanding of every frame.
