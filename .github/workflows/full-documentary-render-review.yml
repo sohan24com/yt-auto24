@@ -114,5 +114,7 @@ jobs:
             .work/full-render-checkpoint/**/three_d_report.json
             .work/full-render-checkpoint/**/audio_report.json
             .work/full-render-checkpoint/**/asset_manifest.json
+            .work/full-render-checkpoint/**/timeline_edl.json
+            .work/full-render-checkpoint/**/timeline_edl.csv
           if-no-files-found: warn
           retention-days: 7
