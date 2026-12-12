@@ -72,6 +72,8 @@ publishing:
   # Never publish factual documentaries without live, search-linked claim evidence.
   require_search_linked_fact_check: true
   require_license_manifest: true
+  # Public publishing requires a per-shot Gemini Vision review; render-only QC remains available without it.
+  require_vision_review: true
 
 youtube:
   # Two long videos + two Shorts use about 6,400 units for video inserts alone.
