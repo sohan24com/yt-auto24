@@ -171,7 +171,10 @@ GEMINI_MODEL_PREFERENCES = {
         "gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash",
         "gemini-flash-latest",
     ),
-    "grounding": ("gemini-2.5-flash", "gemini-2.5-flash-lite"),
+    # gemini-2.5-* returned HTTP 404 on the 2026-12-12 run, which held every video ("no valid search-linked claim
+    # evidence"). Newer allowlisted models follow, so grounded fact-checking keeps working when 2.5 disappears.
+    "grounding": ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest",
+                  "gemini-3.5-flash-lite"),
 }
 GEMINI_FALLBACK_MODELS = GEMINI_MODEL_PREFERENCES["general"]
 GEMINI_BLOCKED_MODELS = ("gemini-2-flash", "gemini-2-flash-lite")
