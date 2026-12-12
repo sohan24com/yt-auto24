@@ -636,22 +636,6 @@ def build_once(wd, validation_feedback=None):
             topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
     except Exception as exc:
         print(f"vision check skipped after an internal error ({type(exc).__name__})")
-    vision_rows = []
-    for index, ((scene_index, beat_index), asset) in enumerate(zip(positions, flat)):
-        score = asset.get("vision_score")
-        vision_rows.append({
-            "shot": index + 1, "scene": scene_index + 1, "beat": beat_index + 1,
-            "narration_excerpt": str(scenes[scene_index].get("narration", ""))[:220],
-            "asset_source": asset.get("source", "unknown"),
-            "asset_id": asset.get("asset_id", ""),
-            "vision_score": score,
-            "status": "verified" if isinstance(score, int) and score >= VISION.PASS_SCORE
-                      else "needs_review" if isinstance(score, int) else "not_checked",
-        })
-    script["_vision_review"] = {"summary": vision_summary, "shots": vision_rows,
-                                "model_check_enabled": bool(os.environ.get("GEMINI_VISION_KEY")
-                                                             or os.environ.get("GEMINI_API_KEY"))}
-
     fcfg = cfg().get("footage", {})
     try:
         if fcfg.get("illustrations", True):
@@ -668,6 +652,31 @@ def build_once(wd, validation_feedback=None):
         F.rescue_cards(flat, wiki, replaced)
     except Exception as exc:
         print(f"card rescue skipped after an internal error ({type(exc).__name__})")
+    # Recheck any illustration or rescued card introduced after the first vision pass.
+    try:
+        if any(a.get("vision_score") is None for a in flat):
+            extra = VISION.review_footage(
+                flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+                topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+            for key in ("checked", "poor", "replaced", "still_poor"):
+                vision_summary[key] = vision_summary.get(key, 0) + extra.get(key, 0)
+    except Exception as exc:
+        print(f"final visual semantic review skipped ({type(exc).__name__})")
+    vision_rows = []
+    for index, ((scene_index, beat_index), asset) in enumerate(zip(positions, flat)):
+        score = asset.get("vision_score")
+        vision_rows.append({
+            "shot": index + 1, "scene": scene_index + 1, "beat": beat_index + 1,
+            "narration_excerpt": str(scenes[scene_index].get("narration", ""))[:220],
+            "asset_source": asset.get("source", "unknown"),
+            "asset_id": asset.get("asset_id", ""),
+            "vision_score": score,
+            "status": "verified" if isinstance(score, int) and score >= VISION.PASS_SCORE
+                      else "needs_review" if isinstance(score, int) else "not_checked",
+        })
+    script["_vision_review"] = {"summary": vision_summary, "shots": vision_rows,
+                                "model_check_enabled": bool(os.environ.get("GEMINI_VISION_KEY")
+                                                             or os.environ.get("GEMINI_API_KEY"))}
     if any(a.get("is_illustration") for a in flat):
         F.credits.add("Generated illustrations")
     card_share = sum(1 for a in flat if a.get("is_context_fallback")) / max(1, len(flat))
