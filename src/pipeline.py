@@ -158,6 +158,11 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
         except Exception as visual_exc:
             report["visual_continuity"] = {"status": "unavailable",
                                            "warning": type(visual_exc).__name__}
+        try:
+            report["three_d"] = json.loads(
+                (Path(final).parent / "three_d_report.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            report["three_d"] = {"status": "not_run"}
         report_path = Path(final).parent / "quality_report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print("DOCUMENTARY QUALITY SCORE:", report["score"], "/ 100")
