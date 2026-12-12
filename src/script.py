@@ -234,15 +234,19 @@ def _repair_opening_from_verified_claim(script, claims):
     repaired = dict(source_row)
     repaired["scene"] = 1
     repaired["claim"] = claim
-    scenes[0]["narration"] = claim
-    # The old title promise may describe the discarded hook. Align it only when
-    # it no longer shares the required terms with the verified opening claim.
-    promise_terms = set(re.findall(r"[a-z]{4,}", str(script.get("title_promise", "")).lower()))
-    claim_terms = set(re.findall(r"[a-z]{4,}", claim.lower()))
-    if len(promise_terms & claim_terms) < min(2, len(promise_terms)):
-        script["title_promise"] = claim
+    # The quality gate validates only the first spoken sentence. Keep the same
+    # boundary here so a later sentence cannot make a stale promise look valid.
+    opening = re.split(r"(?<=[.!?])\s+", claim, maxsplit=1)[0].strip()
+    if not 6 <= len(opening.split()) <= 12:
+        opening = claim
+    scenes[0]["narration"] = opening
+    # Use the exact story tokenization used by validate_blueprint.
+    from .story import _tokens
+    promise_terms = _tokens(script.get("title_promise", ""))
+    if len(promise_terms & _tokens(opening)) < min(2, len(promise_terms)):
+        script["title_promise"] = opening
         print("fact_check: aligned title promise to the verified Scene 1 claim")
-    script["hook_text"] = " ".join(claim.split()[:5]).upper()
+    script["hook_text"] = " ".join(opening.split()[:5]).upper()
     print("fact_check: repaired Scene 1 from an existing verified source-linked claim")
     return list(claims) + [repaired]
 
