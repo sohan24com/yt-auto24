@@ -30,7 +30,7 @@ class GeminiTextErrorTests(unittest.TestCase):
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common._gemini("prompt", json_out=False)
 
-        self.assertEqual(4, post.call_count)
+        self.assertEqual(1, post.call_count)
         self.assertIn("quota or rate limit", str(error.exception))
 
     def test_permission_error_rotates_configured_gemini_keys(self):
