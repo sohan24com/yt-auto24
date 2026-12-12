@@ -5,7 +5,7 @@ from pathlib import Path
 from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, icons as ICONS, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
-from . import quality, quality_score as QS, story as STORY
+from . import quality, quality_score as QS, story as STORY, three_d as THREE_D
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
@@ -691,6 +691,14 @@ def build_once(wd, validation_feedback=None):
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries,
                              category=(topic.get("category", "") if isinstance(topic, dict) else ""))
+    try:
+        title_for_3d = topic.get("topic", "") if isinstance(topic, dict) else str(topic)
+        three_d_report = THREE_D.apply_intro(final, title_for_3d, wd)
+        (wd / "three_d_report.json").write_text(
+            json.dumps(three_d_report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("3D title:", three_d_report.get("status"), three_d_report.get("reason", ""), flush=True)
+    except Exception as exc:
+        print(f"optional 3D title skipped ({type(exc).__name__})", flush=True)
     problems = gate(final, total, reuse, script["_asset_manifest"],
                     music_path=Path(wd) / "music_normalized.wav",
                     voice_path=Path(wd) / "voice_normalized.wav", script=script,
