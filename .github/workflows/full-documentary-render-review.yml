@@ -1,0 +1,117 @@
+name: full-documentary-render-review
+# Full-length technical render only. It never uploads to YouTube or Google Drive.
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Documentary topic for the full-length test"
+        required: true
+        type: string
+      enable_forced_alignment:
+        description: "Install WhisperX and align captions to the supplied narration"
+        required: true
+        type: boolean
+        default: true
+      enable_subject_tracking:
+        description: "Install OpenCV and track selected subjects in video shots"
+        required: true
+        type: boolean
+        default: true
+      enable_3d_title:
+        description: "Install Blender for the optional 3D documentary title composite"
+        required: true
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: full-documentary-render-review
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Install Blender for 3D title
+        if: ${{ inputs.enable_3d_title }}
+        run: sudo apt-get install -y blender
+      - name: Install core runtime
+        run: python -m pip install -r requirements.txt
+      - name: Install WhisperX forced alignment
+        if: ${{ inputs.enable_forced_alignment }}
+        run: python -m pip install -r requirements-forced-alignment.txt
+      - name: Install OpenCV subject tracking
+        if: ${{ inputs.enable_subject_tracking }}
+        run: python -m pip install -r requirements-tracking.txt
+      - name: Prepare checkpoint directory
+        run: mkdir -p .work/full-render-checkpoint
+      - name: Restore full-render checkpoint
+        uses: actions/cache/restore@v4
+        with:
+          path: .work/full-render-checkpoint
+          key: full-render-review-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            full-render-review-${{ github.ref_name }}-
+      - name: Render one complete documentary (no publishing)
+        env:
+          CHECKPOINT_DIR: .work/full-render-checkpoint
+          FORCE: "1"
+          DOCUMENTARY_TOPIC: ${{ inputs.topic }}
+          YT_AUTO24_RENDER_ONLY: "1"
+          YT_AUTO24_FORCED_ALIGNMENT: ${{ inputs.enable_forced_alignment && '1' || '0' }}
+          YT_AUTO24_FORCED_ALIGNMENT_LANGUAGE: "en"
+          YT_AUTO24_SUBJECT_TRACKING: ${{ inputs.enable_subject_tracking && '1' || '0' }}
+          PYTHONUNBUFFERED: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_VISION_KEY: ${{ secrets.GEMINI_VISION_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY_2: ${{ secrets.GROQ_API_KEY_2 }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY_2: ${{ secrets.OPENROUTER_API_KEY_2 }}
+          OPENROUTER_API_KEY_3: ${{ secrets.OPENROUTER_API_KEY_3 }}
+          OPENROUTER_API_KEY_4: ${{ secrets.OPENROUTER_API_KEY_4 }}
+          OPENROUTER_API_KEY_5: ${{ secrets.OPENROUTER_API_KEY_5 }}
+          OPENROUTER_API_KEY_6: ${{ secrets.OPENROUTER_API_KEY_6 }}
+          OPENROUTER_API_KEY_7: ${{ secrets.OPENROUTER_API_KEY_7 }}
+          OPENROUTER_API_KEY_8: ${{ secrets.OPENROUTER_API_KEY_8 }}
+          OPENROUTER_API_KEY_9: ${{ secrets.OPENROUTER_API_KEY_9 }}
+          OPENROUTER_API_KEY_10: ${{ secrets.OPENROUTER_API_KEY_10 }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          SMITHSONIAN_API_KEY: ${{ secrets.SMITHSONIAN_API_KEY }}
+          EUROPEANA_API_KEY: ${{ secrets.EUROPEANA_API_KEY }}
+          DVIDS_API_KEY: ${{ secrets.DVIDS_API_KEY }}
+        run: python -m src.pipeline
+      - name: Upload full documentary and review reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-documentary-render-review-${{ github.run_id }}
+          path: |
+            .work/full-render-checkpoint/**/final.mp4
+            .work/full-render-checkpoint/**/render_only_report.json
+            .work/full-render-checkpoint/**/quality_report.json
+            .work/full-render-checkpoint/**/visual_review.jpg
+            .work/full-render-checkpoint/**/three_d_report.json
+            .work/full-render-checkpoint/**/audio_report.json
+            .work/full-render-checkpoint/**/asset_manifest.json
+          if-no-files-found: warn
+          retention-days: 7
