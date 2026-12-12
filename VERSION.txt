@@ -1,1 +1,1 @@
-2026-12-12 v8: forced word alignment, per-shot semantic review, shot color matching, subject tracking, Blender 3D title compositing, full render-only QA
+2026-12-12 v9: v8 post-production, portable source-attributed EDL export, confidence-gated thumbnail optimization
