@@ -13,7 +13,7 @@
 | G — Audio post | বাস্তবায়িত অংশ | scene-aware score/SFX, অনুমোদিত local/Openverse asset, গুরুত্বপূর্ণ বক্তব্যে music কমানো, voice ducking, EQ/compression/limiting, loudness/peak/silence/RMS review | perceptual intelligibility model বা acoustic noise classification নেই; মানব শ্রবণ-পর্যালোচনা দরকার |
 | H — শিরোনাম ও typography | আংশিক | animated opening title, chapter ও source label | lower-third, location card, outro credits animation বা typography review নেই |
 | I — Caption/accessibility | আংশিক | Edge TTS word-boundary timing, Unicode-aware token matching, phrase cue, দুই-লাইন wrapping, burned caption এবং উপস্থিতি যাচাই | Gemini TTS-সহ যেসব engine word boundary দেয় না, তাদের জন্য forced-alignment model এখনও যুক্ত নয়; speaker label ও translated subtitle track-ও নেই |
-| J — Motion graphics | আংশিক | animated hook text ও তৈরি chronology card | পুনর্ব্যবহারযোগ্য keyframe/easing, animated chart বা tracked callout নেই |
+| J — Motion graphics | আংশিক | animated hook text, chronology card, narration-timed icon chips ও route-map vehicle animation | reusable keyframe/easing, animated chart ও tracked callout নেই |
 | K — VFX/compositing | অনুপস্থিত | masking, tracking, keying, cleanup বা layer compositor নেই | আলাদা compositor এবং shot-aware review দরকার |
 | L — Map/geography | নকশাগতভাবে সীমিত | যাচাইহীন map তৈরি হয় না; checked narration-এর সাল থেকে timeline হতে পারে | verified coordinate ও offline map dataset নেই |
 | M — 3D/scene creation | অনুপস্থিত | Blender render path নেই | Blender থাকলে শনাক্ত হয়, কিন্তু 3D adapter যুক্ত নয় |
