@@ -36,7 +36,8 @@ def _frame(path, out):
 
 class Verifier:
     def __init__(self, key=None, topic="", max_calls=60, min_interval=6.5, time_budget=1200):
-        self.key = (os.environ.get("GEMINI_VISION_KEY", "") if key is None else key).strip()
+        self.key = ((os.environ.get("GEMINI_VISION_KEY") or os.environ.get("GEMINI_API_KEY", ""))
+                    if key is None else key).strip()
         self.topic = " ".join(str(topic).split())[:200]
         self.enabled = bool(self.key)
         self.max_calls, self.min_interval, self.calls = max_calls, min_interval, 0
@@ -196,7 +197,7 @@ def review_footage(flat, narrations, regather, on_replace, topic="", verifier=No
         print("vision check skipped: GEMINI_VISION_KEY is not configured")
         return summary
     pending = [(i, a["path"], narrations[i]) for i, a in enumerate(flat)
-               if _real(a) and a.get("vision_score") is None]
+               if a.get("vision_score") is None]
     scores = verifier.check(pending)
     for index, score in scores.items():
         flat[index]["vision_score"] = score
