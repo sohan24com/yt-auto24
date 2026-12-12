@@ -184,7 +184,7 @@ class GeminiModelSelectionTests(unittest.TestCase):
              patch.object(common.requests, "post", side_effect=responses) as post:
             self.assertEqual({"ok": True}, common._gemini("prompt"))
         self.assertEqual(2, post.call_count)
-        self.assertIn("model-404", common._GEMINI_DISABLED_MODELS)
+        self.assertIn((1, "model-404"), common._GEMINI_DISABLED_PAIRS)
 
     def test_429_rotates_to_another_key(self):
         keys = self._keys(2)

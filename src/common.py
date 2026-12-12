@@ -446,9 +446,13 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
 
                     print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/{GEMINI_KEY_SLOTS}, model {model}")
                     if status == 404:
-                        _GEMINI_DISABLED_MODELS.add(model)
-                        print(f"Gemini model skipped for this run: {model} (HTTP 404)")
-                        stop_model = True
+                        # Model availability can differ between independent
+                        # projects. Do not disable the model globally after one
+                        # project's 404; skip only this key/model pair and let
+                        # the next project try it.
+                        _GEMINI_DISABLED_PAIRS.add(pair)
+                        print(f"Gemini model unavailable for key "
+                              f"{key_index}/{GEMINI_KEY_SLOTS}: {model} (HTTP 404); rotating")
                         break
                     if status == 503:
                         if model_503_retries < 2:

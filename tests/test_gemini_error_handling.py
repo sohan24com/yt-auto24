@@ -57,8 +57,12 @@ class GeminiTextErrorTests(unittest.TestCase):
             self.assertEqual("answer", result)
             self.assertEqual(2, post.call_count)
             self.assertIn("bad-candidate", post.call_args_list[0].args[0])
-            self.assertIn("available-model", post.call_args_list[1].args[0])
-            self.assertEqual("test-key-one", post.call_args_list[1].kwargs["params"]["key"])
+            if status == 404:
+                self.assertIn("bad-candidate", post.call_args_list[1].args[0])
+                self.assertEqual("test-key-two", post.call_args_list[1].kwargs["params"]["key"])
+            else:
+                self.assertIn("available-model", post.call_args_list[1].args[0])
+                self.assertEqual("test-key-one", post.call_args_list[1].kwargs["params"]["key"])
 
     def test_quota_failure_uses_groq_then_free_fallbacks(self):
         with patch.object(common, "_gemini", side_effect=common.GeminiUnavailableError("quota")), \
