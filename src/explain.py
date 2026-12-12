@@ -415,7 +415,7 @@ def plan(scenes, topic=""):
             "only when the narration itself explains the word; at most 2 scenes).\n"
             "pie ({title<=26 chars, items: 2-5 of {label<=16 chars, value: a share copied EXACTLY as written in the narration, e.g. "
             "'40%'}} ONLY when the narration states how a whole divides; at most 2 scenes), "
-            "line ({title<=26 chars, unit, points: 3-6 of {x: a year or number copied exactly, y: a number copied exactly}} ONLY when "
+            "line ({title<=26 chars, unit, style: 'line', or 'area' when the values are a total that builds up (people, money, area), points: 3-6 of {x: a year or number copied exactly, y: a number copied exactly}} ONLY when "
             "the narration gives a value at 3+ increasing points in time; at most 2 scenes), "
             "qa ({question ending with ?, answer<=90 chars copied almost word for word from ONE narration sentence}, at most 2 scenes), "
             "proscons ({title, pros: 1-3 short phrases, cons: 1-3 short phrases} ONLY when the narration states both advantages and "

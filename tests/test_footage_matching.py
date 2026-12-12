@@ -1,3 +1,4 @@
+import re
 import asyncio, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -2124,3 +2125,183 @@ class RouteAnimationTests(unittest.TestCase):
             f1, f2 = Image.open(f"{tmp}/f8.8.png").convert("RGB"), Image.open(f"{tmp}/f13.5.png").convert("RGB")
             Image.open(f"{tmp}/f13.5.png").save("/tmp/route_late.png")
             self.assertNotEqual(f1.crop((1240, 150, 1800, 490)).tobytes(), f2.crop((1240, 150, 1800, 490)).tobytes())
+
+
+class MotionKindTests(unittest.TestCase):
+    """One real ffmpeg render per animation kind; each failure is reported on its own."""
+    def _render(self, kind, **extra):
+        import shutil, subprocess, tempfile
+        from src import edit, icons
+        from PIL import Image
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            png = Path(tmp) / "i.png"
+            icons.icon_image("ship", 120).save(png)
+            win = (str(png), 1.0, 3.5, 400, 300, {"kind": kind, **extra})
+            graph, inputs = edit.overlay_graph([win], True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=960x540:r=10:d=6", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "6",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=120)
+            self.assertEqual(r.returncode, 0, f"{kind}: {r.stderr[-400:]}")
+            frames = []
+            for t in (0.5, 2.5, 4.5):
+                subprocess.run(["ffmpeg", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1", f"{tmp}/f{t}.png"], capture_output=True)
+                frames.append(Image.open(f"{tmp}/f{t}.png").convert("RGB"))
+            return frames
+
+    def test_each_kind_renders_and_is_hidden_outside_its_window(self):
+        from src import motion
+        from PIL import Image
+        extra = {"path": {"points": [(100, 100), (500, 200), (700, 400)]}, "slide": {"direction": "up"}}
+        for kind in motion.KINDS:
+            with self.subTest(kind=kind):
+                before, during, after = self._render(kind, **extra.get(kind, {}))
+                from PIL import ImageChops
+                box = (0, 0, 960, 540)
+                def energy(img):                 # how far the frame is from the flat grey background (lossy video noise < 6)
+                    return max(ImageChops.difference(img, Image.new("RGB", img.size, (48, 48, 48))).getextrema()[c][1] for c in range(3))
+                self.assertLess(energy(before), 12, f"{kind}: picture visible before the window")
+                self.assertLess(energy(after), 12, f"{kind}: picture visible after the window")
+                self.assertGreater(energy(during), 40, f"{kind}: nothing drawn during the window")
+
+    def test_unknown_kind_is_rejected(self):
+        from src import motion
+        with self.assertRaises(ValueError):
+            motion.overlay("spin_wildly", 0, 1, "0:v", 0, 1, 0, 0)
+
+    def test_morph_makes_two_overlapping_windows(self):
+        from src import motion
+        w = motion.morph("a.png", "b.png", 2.0, 8.0, 10, 10)
+        self.assertEqual(len(w), 2)
+        self.assertLess(w[1][1], w[0][2])
+
+
+class IconLibraryTests(unittest.TestCase):
+    def test_all_24_categories_present_and_every_icon_draws(self):
+        from src import icons
+        want = {"human", "animal", "vehicle", "ship", "aircraft", "building", "location", "science", "technology", "medical", "nature",
+                "weather", "space", "time", "money", "warning", "measurement", "history", "communication", "education", "energy",
+                "transportation", "food", "environment"}
+        self.assertEqual(set(icons.CATEGORIES), want)
+        for cat, names in icons.CATEGORIES.items():
+            self.assertTrue(names, cat)
+            for n in names:
+                img = icons.icon_image(n, 76)
+                self.assertGreater(len(img.getcolors(10000) or []), 1, f"{cat}/{n} blank")
+                inner = img.crop((20, 20, 56, 56)).getcolors(10000)
+                self.assertTrue(any(c[1][:3] == (12, 12, 12) for c in inner), f"{cat}/{n}: no ink drawn (fell through to default?)")
+
+    def test_keywords_cover_new_icons(self):
+        from src import icons
+        found = {m[1] for m in icons.match("The scientist studied the atom, the heart, a bird, the forest, a train and the temple.")}
+        self.assertTrue({"atom", "heart", "bird", "tree", "train", "column"} <= found)
+
+
+class ScienceDiagramTests(unittest.TestCase):
+    def test_every_diagram_renders_inside_the_card_and_is_tagged(self):
+        import tempfile
+        from src import science
+        from PIL import Image
+        self.assertEqual(len(science.RENDER), 12)
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, fn in science.RENDER.items():
+                p = fn(Path(tmp) / f"{name}.png")
+                im = Image.open(p)
+                self.assertEqual(im.size[1] % 2, 0, name)
+                self.assertLessEqual(im.size[0], 676, name)
+                self.assertGreater(im.getchannel("A").getbbox()[2], 100, name)
+
+    def test_only_made_when_narration_names_the_subject(self):
+        import tempfile
+        from src import science
+        self.assertEqual(science.pick("The ship hit an iceberg at night.")[0], None)
+        self.assertEqual(science.pick("Inside every cell is DNA.")[0], "dna")
+        self.assertEqual(science.pick("Inside every cell is DNA.", used={"dna"})[0], "cell")
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = [{"narration": "The ship hit an iceberg.", "explain": {}},
+                      {"narration": "The volcano erupted and lava flowed.", "explain": {}},
+                      {"narration": "Again the volcano erupted.", "explain": {}},
+                      {"narration": "The heart pumps blood.", "explain": {"board": {"lines": ["a", "b", "c"]}}}]
+            self.assertEqual(science.attach(scenes, tmp), 1)               # none for ship, none repeated, none on a busy scene
+            self.assertNotIn("panel_pngs", scenes[0]["explain"])
+            self.assertEqual(scenes[1]["explain"]["science"]["subject"], "volcano")
+
+    def test_diagram_appears_when_subject_word_is_spoken_in_real_render(self):
+        import shutil, subprocess, tempfile
+        from src import edit, science
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            narr = "Long before anyone noticed. " * 3 + "Then the volcano erupted with lava and ash. " + "More words follow here. " * 3
+            scenes = [{"narration": "Opening words.", "explain": {}}, {"narration": narr, "explain": {}}]
+            science.attach(scenes, tmp)
+            wins = edit.panel_windows(scenes, [6.0, 30.0])
+            self.assertEqual(len(wins), 1)
+            self.assertGreater(wins[0][1], 6.0 + 2.5)                       # later than the default slot: waited for the word
+            graph, inputs = edit.overlay_graph(wins, True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=1920x1080:r=10:d=36", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "36",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+
+
+class AnimatedDataTests(unittest.TestCase):
+    def test_counter_counts_up_to_exact_spoken_value(self):
+        from src import edit
+        for text, final in (("2,224 people", "2,224 PEOPLE"), ("32%", "32%"), ("3.5 times", "3.5 TIMES")):
+            lines = edit.counter_steps(text, 10.0, 16.0)
+            self.assertTrue(lines, text)
+            self.assertTrue(lines[-1].endswith(final), lines[-1])
+            self.assertTrue(lines[-2].endswith(final))
+            self.assertNotIn(final, lines[0].split(",,")[-1])
+        first = edit.counter_steps("2,224 people", 10.0, 16.0)[0].split("}")[-1]
+        self.assertNotEqual(first, "2,224 PEOPLE")
+        values = [int(re.sub(r"\D", "", l.split(",,")[-1].split("}")[-1].split(" ")[0]) or 0) for l in edit.counter_steps("500 men", 0, 6)[:-1]]
+        self.assertEqual(values, sorted(values))          # never goes backwards
+
+    def test_counter_skips_years_words_and_short_windows(self):
+        from src import edit
+        self.assertEqual(edit.counter_steps("1912", 0, 6), [])
+        self.assertEqual(edit.counter_steps("Titanic", 0, 6), [])
+        self.assertEqual(edit.counter_steps("500 men", 0, 1.5), [])
+
+    def test_area_style_only_from_validated_points(self):
+        from src import lessons, panels
+        import tempfile
+        n = "Population was 100 in 1900, 200 in 1950 and 400 in 2000."
+        raw = {"title": "Population", "style": "area", "points": [{"x": "1900", "y": "100"}, {"x": "1950", "y": "200"}, {"x": "2000", "y": "400"}]}
+        ok = lessons.sanitize_line(raw, n)
+        self.assertEqual(ok["style"], "area")
+        bad = lessons.sanitize_line({**raw, "points": raw["points"][:2] + [{"x": "2000", "y": "999"}]}, n)
+        self.assertIsNone(bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            a = panels.line(ok, Path(tmp) / "a.png")
+            b = panels.line({k: v for k, v in ok.items() if k != "style"}, Path(tmp) / "b.png")
+            from PIL import Image
+            self.assertNotEqual(Image.open(a).tobytes(), Image.open(b).tobytes())
+
+    def test_chart_draws_itself_in_real_render(self):
+        import shutil, subprocess, tempfile
+        from src import edit, lessons, panels
+        from PIL import Image
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not installed")
+        n = "Population was 100 in 1900, 200 in 1950 and 400 in 2000."
+        data = lessons.sanitize_line({"title": "Population", "style": "area", "points": [{"x": "1900", "y": "100"}, {"x": "1950", "y": "200"}, {"x": "2000", "y": "400"}]}, n)
+        with tempfile.TemporaryDirectory() as tmp:
+            png = panels.line(data, Path(tmp) / "panel_01_line.png")
+            graph, inputs = edit.overlay_graph([(str(png), 2.0, 9.0, 1148, 170)], True, first_input=1)
+            out = Path(tmp) / "o.mp4"
+            r = subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "color=c=0x303030:s=1920x1080:r=10:d=10", *inputs,
+                                "-filter_complex", graph.replace("subtitles=subs.ass", "null"), "-map", "[vout]", "-t", "10",
+                                "-pix_fmt", "yuv420p", str(out)], cwd=tmp, capture_output=True, timeout=240)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            def ink(t):
+                subprocess.run(["ffmpeg", "-y", "-ss", str(t), "-i", str(out), "-frames:v", "1", f"{tmp}/f{t}.png"], capture_output=True)
+                im = Image.open(f"{tmp}/f{t}.png").convert("RGB").crop((1148, 170, 1824, 700))
+                return sum(1 for px in im.getdata() if px[0] > 200 and px[1] > 160 and px[2] < 120)      # gold pixels
+            early, late = ink(2.8), ink(6.0)
+            self.assertGreater(late, early * 1.5, f"chart did not draw progressively ({early} -> {late})")

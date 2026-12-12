@@ -303,7 +303,7 @@ SCENES:
     # does not stop every video. Same validation (normalize_evidence); never invents anything.
     try:
         from . import wiki_evidence
-        queries = [script.get("_topic_name", ""), script.get("title", "")] + [str(t) for t in script.get("wiki_terms", [])[:3]]
+        queries = [script.get("_topic_name", ""), script.get("title", "")] + [str(t) for t in script.get("wiki_terms", [])[:5]]
         found = wiki_evidence.collect(script, [q for q in queries if q])
         claims, wiki_reason = normalize_evidence(found, len(scenes), search_urls=found.get("_search_urls"))
         if claims:

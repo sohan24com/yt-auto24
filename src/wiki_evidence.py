@@ -16,7 +16,7 @@ she they who which when where while after before during about than then them the
 more most some such only other many much each both between through under until because being what will can may might just
 """.split())
 MIN_SHARED, MIN_RATIO = 4, 0.5
-MAX_ARTICLES, PER_SCENE = 4, 2
+MAX_ARTICLES, PER_SCENE = 6, 3
 
 
 def _get(params, timeout=15):
