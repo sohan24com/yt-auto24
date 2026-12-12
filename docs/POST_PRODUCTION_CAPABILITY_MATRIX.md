@@ -84,3 +84,8 @@ The quality report now records measured word-level timestamp coverage per scene.
 ## Production sign-off boundary
 
 The pipeline records technical checks and editorial heuristics, but it cannot certify factual interpretation, historical authenticity, natural voice performance, or audience retention. Review the complete rendered master and Shorts on a phone and desktop before public release. Thumbnail scores remain design heuristics, not CTR predictions.
+
+
+## Sampled visual continuity review
+
+After rendering, the quality report creates a low-resolution contact sheet sampled from the finished master and flags unusually large adjacent brightness or saturation changes. The contact sheet is a human-review aid only: a hard cut, flashback, archival insert, night-to-day transition or intentional grade change may be correct. The system does not automatically flatten those differences or claim semantic understanding of every frame.
