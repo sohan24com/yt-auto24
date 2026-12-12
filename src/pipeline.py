@@ -140,6 +140,15 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             Path(final).parent, (script or {}).get("scenes", []), timings=word_timings)
         if report["word_timing"]["warning"]:
             print("CAPTION TIMING WARNING:", report["word_timing"]["warning"])
+        try:
+            report["visual_continuity"] = quality.visual_continuity_report(
+                final, total, Path(final).parent / "visual_review.jpg")
+            if report["visual_continuity"]["flagged_transitions"]:
+                print("VISUAL REVIEW WARNING:", len(report["visual_continuity"]["flagged_transitions"]),
+                      "large sampled shot changes; inspect visual_review.jpg")
+        except Exception as visual_exc:
+            report["visual_continuity"] = {"status": "unavailable",
+                                           "warning": type(visual_exc).__name__}
         report_path = Path(final).parent / "quality_report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print("DOCUMENTARY QUALITY SCORE:", report["score"], "/ 100")
