@@ -699,7 +699,7 @@ Below are numbered beats: what the narrator says during one ~5 second shot. For 
          what, where, what is happening). No real person's face, no text, no names.
 BEATS:
 {lines}
-Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":"","character":""}}]}}"""
+Return JSON: {{"shots":[{{"i":0,"q":"","alt":"","real":"","draw":""}}]}}"""
         try:
             reply = gemini(prompt, temperature=0.4)
             items = reply if isinstance(reply, list) else (reply or {}).get("shots", [])
