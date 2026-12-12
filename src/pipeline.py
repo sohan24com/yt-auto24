@@ -5,7 +5,7 @@ from pathlib import Path
 from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, icons as ICONS, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
-from . import quality, quality_score as QS, story as STORY, three_d as THREE_D
+from . import quality, quality_score as QS, story as STORY, three_d as THREE_D, edl as EDL
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
@@ -1050,6 +1050,17 @@ def main():
         else:
             raise RuntimeError(f"quality gate failed 3x: {problems}")
 
+        # Export an editable, source-attributed timeline sidecar for review and future NLE handoff.
+        timeline_plans = _load_state(wd).get("geometry", {}).get("plans", [])
+        timeline_report = EDL.write_timeline(
+            scenes, starts, durs, timeline_plans, script.get("_asset_manifest", []), wd, final)
+        print("TIMELINE EDL:", json.dumps({
+            "clips": timeline_report["clip_count"],
+            "duration_seconds": timeline_report["duration_seconds"],
+            "json": str(timeline_report["json"]),
+            "csv": str(timeline_report["csv"]),
+        }, ensure_ascii=False), flush=True)
+
         # A manual full-length render-review run must never touch YouTube or Drive.
         # It exits after the complete master and quality gate are ready.
         if os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1":
@@ -1065,6 +1076,8 @@ def main():
                 "word_timing": V.word_timing_report(
                     wd, scenes, timings=V.word_times(wd, scenes)),
                 "semantic_visual_review": script.get("_vision_review", {}),
+                "timeline_edl": str(timeline_report["json"]),
+                "timeline_edl_csv": str(timeline_report["csv"]),
                 "three_d": json.loads((Path(wd) / "three_d_report.json").read_text(encoding="utf-8"))
                            if (Path(wd) / "three_d_report.json").is_file() else {"status": "not_run"},
                 "published_to_youtube": False,
@@ -1151,6 +1164,8 @@ def main():
         drive_video = D.upload(final, f"{today}_{meta['title'][:40]}.mp4")
         manifest_drive_id = D.upload(manifest_path, f"{today}_asset_manifest.json")
         story_drive_id = D.upload(story_path, f"{today}_story_blueprint.json")
+        timeline_edl_drive_id = D.upload(timeline_report["json"], f"{today}_timeline_edl.json")
+        timeline_edl_csv_drive_id = D.upload(timeline_report["csv"], f"{today}_timeline_edl.csv")
         quality_report_path = Path(wd) / "quality_report.json"
         visual_review_path = Path(wd) / "visual_review.jpg"
         quality_report_drive_id = (D.upload(quality_report_path, f"{today}_quality_report.json")
@@ -1167,6 +1182,8 @@ def main():
                                      for drive_id, item in zip(thumb_ids, selected_thumbs)],
                "drive_video_id": drive_video, "asset_manifest_drive_id": manifest_drive_id,
                "story_blueprint_drive_id": story_drive_id,
+               "timeline_edl_drive_id": timeline_edl_drive_id,
+               "timeline_edl_csv_drive_id": timeline_edl_csv_drive_id,
                "quality_report_drive_id": quality_report_drive_id,
                "visual_review_drive_id": visual_review_drive_id,
                "story_quality": script.get("story_quality", {}),
