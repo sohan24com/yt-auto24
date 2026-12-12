@@ -1006,6 +1006,27 @@ def main():
         else:
             raise RuntimeError(f"quality gate failed 3x: {problems}")
 
+        # A manual full-length render-review run must never touch YouTube or Drive.
+        # It exits after the complete master and quality gate are ready.
+        if os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1":
+            report = {
+                "status": "rendered_not_published",
+                "topic": topic.get("topic", "") if isinstance(topic, dict) else str(topic),
+                "duration_seconds": round(float(total), 3),
+                "video_path": str(final),
+                "video_size_bytes": final.stat().st_size if final.is_file() else 0,
+                "quality_gate": "passed",
+                "forced_alignment_enabled": os.environ.get("YT_AUTO24_FORCED_ALIGNMENT") == "1",
+                "subject_tracking_enabled": os.environ.get("YT_AUTO24_SUBJECT_TRACKING") == "1",
+                "published_to_youtube": False,
+                "uploaded_to_drive": False,
+            }
+            (Path(wd) / "render_only_report.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            print("RENDER ONLY: full documentary passed the technical gate; no YouTube/Drive upload performed.")
+            print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+            return
+
         # Rendering may take tens of minutes; replace any pre-render YouTube
         # transport so the idempotency lookup/upload starts on a live connection.
         Y.refresh_yt_client()
