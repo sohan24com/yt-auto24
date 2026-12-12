@@ -104,3 +104,31 @@ if __name__ == "__main__":
     unittest.main()
 
 
+
+
+class GroqRateLimitWaitTests(unittest.TestCase):
+    def _resp(self, status, text="", headers=None):
+        r = FakeResponse(status)
+        r.text = text
+        r.headers = headers or {}
+        return r
+
+    def test_wait_is_read_from_header_or_message(self):
+        self.assertEqual(common._groq_retry_wait(self._resp(429, "", {"retry-after": "12"})), 12.0)
+        self.assertAlmostEqual(common._groq_retry_wait(self._resp(429, "Please try again in 7.2s.")), 7.2)
+        self.assertAlmostEqual(common._groq_retry_wait(self._resp(429, "try again in 1m3.5s")), 63.5)
+        self.assertIsNone(common._groq_retry_wait(self._resp(429, "nothing useful")))
+
+    def test_no_wait_when_request_is_bigger_than_the_limit(self):
+        self.assertIsNone(common._groq_retry_wait(self._resp(429, "Limit 8000, Requested 9000. try again in 5s")))
+
+    def test_grounded_groq_waits_once_then_succeeds(self):
+        ok = FakeResponse(200, {"output_text": '{"a": 1}', "output": []})
+        limited = self._resp(429, "Please try again in 2s.")
+        with patch.object(common, "env", side_effect=lambda n, r=True: "gk" if n == "GROQ_API_KEY" else ""), \
+             patch("src.common.requests.post", side_effect=[limited, ok]) as post, \
+             patch("src.common.time.sleep") as sleep:
+            out = common._groq("p", grounding=True)
+        self.assertEqual(out["a"], 1)
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_called_once()

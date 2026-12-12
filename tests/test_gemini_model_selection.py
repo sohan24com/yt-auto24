@@ -82,8 +82,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
             "gemini-3.8-flash",
             "gemini-flash-latest",
         ], general)
-        self.assertEqual(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest",
-                          "gemini-3.5-flash-lite-preview"], grounding)
+        self.assertEqual(["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite-preview", "gemini-3.5-flash",
+                          "gemini-flash-latest"], grounding)
         self.assertEqual(3, get.call_count)
         self.assertEqual(3, common._GEMINI_LISTMODEL_CALLS)
         self.assertEqual("key-one", get.call_args_list[0].kwargs["params"]["key"])
