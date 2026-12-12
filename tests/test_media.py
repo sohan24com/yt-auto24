@@ -132,7 +132,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([
             "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"
         ], models)
-        self.assertEqual(["gemini-2.5-flash-lite"], grounding_models)
+        self.assertEqual(["gemini-2.5-flash-lite", "gemini-3.5-flash-lite"], grounding_models)
         common._MODELS = {}
         common._MODEL_CATALOG = None
         common._MODEL_DISCOVERY_FAILED = False
