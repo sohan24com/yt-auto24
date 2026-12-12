@@ -33,6 +33,18 @@ def _numbers(text):
     return {n.replace(",", "") for n in re.findall(r"\d[\d,]*\.?\d*", str(text))}
 
 
+def _strong_numbers(text):
+    """Numbers that must agree exactly: years, counts with 3+ digits or a thousands comma. Small numbers (day of month,
+    clock times) are written too many ways ('6 December' / 'December 6') to demand a literal match."""
+    return {n for n in _numbers(text) if len(n.replace(".", "")) >= 3}
+
+
+def _proper(text):
+    """Capitalised words that are not the first word of the sentence: names of ships, places, people."""
+    words = re.findall(r"[A-Za-z][\w'-]*", str(text))
+    return {w.lower() for w in words[1:] if w[0].isupper() and len(w) >= 3 and w.lower() not in STOP}
+
+
 def _sentences(text):
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])", re.sub(r"\s+", " ", str(text))) if len(s.strip()) > 25]
 
@@ -67,38 +79,60 @@ def article_text(title):
 
 
 def match(claim, source_sentences):
-    """Best (score, sentence) from the source for this claim, or None when they do not clearly agree."""
-    ct, cn = _tokens(claim), _numbers(claim)
+    """Best (score, sentence) from the source for this claim, or None when they do not clearly agree.
+    Agreement = every strong number of the claim is in the source sentence AND either >=50% of the claim's distinctive
+    words are shared (>=3-4 words) or at least two names (ships, places, people) plus a third word are shared."""
+    ct, cn, cp = _tokens(claim), _strong_numbers(claim), _proper(claim)
     need = MIN_SHARED - 1 if cn else MIN_SHARED     # a matching number is itself strong evidence
-    if len(ct) < need:
+    if len(ct) < 3:
         return None
     best = None
     for s in source_sentences:
         st = _tokens(s)
         shared = ct & st
-        if len(shared) < need or len(shared) / len(ct) < MIN_RATIO:
+        if cn and not cn <= _numbers(s):
             continue
-        if cn and not cn <= _numbers(s):          # every number we state must be in the source sentence
+        ratio = len(shared) / len(ct)
+        names = len(cp & _tokens(s) & ct) if cp else 0
+        ok = (len(shared) >= need and ratio >= MIN_RATIO) or (names >= 2 and len(shared) >= 3 and ratio >= 0.35)
+        if not ok:
             continue
-        score = len(shared) / len(ct)
+        score = ratio + 0.1 * names
         if best is None or score > best[0]:
             best = (score, s)
     return best
 
 
-def collect(script, queries):
-    """{'claims': [...], '_search_urls': [...]} in the shape normalize_evidence() expects; empty claims when nothing agrees."""
-    articles = find_articles(queries)
-    sources = []
-    for title, url in articles:
-        text = article_text(title)
-        if text:
-            sources.append((title, url, _sentences(text)))
-    rows = []
-    for number, scene in enumerate(script.get("scenes", []) if isinstance(script, dict) else [], 1):
-        found = 0
+def _claim_query(text, limit=5):
+    """Search words for one scene: its names first (ships, places, people), then its other distinctive words."""
+    names = re.findall(r"(?<!^)(?<![.!?] )\b[A-Z][a-z][\w'-]+", str(text))
+    words = names + [w for w in re.findall(r"[a-z]{5,}", str(text).lower()) if w not in STOP]
+    return " ".join(list(dict.fromkeys(words))[:limit])
+
+
+def collect(script, queries, max_articles=12):
+    """{'claims': [...], '_search_urls': [...]} in the shape normalize_evidence() expects; empty claims when nothing agrees.
+    Pass 1 uses the topic articles; scenes still uncovered then search Wikipedia with their own names/words."""
+    sources, urls = [], []
+    cache = {}
+
+    def add(found):
+        for title, url in found:
+            if title in cache or len(cache) >= max_articles:
+                continue
+            text = article_text(title)
+            cache[title] = bool(text)
+            if text:
+                sources.append((title, url, _sentences(text)))
+                urls.append(url)
+
+    add(find_articles(queries))
+    scenes = script.get("scenes", []) if isinstance(script, dict) else []
+
+    def rows_for(number, scene):
+        out = []
         for claim in _sentences(scene.get("narration", "")):
-            if found >= PER_SCENE:
+            if len(out) >= PER_SCENE:
                 break
             best = None
             for title, url, sents in sources:
@@ -106,8 +140,29 @@ def collect(script, queries):
                 if m and (best is None or m[0] > best[0]):
                     best = (m[0], m[1], title, url)
             if best:
-                rows.append({"scene": number, "claim": claim[:600], "evidence": best[1][:1200],
-                             "source": f"Wikipedia: {best[2]}", "source_url": best[3],
-                             "confidence": "high" if best[0] >= 0.75 else "medium"})
-                found += 1
-    return {"claims": rows, "_search_urls": [url for _, url in articles]}
+                out.append({"scene": number, "claim": claim[:600], "evidence": best[1][:1200],
+                            "source": f"Wikipedia: {best[2]}", "source_url": best[3],
+                            "confidence": "high" if best[0] >= 0.75 else "medium"})
+        return out
+
+    rows, uncovered = [], []
+    for number, scene in enumerate(scenes, 1):
+        got = rows_for(number, scene)
+        if not got and len(cache) < max_articles:
+            q = _claim_query(scene.get("narration", ""))
+            if q:
+                add(find_articles([q], limit=2))
+                got = rows_for(number, scene)
+        rows += got
+        if not got:
+            uncovered.append(number)
+    for number in list(uncovered):                      # later articles may cover earlier scenes
+        got = rows_for(number, scenes[number - 1])
+        if got:
+            rows += got
+            uncovered.remove(number)
+    rows.sort(key=lambda r: r["scene"])
+    print(f"wikipedia evidence: {len({r['scene'] for r in rows})}/{len(scenes)} scenes covered from {len(sources)} articles"
+          + (f"; uncovered scenes {uncovered[:12]}" if uncovered else "")
+          + (f"; articles: {[t for t, _, _ in sources][:6]}" if sources else "; no articles found"))
+    return {"claims": rows, "_search_urls": urls}

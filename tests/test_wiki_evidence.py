@@ -87,3 +87,25 @@ class FactCheckFallbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoverageTests(unittest.TestCase):
+    def test_names_match_dramatic_paraphrase_and_scene_search_adds_articles(self):
+        imo = ("SS Imo was a Norwegian steamship that collided with the French munitions ship SS Mont-Blanc in Halifax harbour. "
+               "Imo had been chartered to carry relief supplies for Belgium.")
+        def get(url, params=None, headers=None, timeout=None):
+            q = params.get("srsearch", "") + params.get("titles", "")
+            if params.get("list") == "search":
+                return FakeResp({"query": {"search": [{"title": "SS Imo" if "Imo" in q else "Halifax Explosion"}]}})
+            title = params["titles"]
+            return FakeResp({"query": {"pages": [{"title": title, "extract": imo if title == "SS Imo" else ARTICLE}]}})
+        sc = script(["The Norwegian steamship Imo rammed the French ship Mont-Blanc inside the crowded harbour that morning.",
+                     "About 2,000 people were killed by the blast, debris, fires, or collapsed buildings."])
+        with patch("src.wiki_evidence.requests.get", side_effect=get):
+            found = W.collect(sc, ["The Halifax Explosion"])
+        self.assertEqual({r["scene"] for r in found["claims"]}, {1, 2})
+
+    def test_small_numbers_may_be_written_differently_but_years_may_not(self):
+        src = W._sentences("The Halifax Explosion occurred on the morning of 6 December 1917 in Halifax, Nova Scotia.")
+        self.assertIsNotNone(W.match("On December 6 1917 the Halifax Explosion occurred on that morning in Nova Scotia.", src))
+        self.assertIsNone(W.match("On December 6 1927 the Halifax Explosion occurred on that morning in Nova Scotia.", src))
