@@ -516,7 +516,8 @@ def build_once(wd, validation_feedback=None):
     # Older resumable checkpoints may contain a legacy fictional-character prompt suffix.
     queries = [[(q, alt, real, re.sub(
         r"\s*Recurring fictional character appearance \(keep identical\):.*$", "", draw,
-        flags=re.IGNORECASE)) for q, alt, real, draw in row] for row in queries]
+        flags=re.IGNORECASE)) for q, alt, real, draw in (_query_fields(item) for item in row)]
+        for row in queries]
     media_shots = _shots_for_media_feedback(validation_feedback, plans) if render_only_retry else {}
     wiki_terms = list(dict.fromkeys(
         [str(t) for t in script.get("wiki_terms", []) if t]
