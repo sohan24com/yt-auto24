@@ -173,8 +173,8 @@ GEMINI_MODEL_PREFERENCES = {
     ),
     # gemini-2.5-* returned HTTP 404 on the 2026-12-12 run, which held every video ("no valid search-linked claim
     # evidence"). Newer allowlisted models follow, so grounded fact-checking keeps working when 2.5 disappears.
-    "grounding": ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest",
-                  "gemini-3.5-flash-lite"),
+    "grounding": ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash",
+                  "gemini-flash-latest"),
 }
 GEMINI_FALLBACK_MODELS = GEMINI_MODEL_PREFERENCES["general"]
 GEMINI_BLOCKED_MODELS = ("gemini-2-flash", "gemini-2-flash-lite")
@@ -514,6 +514,32 @@ class GroqUnavailableError(RuntimeError):
     """Raised after bounded attempts across configured Groq API keys and models."""
 
 
+def _groq_retry_wait(response):
+    """Seconds Groq asks us to wait after an HTTP 429 (Retry-After header, or 'try again in 7.2s' in the message);
+    None when unknown or when the request itself is larger than the limit (waiting cannot help)."""
+    try:
+        text = response.text or ""
+    except Exception:
+        text = ""
+    m = re.search(r"Limit\s+(\d+),\s*Requested\s+(\d+)", text)
+    if m and int(m.group(2)) > int(m.group(1)):
+        return None
+    header = None
+    try:
+        header = response.headers.get("retry-after")
+    except Exception:
+        pass
+    if header:
+        try:
+            return float(header)
+        except ValueError:
+            pass
+    m = re.search(r"try again in\s+(?:(\d+)m)?\s*([\d.]+)s", text)
+    if m:
+        return float(m.group(1) or 0) * 60 + float(m.group(2))
+    return None
+
+
 def _groq(prompt, system=None, json_out=True, temperature=0.9, grounding=False,
           request_timeout=20, total_timeout=90, max_completion_tokens=4096):
     keys = list(dict.fromkeys(k.strip() for k in (
@@ -553,6 +579,20 @@ def _groq(prompt, system=None, json_out=True, temperature=0.9, grounding=False,
                         json=payload,
                         timeout=min(float(request_timeout), remaining),
                     )
+                    if response.status_code == 429:
+                        # per-minute token limit: wait the advised time once, then try the same request again
+                        wait = _groq_retry_wait(response)
+                        budget = deadline - time.monotonic()
+                        if wait is not None and wait + 1 <= min(45.0, budget - 5.0):
+                            print(f"Groq rate limit: waiting {wait + 1:.0f}s then retrying {model} once")
+                            time.sleep(wait + 1)
+                            response = requests.post(
+                                "https://api.groq.com/openai/v1/responses",
+                                headers={"Authorization": f"Bearer {key}",
+                                         "Content-Type": "application/json"},
+                                json=payload,
+                                timeout=max(5.0, min(float(request_timeout), deadline - time.monotonic())),
+                            )
                     if response.status_code != 200:
                         hint = _provider_error_hint(response)
                         last = f"{model}: HTTP {response.status_code}{hint}"
