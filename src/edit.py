@@ -137,7 +137,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
                 from . import tracking
                 box = focus.get("box", (960, 540, 1200, 700))
                 normalized = (box[0] / 1920, box[1] / 1080, box[2] / 1920, box[3] / 1080)
-                tracked = tracking.track_subject(p, Path(str(out) + ".tracked.mp4"), normalized)
+                tracked = tracking.track_subject(p, Path(str(out) + ".tracked.mp4"), normalized, max_duration=d)
                 if tracked:
                     p = str(tracked)
             except Exception as exc:
