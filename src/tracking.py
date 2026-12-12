@@ -20,7 +20,7 @@ def smooth_center(previous, current, weight=0.35):
                  for a, b in zip(previous, current))
 
 
-def track_subject(source, output, box, zoom=1.16):
+def track_subject(source, output, box, zoom=1.16, max_duration=None):
     """Track optical-flow features inside normalized (x0,y0,x1,y1) subject bounds.
 
     Writes a silent MP4 with a gently moving 16:9 crop, or returns None if tracking
@@ -81,9 +81,13 @@ def track_subject(source, output, box, zoom=1.16):
         cap.release()
         return None
     frames, tracked = 0, 0
+    max_frames = (max(2, int(float(fps) * float(max_duration)))
+                  if max_duration is not None else None)
     try:
         frame = first
         while True:
+            if max_frames is not None and frames >= max_frames:
+                break
             cx, cy = clamp_center(center[0], center[1], width, height, crop_w, crop_h)
             left, top = int(round(cx - crop_w / 2)), int(round(cy - crop_h / 2))
             crop = frame[top:top + crop_h, left:left + crop_w]
