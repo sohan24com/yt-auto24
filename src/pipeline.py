@@ -119,6 +119,15 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
         if message:
             print("WARNING:", message)
             notify(message)
+    vision_review = (script or {}).get("_vision_review", {})
+    report["visual_semantic_match"] = vision_review
+    vision_required = bool(cfg().get("publishing", {}).get("require_vision_review", True))
+    render_only = os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1"
+    vision_rows = vision_review.get("shots", []) if isinstance(vision_review, dict) else []
+    if vision_required and not render_only:
+        incomplete = [row for row in vision_rows if row.get("status") != "verified"]
+        if incomplete:
+            bad.append(f"semantic visual review incomplete: {len(incomplete)}/{len(vision_rows)} shots need review")
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
@@ -620,11 +629,29 @@ def build_once(wd, validation_feedback=None):
                                            beats_[positions[i][0]][positions[i][1]],
                                            script.get("setting") or "", wd, variant=i + 50),
     )
+    vision_summary = {"checked": 0, "poor": 0, "replaced": 0, "still_poor": 0}
     try:
-        VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
-                              topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+        vision_summary = VISION.review_footage(
+            flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+            topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
     except Exception as exc:
         print(f"vision check skipped after an internal error ({type(exc).__name__})")
+    vision_rows = []
+    for index, ((scene_index, beat_index), asset) in enumerate(zip(positions, flat)):
+        score = asset.get("vision_score")
+        vision_rows.append({
+            "shot": index + 1, "scene": scene_index + 1, "beat": beat_index + 1,
+            "narration_excerpt": str(scenes[scene_index].get("narration", ""))[:220],
+            "asset_source": asset.get("source", "unknown"),
+            "asset_id": asset.get("asset_id", ""),
+            "vision_score": score,
+            "status": "verified" if isinstance(score, int) and score >= VISION.PASS_SCORE
+                      else "needs_review" if isinstance(score, int) else "not_checked",
+        })
+    script["_vision_review"] = {"summary": vision_summary, "shots": vision_rows,
+                                "model_check_enabled": bool(os.environ.get("GEMINI_VISION_KEY")
+                                                             or os.environ.get("GEMINI_API_KEY"))}
+
     fcfg = cfg().get("footage", {})
     try:
         if fcfg.get("illustrations", True):
