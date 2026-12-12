@@ -1068,6 +1068,12 @@ def main():
         drive_video = D.upload(final, f"{today}_{meta['title'][:40]}.mp4")
         manifest_drive_id = D.upload(manifest_path, f"{today}_asset_manifest.json")
         story_drive_id = D.upload(story_path, f"{today}_story_blueprint.json")
+        quality_report_path = Path(wd) / "quality_report.json"
+        visual_review_path = Path(wd) / "visual_review.jpg"
+        quality_report_drive_id = (D.upload(quality_report_path, f"{today}_quality_report.json")
+                                   if quality_report_path.is_file() else None)
+        visual_review_drive_id = (D.upload(visual_review_path, f"{today}_visual_review.jpg")
+                                  if visual_review_path.is_file() else None)
         thumb_ids = [D.upload(t, f"{today}_{t.name}") for t in thumbs]
 
         rec = {"video_id": None, "url": "", "created": now().isoformat(),
@@ -1078,6 +1084,8 @@ def main():
                                      for drive_id, item in zip(thumb_ids, selected_thumbs)],
                "drive_video_id": drive_video, "asset_manifest_drive_id": manifest_drive_id,
                "story_blueprint_drive_id": story_drive_id,
+               "quality_report_drive_id": quality_report_drive_id,
+               "visual_review_drive_id": visual_review_drive_id,
                "story_quality": script.get("story_quality", {}),
                "central_question": script.get("central_question", ""),
                "title_promise": script.get("title_promise", ""),
