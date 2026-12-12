@@ -33,6 +33,7 @@ def track_subject(source, output, box, zoom=1.16):
         print("subject tracking skipped: install requirements-tracking.txt")
         return None
     source, output = Path(source), Path(output)
+    output.unlink(missing_ok=True)
     cap = cv2.VideoCapture(str(source))
     if not cap.isOpened():
         return None
