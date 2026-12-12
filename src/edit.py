@@ -1,4 +1,4 @@
-import json, re, shutil, subprocess
+import json, os, re, shutil, subprocess
 from pathlib import Path
 from PIL import Image
 from . import director
@@ -112,9 +112,14 @@ def plan_shots(d, fast=0.0, scene=None, scene_index=0, scene_count=10):
     return planned
 
 
-def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None, post=None):
+def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None,
+                post=None, color_reference=None, stabilize=None):
     p = str(asset["path"])
-    focus = asset.get("focus") if isinstance(asset.get("focus"), dict) and asset.get("kind") != "video" else None
+    from . import postfx
+    color_filter = postfx.match_filter(postfx.measure(p), color_reference)
+    stabilize = ((cfg().get("video") or {}).get("stabilize_video", True)
+                 if stabilize is None else bool(stabilize))
+    focus = asset.get("focus") if isinstance(asset.get("focus"), dict) else None
     if camera_movement:
         requested = str(camera_movement).lower().replace("-", "_").replace(" ", "_")
         movement = {"pan_left": "drift_left", "pan_right": "drift_right",
@@ -125,9 +130,22 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         movement = "hold"
     grade = grade_for(emotion)
     if asset["kind"] == "video":
-        # Preserve real camera movement in footage; do not add a synthetic zoom to every clip.
-        vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
-              f"scale=1920:1080,fps={FPS},{grade}")
+        # Preserve real camera movement; opt-in subject tracking reframes only selected shots.
+        if (focus and (cfg().get("video") or {}).get("track_subject", True)
+                and os.environ.get("YT_AUTO24_SUBJECT_TRACKING", "1").strip() != "0"):
+            try:
+                from . import tracking
+                box = focus.get("box", (960, 540, 1200, 700))
+                normalized = (box[0] / 1920, box[1] / 1080, box[2] / 1920, box[3] / 1080)
+                tracked = tracking.track_subject(p, Path(str(out) + ".tracked.mp4"), normalized, max_duration=d)
+                if tracked:
+                    p = str(tracked)
+            except Exception as exc:
+                print(f"subject tracking skipped ({type(exc).__name__})", flush=True)
+        # FFmpeg deshake is filter-gated and optional; unsupported builds stay on original footage.
+        stabilizer = postfx.stabilization_filter(stabilize)
+        vf = (f"{stabilizer + ',' if stabilizer else ''}scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
+              f"scale=1920:1080,fps={FPS},{color_filter},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
     else:
@@ -178,7 +196,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         else:
             y = "ih/2-(ih/zoom/2)"
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
-              f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{grade}")
+              f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{color_filter},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
         if focus and focus.get("style") in ("ring", "arrow") and d >= 3.0:
@@ -1351,12 +1369,45 @@ def overlay_graph(windows, glass=True, first_input=2):
     return ";".join(parts), inputs
 
 
+def render_profile_for_assets(assets):
+    """Stable fingerprint of source color balance and optional post-production switches."""
+    from . import postfx
+    profiles = [postfx.measure(asset.get("path")) for asset in assets]
+    return {"version": 3, "color_reference": postfx.reference_profile(profiles),
+            "stabilize_video": bool((cfg().get("video") or {}).get("stabilize_video", True)),
+            "track_subject": bool((cfg().get("video") or {}).get("track_subject", True)),
+            "color_match": True}
+
+
+def render_profile_matches(workdir, assets):
+    try:
+        saved = json.loads((Path(workdir) / "shot_render_profile.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return False
+    return saved == render_profile_for_assets(assets)
+
+
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
     shots, n, clock = [], 0, 0.0
     shot_labels = []
     shot_decisions = shot_decisions or [[] for _ in scenes]
+    all_assets = [asset for scene_assets in assets_by_scene for asset in scene_assets]
+    render_profile = render_profile_for_assets(all_assets)
+    color_reference = render_profile["color_reference"]
+    profile_path = wd / "shot_render_profile.json"
+    try:
+        previous_profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        previous_profile = None
+    if previous_profile != render_profile:
+        for cached_shot in wd.glob("shot*.mp4"):
+            cached_shot.unlink(missing_ok=True)
+        (wd / "final.mp4").unlink(missing_ok=True)
+        profile_path.write_text(json.dumps(render_profile, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("shot render profile changed; invalidated old cached shot renders", flush=True)
+    print("shot color reference:", color_reference, flush=True)
     for scene_i, (scene, plan, assets) in enumerate(zip(scenes, plans, assets_by_scene)):
         decisions = shot_decisions[scene_i] if scene_i < len(shot_decisions) else []
         for shot_i, (l, a) in enumerate(zip(plan, assets)):
@@ -1375,7 +1426,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                 render_shot(a, l, o, n, punch=clock < 10.0, post=fx,
                             emotion=scene.get("emotion", ""),
                             movement=decision.get("movement") or moves_for(category)[n % 4],
-                            camera_movement=camera_movement)
+                            camera_movement=camera_movement, color_reference=color_reference)
             shots.append(o)
             shot_labels.append((clock, clock + l, _source_label(a)))
             clock += l

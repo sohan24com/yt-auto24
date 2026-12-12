@@ -5,7 +5,7 @@ from pathlib import Path
 from . import topic as T, script as S, voice as V, footage as F, edit as E, explain as EX, focus as FOCUS, mapview as MAPS, diagram as DIAG, evidence_frame as EVID, icons as ICONS, panels as PANELS, relevance as RELEVANCE, split as SPLIT, report as REPORT
 from . import thumbnail as TH, shorts as SH, drive as D, youtube as Y
 from .common import cfg, now, load_videos, save_video, notify
-from . import quality, quality_score as QS, story as STORY
+from . import quality, quality_score as QS, story as STORY, three_d as THREE_D, edl as EDL
 from .evidence import evidence_record, manifest_rows
 from . import director as DR, toolchain as TC
 from . import vision as VISION
@@ -80,7 +80,7 @@ def media_problems(path, expected_duration=None, portrait=False, min_bytes=1 << 
     return issues
 
 
-def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None):
+def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=None, script=None, word_timings=None):
     c = cfg()["video"]
     bad = []
     audio_review = {}
@@ -119,6 +119,14 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
         if message:
             print("WARNING:", message)
             notify(message)
+    vision_review = (script or {}).get("_vision_review", {})
+    vision_required = bool(cfg().get("publishing", {}).get("require_vision_review", True))
+    render_only = os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1"
+    vision_rows = vision_review.get("shots", []) if isinstance(vision_review, dict) else []
+    if vision_required and not render_only:
+        incomplete = [row for row in vision_rows if row.get("status") != "verified"]
+        if incomplete:
+            bad.append(f"semantic visual review incomplete: {len(incomplete)}/{len(vision_rows)} shots need review")
     allowed = {"provider_terms", "allowed_public_domain", "allowed_attribution", "original_generated"}
     for row in asset_manifest or []:
         label = row.get("asset_id") or row.get("source") or "unknown asset"
@@ -136,6 +144,25 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             duration_range=(c["min_seconds"], c["max_seconds"]), media_issues=bad,
             audio_review=audio_review, captions_ok=not caption_issues,
         )
+        report["visual_semantic_match"] = vision_review
+        report["word_timing"] = V.word_timing_report(
+            Path(final).parent, (script or {}).get("scenes", []), timings=word_timings)
+        if report["word_timing"]["warning"]:
+            print("CAPTION TIMING WARNING:", report["word_timing"]["warning"])
+        try:
+            report["visual_continuity"] = quality.visual_continuity_report(
+                final, total, Path(final).parent / "visual_review.jpg")
+            if report["visual_continuity"]["flagged_transitions"]:
+                print("VISUAL REVIEW WARNING:", len(report["visual_continuity"]["flagged_transitions"]),
+                      "large sampled shot changes; inspect visual_review.jpg")
+        except Exception as visual_exc:
+            report["visual_continuity"] = {"status": "unavailable",
+                                           "warning": type(visual_exc).__name__}
+        try:
+            report["three_d"] = json.loads(
+                (Path(final).parent / "three_d_report.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            report["three_d"] = {"status": "not_run"}
         report_path = Path(final).parent / "quality_report.json"
         report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         print("DOCUMENTARY QUALITY SCORE:", report["score"], "/ 100")
@@ -473,6 +500,7 @@ def build_once(wd, validation_feedback=None):
         scene["category"] = topic.get("category", "") if isinstance(topic, dict) else ""
         scene["setting"] = script.get("setting") or ""
     geometry = state.get("geometry")
+    spoken_timings = None
     if geometry:
         plans, queries, beats_ = geometry["plans"], geometry["queries"], geometry["beats"]
     else:
@@ -484,10 +512,10 @@ def build_once(wd, validation_feedback=None):
             print("historical topic: modern stock footage is off; archives and period illustrations only")
         beats_ = S.beats(scenes, durs, plans)
         try:
-            spoken = V.word_times(wd, scenes)
-            if any(spoken):
-                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken)
-                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken if t)}/{len(scenes)} scenes")
+            spoken_timings = V.word_times(wd, scenes)
+            if any(spoken_timings):
+                plans, beats_ = S.snap_plans(scenes, durs, plans, spoken_timings)
+                print(f"shots aligned to spoken phrases in {sum(1 for t in spoken_timings if t)}/{len(scenes)} scenes")
             else:
                 print("word timings unavailable; shots use proportional timing")
         except Exception as exc:
@@ -499,6 +527,11 @@ def build_once(wd, validation_feedback=None):
         state["geometry"] = {"plans": plans, "queries": queries, "beats": beats_}
         state["assets"] = []
         _save_state(wd, state)
+    # Older resumable checkpoints may contain a legacy fictional-character prompt suffix.
+    queries = [[(q, alt, real, re.sub(
+        r"\s*Recurring fictional character appearance \(keep identical\):.*$", "", draw,
+        flags=re.IGNORECASE)) for q, alt, real, draw in (_query_fields(item) for item in row)]
+        for row in queries]
     media_shots = _shots_for_media_feedback(validation_feedback, plans) if render_only_retry else {}
     wiki_terms = list(dict.fromkeys(
         [str(t) for t in script.get("wiki_terms", []) if t]
@@ -601,9 +634,11 @@ def build_once(wd, validation_feedback=None):
                                            beats_[positions[i][0]][positions[i][1]],
                                            script.get("setting") or "", wd, variant=i + 50),
     )
+    vision_summary = {"checked": 0, "poor": 0, "replaced": 0, "still_poor": 0}
     try:
-        VISION.review_footage(flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
-                              topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+        vision_summary = VISION.review_footage(
+            flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+            topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
     except Exception as exc:
         print(f"vision check skipped after an internal error ({type(exc).__name__})")
     fcfg = cfg().get("footage", {})
@@ -622,6 +657,31 @@ def build_once(wd, validation_feedback=None):
         F.rescue_cards(flat, wiki, replaced)
     except Exception as exc:
         print(f"card rescue skipped after an internal error ({type(exc).__name__})")
+    # Recheck any illustration or rescued card introduced after the first vision pass.
+    try:
+        if any(a.get("vision_score") is None for a in flat):
+            extra = VISION.review_footage(
+                flat, [beats_[si][bi] for si, bi in positions], regather, replaced,
+                topic=topic.get("topic", "") if isinstance(topic, dict) else str(topic))
+            for key in ("checked", "poor", "replaced", "still_poor"):
+                vision_summary[key] = vision_summary.get(key, 0) + extra.get(key, 0)
+    except Exception as exc:
+        print(f"final visual semantic review skipped ({type(exc).__name__})")
+    vision_rows = []
+    for index, ((scene_index, beat_index), asset) in enumerate(zip(positions, flat)):
+        score = asset.get("vision_score")
+        vision_rows.append({
+            "shot": index + 1, "scene": scene_index + 1, "beat": beat_index + 1,
+            "narration_excerpt": str(scenes[scene_index].get("narration", ""))[:220],
+            "asset_source": asset.get("source", "unknown"),
+            "asset_id": asset.get("asset_id", ""),
+            "vision_score": score,
+            "status": "verified" if isinstance(score, int) and score >= VISION.PASS_SCORE
+                      else "needs_review" if isinstance(score, int) else "not_checked",
+        })
+    script["_vision_review"] = {"summary": vision_summary, "shots": vision_rows,
+                                "model_check_enabled": bool(os.environ.get("GEMINI_VISION_KEY")
+                                                             or os.environ.get("GEMINI_API_KEY"))}
     if any(a.get("is_illustration") for a in flat):
         F.credits.add("Generated illustrations")
     card_share = sum(1 for a in flat if a.get("is_context_fallback")) / max(1, len(flat))
@@ -646,6 +706,7 @@ def build_once(wd, validation_feedback=None):
     audio_ready = (final.is_file() and (wd / "audio_report.json").is_file()
                    and (wd / "voice_normalized.wav").is_file()
                    and (wd / "music_normalized.wav").is_file()
+                   and E.render_profile_matches(wd, flat)
                    and not media_problems(final, expected_duration=total, min_bytes=20 << 20,
                                           expected_fps=30, deep=False))
     if audio_ready:
@@ -672,9 +733,18 @@ def build_once(wd, validation_feedback=None):
         starts = E.assemble(scenes, durs, plans, assets, voice_wav, wd, final,
                              hook_text=script.get("hook_text", ""), shot_decisions=queries,
                              category=(topic.get("category", "") if isinstance(topic, dict) else ""))
+    try:
+        title_for_3d = topic.get("topic", "") if isinstance(topic, dict) else str(topic)
+        three_d_report = THREE_D.apply_intro(final, title_for_3d, wd)
+        (wd / "three_d_report.json").write_text(
+            json.dumps(three_d_report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("3D title:", three_d_report.get("status"), three_d_report.get("reason", ""), flush=True)
+    except Exception as exc:
+        print(f"optional 3D title skipped ({type(exc).__name__})", flush=True)
     problems = gate(final, total, reuse, script["_asset_manifest"],
                     music_path=Path(wd) / "music_normalized.wav",
-                    voice_path=Path(wd) / "voice_normalized.wav", script=script)
+                    voice_path=Path(wd) / "voice_normalized.wav", script=script,
+                    word_timings=spoken_timings if spoken_timings is not None else V.word_times(wd, scenes))
     state["audio_review"] = E.audio_quality_review(final, total) if final.is_file() and not problems else {}
     _save_state(wd, state)
     return topic, script, scenes, durs, starts, final, total, problems
@@ -910,7 +980,8 @@ def main():
     print("code version:", (Path(__file__).resolve().parent.parent / "VERSION.txt").read_text().strip())
     c = cfg()
     force = os.environ.get("FORCE") == "1"
-    pending = _pending_job()
+    render_only_mode = os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1"
+    pending = None if render_only_mode else _pending_job()
     if pending:
         print("Resuming saved production job:", pending["job_id"])
         _resume_pending_job(pending)
@@ -935,7 +1006,8 @@ def main():
     # If an upload exists but its saved job manifest is missing, stop instead of
     # attaching that existing video ID to newly generated content.
     orphan_tag = f"yt-auto24-id-{job_id}-long"
-    if Y.find_upload_by_tag(orphan_tag):
+    if (os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() != "1"
+            and Y.find_upload_by_tag(orphan_tag)):
         raise RuntimeError("matching YouTube upload exists but its saved job state is missing; refusing a duplicate or mismatched record")
 
     root = Path(__file__).resolve().parent.parent
@@ -977,6 +1049,45 @@ def main():
             _load_state(wd).pop("audio_review", None)
         else:
             raise RuntimeError(f"quality gate failed 3x: {problems}")
+
+        # Export an editable, source-attributed timeline sidecar for review and future NLE handoff.
+        timeline_plans = _load_state(wd).get("geometry", {}).get("plans", [])
+        timeline_report = EDL.write_timeline(
+            scenes, starts, durs, timeline_plans, script.get("_asset_manifest", []), wd, final)
+        print("TIMELINE EDL:", json.dumps({
+            "clips": timeline_report["clip_count"],
+            "duration_seconds": timeline_report["duration_seconds"],
+            "json": str(timeline_report["json"]),
+            "csv": str(timeline_report["csv"]),
+        }, ensure_ascii=False), flush=True)
+
+        # A manual full-length render-review run must never touch YouTube or Drive.
+        # It exits after the complete master and quality gate are ready.
+        if os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1":
+            report = {
+                "status": "rendered_not_published",
+                "topic": topic.get("topic", "") if isinstance(topic, dict) else str(topic),
+                "duration_seconds": round(float(total), 3),
+                "video_path": str(final),
+                "video_size_bytes": final.stat().st_size if final.is_file() else 0,
+                "quality_gate": "passed",
+                "forced_alignment_enabled": os.environ.get("YT_AUTO24_FORCED_ALIGNMENT") == "1",
+                "subject_tracking_enabled": os.environ.get("YT_AUTO24_SUBJECT_TRACKING") == "1",
+                "word_timing": V.word_timing_report(
+                    wd, scenes, timings=V.word_times(wd, scenes)),
+                "semantic_visual_review": script.get("_vision_review", {}),
+                "timeline_edl": str(timeline_report["json"]),
+                "timeline_edl_csv": str(timeline_report["csv"]),
+                "three_d": json.loads((Path(wd) / "three_d_report.json").read_text(encoding="utf-8"))
+                           if (Path(wd) / "three_d_report.json").is_file() else {"status": "not_run"},
+                "published_to_youtube": False,
+                "uploaded_to_drive": False,
+            }
+            (Path(wd) / "render_only_report.json").write_text(
+                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+            print("RENDER ONLY: full documentary passed the technical gate; no YouTube/Drive upload performed.")
+            print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
+            return
 
         # Rendering may take tens of minutes; replace any pre-render YouTube
         # transport so the idempotency lookup/upload starts on a live connection.
@@ -1053,6 +1164,14 @@ def main():
         drive_video = D.upload(final, f"{today}_{meta['title'][:40]}.mp4")
         manifest_drive_id = D.upload(manifest_path, f"{today}_asset_manifest.json")
         story_drive_id = D.upload(story_path, f"{today}_story_blueprint.json")
+        timeline_edl_drive_id = D.upload(timeline_report["json"], f"{today}_timeline_edl.json")
+        timeline_edl_csv_drive_id = D.upload(timeline_report["csv"], f"{today}_timeline_edl.csv")
+        quality_report_path = Path(wd) / "quality_report.json"
+        visual_review_path = Path(wd) / "visual_review.jpg"
+        quality_report_drive_id = (D.upload(quality_report_path, f"{today}_quality_report.json")
+                                   if quality_report_path.is_file() else None)
+        visual_review_drive_id = (D.upload(visual_review_path, f"{today}_visual_review.jpg")
+                                  if visual_review_path.is_file() else None)
         thumb_ids = [D.upload(t, f"{today}_{t.name}") for t in thumbs]
 
         rec = {"video_id": None, "url": "", "created": now().isoformat(),
@@ -1063,6 +1182,10 @@ def main():
                                      for drive_id, item in zip(thumb_ids, selected_thumbs)],
                "drive_video_id": drive_video, "asset_manifest_drive_id": manifest_drive_id,
                "story_blueprint_drive_id": story_drive_id,
+               "timeline_edl_drive_id": timeline_edl_drive_id,
+               "timeline_edl_csv_drive_id": timeline_edl_csv_drive_id,
+               "quality_report_drive_id": quality_report_drive_id,
+               "visual_review_drive_id": visual_review_drive_id,
                "story_quality": script.get("story_quality", {}),
                "central_question": script.get("central_question", ""),
                "title_promise": script.get("title_promise", ""),

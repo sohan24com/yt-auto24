@@ -16,21 +16,21 @@ def sample_blueprint():
 
 
 class StoryBlueprintTests(unittest.TestCase):
-    def test_shot_queries_keep_recurring_fictional_character_appearance(self):
+    def test_documentary_shot_queries_do_not_require_character_consistency(self):
         reply = {"shots": [
             {"i": 0, "q": "old workshop", "alt": "workshop", "real": "",
-             "draw": "A fictional inventor studies a brass mechanism.",
-             "character": "middle-aged woman, dark braided hair, indigo work coat, brass spectacles"},
+             "draw": "A historically grounded workshop with a brass mechanism.",
+             "character": "this legacy field must be ignored"},
         ]}
-        scenes = [{"title": "The inventor", "visual_plan": {}}]
+        scenes = [{"title": "The workshop", "visual_plan": {}}]
         with patch.object(script, "gemini", return_value=reply) as model:
-            rows = script.shot_queries({"topic": "A fictional invention"}, {"setting": "Victorian era"},
-                                       scenes, [["She studies the machine."]])
+            rows = script.shot_queries({"topic": "A historical invention"}, {"setting": "Victorian era"},
+                                       scenes, [["The machine is examined."]])
         self.assertEqual(1, model.call_count)
-        draw = rows[0][0][3]
-        self.assertIn("dark braided hair", draw)
-        self.assertIn("keep identical", draw)
-        self.assertIn("Never invent a face or appearance for a real named person", model.call_args.args[0])
+        self.assertEqual("A historically grounded workshop with a brass mechanism.", rows[0][0][3])
+        prompt = model.call_args.args[0].casefold()
+        self.assertNotIn("recurring fictional character", prompt)
+        self.assertNotIn('"character"', prompt)
 
     def test_cold_open_is_four_distinct_fast_visual_beats(self):
         from src import director

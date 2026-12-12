@@ -24,9 +24,9 @@
 |---|---|---|---|
 | A | Research & evidence | Gemini grounding/evidence ledger exists | Multi-source source quality scoring, claim-level citations, disagreement/unknown labels, stale-source checks; no factual publish without required evidence |
 | B | Story & script | Script, story review, word budget exist | Hook/payoff/causal continuity rubric, automatic targeted rewrite, source-to-claim traceability |
-| C | Casting & consistency | Shot planning exists | Reusable character/entity identity sheets for reconstructions; label reconstructions; never imply generated people are authentic archival footage |
+| C | Character consistency | Intentionally excluded by project scope | Do not add character identity/reference generation; prioritize real archive, verified footage, maps, diagrams and clearly labelled non-identifying illustrations |
 | D | Visual search | Wikimedia/archive/stock search and relevance veto exist | Query expansion, scene-specific visual evidence, duplicate/perceptual similarity checks, no unrelated filler |
-| E | Editorial timeline | FFmpeg shot assembly and checkpoint reuse exist | Editable EDL/JSON timeline, deterministic ordering, track model, safe project revision history |
+| E | Editorial timeline | FFmpeg shot assembly, checkpoint reuse and portable source-attributed JSON/CSV EDL export | Native Premiere/DaVinci project, independent audio stems, track revision UI and montage editor remain out of scope |
 | F | Framing & camera | Ken Burns and limited camera movement exist | Subject-aware crop, face-safe framing, stabilization only when supported, motion limits |
 | G | Grade & look | Emotion presets exist | Shot matching, configurable SDR color pipeline, color metadata validation; HDR only with tested end-to-end support |
 | H | Titles & graphics | Hook/chapter/source graphics exist | Reusable title/lower-third/credits templates, typography safe-area and contrast tests |
@@ -46,7 +46,7 @@
 | V | Validation/QC | Technical/audio/asset checks exist | Weighted report plus hard blockers for evidence, rights, broken media, A/V sync and missing captions |
 | W | Workflow recovery | Checkpoint, cache, retries exist | Stage-level idempotency, cache integrity, resumable upload handling, cleanup without deleting source assets |
 | X | Security | Secrets in Actions env; redaction exists | Secret scan, least-privilege permissions, no keys in logs/checkpoints/artifacts, dependency audit |
-| Y | YouTube learning loop | Analytics and thumbnail swap exist | Small-sample guardrails, confidence-aware recommendations, no guaranteed CTR/rank claims |
+| Y | YouTube learning loop | Analytics and confidence-gated thumbnail-only swap (minimum 1,000 impressions by default) | Randomized native A/B testing and causal CTR attribution are not available; no guaranteed CTR/rank claims |
 | Z | Zero-touch operation | Scheduled workflow exists | One documented Run workflow input path; preflight errors explain missing setup; final report states produced/held/reason |
 
 ## Hard publishing gates
@@ -107,3 +107,8 @@ Hard blockers override the numeric score. Initial release policy: publish only w
 ## Honest limits
 
 This repository cannot promise unlimited free API access, perfect factual accuracy, Hollywood-level generated footage, a fixed render time on GitHub-hosted runners, YouTube virality, or first-place search ranking. AI-generated reconstructions must be disclosed where required. Provider outages and quota exhaustion should pause work safely, not create a fake success.
+
+
+## Added delivery and experiment safeguards
+
+After a successful quality gate, the pipeline exports `timeline_edl.json` and `timeline_edl.csv` with scene/shot timing and source/license attribution. These are portable editorial references, not native NLE projects. Thumbnail changes require an actual CTR value and the configured minimum impression sample; the title is left unchanged during a thumbnail variant change. Missing analytics data never triggers an automatic swap.

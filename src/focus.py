@@ -90,7 +90,7 @@ def choose(flat, limit):
     seen, ok = set(), []
     for i, a in enumerate(flat):
         key = str(a.get("path"))
-        usable = (a.get("kind") == "image" and not a.get("is_illustration") and not a.get("is_context_fallback")
+        usable = (a.get("kind") in ("image", "video") and not a.get("is_illustration") and not a.get("is_context_fallback")
                   and not a.get("reused") and key not in seen and (a.get("vision_score") is None or a["vision_score"] >= 2))
         seen.add(key)
         if usable and i >= 3:                          # not during the opening hook
@@ -114,8 +114,18 @@ def plan(flat, narrations, verifier, limit=6):
             if done >= limit or i not in boxes:
                 continue
             try:
-                with Image.open(flat[i]["path"]) as im:
-                    width, height = im.size
+                if flat[i].get("kind") == "video":
+                    import tempfile
+                    with tempfile.TemporaryDirectory(prefix="focus-frame-") as root:
+                        frame = Path(root) / "frame.jpg"
+                        from . import vision as VISION
+                        if not VISION._frame(flat[i]["path"], frame):
+                            continue
+                        with Image.open(frame) as im:
+                            width, height = im.size
+                else:
+                    with Image.open(flat[i]["path"]) as im:
+                        width, height = im.size
             except Exception:
                 continue
             px = frame_box(boxes[i], width, height)
@@ -123,7 +133,9 @@ def plan(flat, narrations, verifier, limit=6):
                 label = str(getattr(verifier, "labels", {}).get(i, "")).strip()
                 words = {w for w in re.findall(r"[a-z]{3,}", label.lower())}
                 grounded = bool(words & {w for w in re.findall(r"[a-z]{3,}", str(narrations[i]).lower())})
-                flat[i]["focus"] = {"box": px, "style": STYLES[done % len(STYLES)], "label": label if grounded else ""}
+                flat[i]["focus"] = {"box": px,
+                                    "style": "zoom" if flat[i].get("kind") == "video" else STYLES[done % len(STYLES)],
+                                    "label": label if grounded else ""}
                 done += 1
         print(f"focus marks: {done} shots ({', '.join(flat[i]['focus']['style'] for i in picks if flat[i].get('focus')) or 'none'})")
         return done

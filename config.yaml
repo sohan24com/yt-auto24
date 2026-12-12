@@ -41,6 +41,8 @@ video:
   gemini_voice: "Schedar"                           # male, even tone (alternatives: Sulafat, Umbriel, Zephyr)
   burn_subtitles: true      # captions (word highlight), hook title and explainers are drawn into the picture
   max_footage_reuse: 0.45   # real photos re-cropped are better than plain cards
+  stabilize_video: true    # apply FFmpeg deshake when the filter is available
+  track_subject: true      # optical-flow crop tracking when optional OpenCV is installed
 
 audio:
   target_lufs: -14.0
@@ -72,6 +74,8 @@ publishing:
   # Never publish factual documentaries without live, search-linked claim evidence.
   require_search_linked_fact_check: true
   require_license_manifest: true
+  # Public publishing requires a per-shot Gemini Vision review; render-only QC remains available without it.
+  require_vision_review: true
 
 youtube:
   # Two long videos + two Shorts use about 6,400 units for video inserts alone.
@@ -93,6 +97,7 @@ drive:
 optimize:
   thumb_swap_after_hours: 48
   ctr_threshold: 0.04
+  min_impressions_for_thumbnail_swap: 1000
 
 localization:                  # translated titles/descriptions shown to viewers in their own language
   enabled: true

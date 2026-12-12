@@ -1,5 +1,4 @@
-"""Feedback loop: snapshots at 24h/72h/7d, thumbnail+title swap on weak CTR,
-category re-weighting, and AI-written lessons that feed the next topics/scripts."""
+"""Feedback loop with confidence-gated thumbnail changes and retention learning."""
 import datetime as dt, tempfile
 from pathlib import Path
 from . import drive as D, youtube as Y
@@ -37,6 +36,20 @@ def next_thumbnail_option(rec):
     return {"drive_id": ids[1], "concept": "বিকল্প thumbnail", "score": None} if len(ids) > 1 else None
 
 
+def thumbnail_test_eligible(report, config):
+    """Require an actual CTR and enough impressions; never infer CTR from low view counts."""
+    try:
+        impressions = int(report.get("videoThumbnailImpressions", 0) or 0)
+        ctr = float(report.get("videoThumbnailImpressionsClickRate"))
+        if ctr > 1:
+            ctr /= 100
+        minimum = max(1, int(config.get("min_impressions_for_thumbnail_swap", 1000)))
+        threshold = float(config.get("ctr_threshold", 0.04))
+    except (TypeError, ValueError):
+        return False
+    return impressions >= minimum and 0 <= ctr < threshold
+
+
 def main():
     c = cfg()["optimize"]
     videos = [v for v in load_videos() if v.get("video_id")]
@@ -54,11 +67,15 @@ def main():
                 rec["snapshots"][k] = rep
         rec["latest"] = rep
 
-        # weak packaging -> swap thumbnail + title once, after 48h
+        # Change one packaging variable only after a meaningful impression sample.
+        # Missing CTR is not evidence of poor performance; title and thumbnail are not changed together.
         ctr = rep.get("videoThumbnailImpressionsClickRate")
-        if ctr is not None and ctr > 1:   # API may return percent instead of ratio
-            ctr = ctr / 100
-        weak = (ctr is not None and ctr < c["ctr_threshold"]) or (ctr is None and rep["public_views"] < 30)
+        if ctr is not None:
+            try:
+                ctr = float(ctr) / 100 if float(ctr) > 1 else float(ctr)
+            except (TypeError, ValueError):
+                ctr = None
+        weak = thumbnail_test_eligible(rep, c)
         option = next_thumbnail_option(rec)
         if a >= c["thumb_swap_after_hours"] and weak and not rec.get("swapped", False) and option:
             try:
@@ -72,12 +89,14 @@ def main():
                 rec["active_thumbnail_concept"] = option.get("concept")
                 rec["active_thumbnail_heuristic_score"] = option.get("score")
                 rec["swapped"] = True
-                if rec.get("title_b") and rec["title_b"] != rec["title"]:
-                    try:
-                        Y.update_title(rec["video_id"], rec["title_b"])
-                    except Exception as e:
-                        print("title swap failed after thumbnail update:", e)
-                notify(f"Swapped thumbnail/title for {rec['video_id']} (CTR {ctr}; "
+                rec["thumbnail_experiment"] = {
+                    "baseline_impressions": int(rep.get("videoThumbnailImpressions", 0) or 0),
+                    "baseline_ctr": ctr,
+                    "variant_concept": option.get("concept"),
+                    "changed_at": now().isoformat(),
+                    "title_unchanged": True,
+                }
+                notify(f"Swapped thumbnail only for {rec['video_id']} (CTR {ctr}; "
                        f"concept {option.get('concept')}, design score {option.get('score')})")
             except Exception as e:
                 print("swap failed:", e)

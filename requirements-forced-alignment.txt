@@ -1,0 +1,3 @@
+# Optional CPU forced alignment of the supplied narration transcript.
+# This downloads PyTorch/WhisperX and a language alignment model on first use.
+whisperx>=3.3,<4
