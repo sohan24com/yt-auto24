@@ -28,7 +28,10 @@ from mathutils import Vector
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
-scene.render.engine = 'BLENDER_EEVEE_NEXT'
+try:
+    scene.render.engine = 'BLENDER_EEVEE_NEXT'
+except Exception:
+    scene.render.engine = 'BLENDER_EEVEE'
 scene.render.resolution_x = 1920
 scene.render.resolution_y = 1080
 scene.render.resolution_percentage = 100
@@ -45,8 +48,12 @@ def material(name, color, metallic, emission):
     bsdf.inputs['Base Color'].default_value = (*color, 1.0)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = 0.28
-    bsdf.inputs['Emission Color'].default_value = (*color, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = emission
+    if 'Emission Color' in bsdf.inputs:
+        bsdf.inputs['Emission Color'].default_value = (*color, 1.0)
+        bsdf.inputs['Emission Strength'].default_value = emission
+    elif 'Emission' in bsdf.inputs:
+        bsdf.inputs['Emission'].default_value = (*color, 1.0)
+        bsdf.inputs['Emission Strength'].default_value = emission
     return mat
 gold = material('Documentary Gold', (0.95, 0.62, 0.16), 0.72, 0.22)
 white = material('Soft White', (0.88, 0.92, 1.0), 0.25, 0.18)
@@ -136,30 +143,15 @@ def apply_intro(video_path, title, workdir, duration=4.0):
              f"[1:v]scale=1500:-1,format=rgba,fade=t=in:st=0:d=0.45:alpha=1,"
              f"fade=t=out:st={max(0.5, duration - 0.7):.2f}:d=0.45:alpha=1[title];"
              f"[0:v][title]overlay=(W-w)/2:(H-h)/2:enable='between(t,0,{duration:.2f})'[v]",
-             "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast",
+             "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast",
              "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
-             "-t", str(duration + 0.01), str(temporary)],
-            capture_output=True, text=True, timeout=600)
+             "-shortest", str(temporary)],
+            capture_output=True, text=True, timeout=1800)
         if result.returncode or not temporary.is_file() or temporary.stat().st_size < 100000:
-            report["reason"] = "FFmpeg 3D title composite failed"
+            report["reason"] = "full-length Blender/FFmpeg composite failed"
             report["detail"] = result.stderr[-700:]
             return report
-        # Overlay only the intro segment while retaining the full original duration.
-        full = video_path.with_name(video_path.stem + ".3dfull.mp4")
-        finish = subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(video_path),
-             "-i", str(temporary), "-filter_complex",
-             "[0:v][1:v]overlay=0:0:enable='between(t,0,4)'[v]",
-             "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast",
-             "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
-             str(full)], capture_output=True, text=True, timeout=900)
-        temporary.unlink(missing_ok=True)
-        if finish.returncode or not full.is_file() or full.stat().st_size < 100000:
-            full.unlink(missing_ok=True)
-            report["reason"] = "full-length 3D composite failed"
-            report["detail"] = finish.stderr[-700:]
-            return report
-        full.replace(video_path)
+        temporary.replace(video_path)
         report = {"status": "applied", "reason": "", "fingerprint": _fingerprint(video_path, title),
                   "title": " ".join(str(title).split())[:90], "renderer": "Blender + FFmpeg"}
         marker.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
