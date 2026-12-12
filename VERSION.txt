@@ -1,1 +1,1 @@
-2026-11-27 v7: stricter scene-level narration budgets and actionable script retry feedback
+2026-12-12 v8: forced word alignment, per-shot semantic review, shot color matching, subject tracking, Blender 3D title compositing, full render-only QA
