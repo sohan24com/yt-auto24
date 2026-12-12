@@ -963,7 +963,8 @@ def main():
     # If an upload exists but its saved job manifest is missing, stop instead of
     # attaching that existing video ID to newly generated content.
     orphan_tag = f"yt-auto24-id-{job_id}-long"
-    if Y.find_upload_by_tag(orphan_tag):
+    if (os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() != "1"
+            and Y.find_upload_by_tag(orphan_tag)):
         raise RuntimeError("matching YouTube upload exists but its saved job state is missing; refusing a duplicate or mismatched record")
 
     root = Path(__file__).resolve().parent.parent
