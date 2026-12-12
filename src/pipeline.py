@@ -975,7 +975,8 @@ def main():
     print("code version:", (Path(__file__).resolve().parent.parent / "VERSION.txt").read_text().strip())
     c = cfg()
     force = os.environ.get("FORCE") == "1"
-    pending = _pending_job()
+    render_only_mode = os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1"
+    pending = None if render_only_mode else _pending_job()
     if pending:
         print("Resuming saved production job:", pending["job_id"])
         _resume_pending_job(pending)
@@ -1056,6 +1057,11 @@ def main():
                 "quality_gate": "passed",
                 "forced_alignment_enabled": os.environ.get("YT_AUTO24_FORCED_ALIGNMENT") == "1",
                 "subject_tracking_enabled": os.environ.get("YT_AUTO24_SUBJECT_TRACKING") == "1",
+                "word_timing": V.word_timing_report(
+                    wd, scenes, timings=V.word_times(wd, scenes)),
+                "semantic_visual_review": script.get("_vision_review", {}),
+                "three_d": json.loads((Path(wd) / "three_d_report.json").read_text(encoding="utf-8"))
+                           if (Path(wd) / "three_d_report.json").is_file() else {"status": "not_run"},
                 "published_to_youtube": False,
                 "uploaded_to_drive": False,
             }
