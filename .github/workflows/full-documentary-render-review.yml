@@ -5,8 +5,9 @@ on:
     inputs:
       topic:
         description: "Documentary topic for the full-length test"
-        required: true
+        required: false
         type: string
+        default: "The Antikythera Mechanism"
       enable_forced_alignment:
         description: "Install WhisperX and align captions to the supplied narration"
         required: true
