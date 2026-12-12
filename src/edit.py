@@ -1,4 +1,4 @@
-import json, re, shutil, subprocess
+import json, os, re, shutil, subprocess
 from pathlib import Path
 from PIL import Image
 from . import director
@@ -131,7 +131,8 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
     grade = grade_for(emotion)
     if asset["kind"] == "video":
         # Preserve real camera movement; opt-in subject tracking reframes only selected shots.
-        if focus and (cfg().get("video") or {}).get("track_subject", True):
+        if (focus and (cfg().get("video") or {}).get("track_subject", True)
+                and os.environ.get("YT_AUTO24_SUBJECT_TRACKING", "1").strip() != "0"):
             try:
                 from . import tracking
                 box = focus.get("box", (960, 540, 1200, 700))
