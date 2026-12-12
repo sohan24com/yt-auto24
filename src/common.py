@@ -547,9 +547,14 @@ def _groq_retry_wait(response):
 
 def _groq(prompt, system=None, json_out=True, temperature=0.9, grounding=False,
           request_timeout=20, total_timeout=90, max_completion_tokens=4096):
-    keys = list(dict.fromkeys(k.strip() for k in (
-        env("GROQ_API_KEY", False), env("GROQ_API_KEY_2", False),
-    ) if k and k.strip()))
+    # Support five independent Groq projects/keys. Empty slots are skipped and
+    # duplicate values are de-duplicated while preserving rotation order.
+    keys = list(dict.fromkeys(
+        k.strip() for name in ("GROQ_API_KEY",) + tuple(
+            f"GROQ_API_KEY_{n}" for n in range(2, 6)
+        )
+        for k in (env(name, False),) if k and k.strip()
+    ))
     if not keys:
         raise GroqUnavailableError("No Groq API keys are configured")
 

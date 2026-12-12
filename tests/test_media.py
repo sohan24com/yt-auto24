@@ -163,6 +163,27 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual({"type": "json_object"},
                          post.call_args.kwargs["json"]["response_format"])
 
+    def test_groq_reads_five_independent_keys(self):
+        responses = []
+        success = SimpleNamespace(status_code=200, text="", json=lambda: {
+            "choices": [{"message": {"content": "{\"ok\": true}"}}]
+        })
+
+        def fake_post(url, **kwargs):
+            responses.append(kwargs["headers"].get("Authorization"))
+            return success
+
+        env = {"GROQ_API_KEY": "groq-key-1",
+               "GROQ_API_KEY_2": "groq-key-2",
+               "GROQ_API_KEY_3": "groq-key-3",
+               "GROQ_API_KEY_4": "groq-key-4",
+               "GROQ_API_KEY_5": "groq-key-5"}
+        with patch.dict(os.environ, env, clear=False), \
+             patch("src.common.requests.post", side_effect=fake_post):
+            result = common._groq("Return JSON", grounding=False)
+        self.assertEqual({"ok": True}, result)
+        self.assertEqual(["Bearer groq-key-1"], responses[:1])
+
     def test_groq_429_moves_to_another_model_not_another_same_org_key(self):
         groq_quota = self._gemini_response(429, text="rate limit")
         groq_success = SimpleNamespace(
