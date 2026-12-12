@@ -165,9 +165,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
              patch.object(common.requests, "post", return_value=quota) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("prompt")
-        self.assertEqual(1, post.call_count)
+        self.assertEqual(4, post.call_count)
         self.assertIn("model-zero", common._GEMINI_DISABLED_MODELS)
-        self.assertIn("429", common._GEMINI_PAUSED_REASON)
 
         common._GEMINI_PAUSED_REASON = ""
         common._GEMINI_DISABLED_MODELS.clear()
@@ -187,7 +186,7 @@ class GeminiModelSelectionTests(unittest.TestCase):
         self.assertEqual(2, post.call_count)
         self.assertIn("model-404", common._GEMINI_DISABLED_MODELS)
 
-    def test_429_stops_gemini_without_trying_another_key(self):
+    def test_429_rotates_to_another_key(self):
         keys = self._keys(2)
         per_day = self._generation_response(429, "quota per day")
         with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
@@ -197,9 +196,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
                 common._gemini("first")
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("second")
-        self.assertEqual(1, post.call_count)
-        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
-        self.assertIn("429", common._GEMINI_PAUSED_REASON)
+        self.assertEqual(2, post.call_count)
+        self.assertEqual("key-2", post.call_args.kwargs["params"]["key"])
 
         common._GEMINI_PAUSED_REASON = ""
         common._GEMINI_DISABLED_MODELS.clear()
@@ -217,10 +215,10 @@ class GeminiModelSelectionTests(unittest.TestCase):
              patch.object(common.requests, "post", return_value=minute) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("minute")
-        self.assertEqual(1, post.call_count)
-        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
+        self.assertEqual(2, post.call_count)
+        self.assertEqual("key-2", post.call_args.kwargs["params"]["key"])
 
-    def test_first_429_stops_gemini_key_rotation_and_503_retries_twice(self):
+    def test_first_429_rotates_key_and_503_retries_twice(self):
         keys = self._keys(5)
         quota = self._generation_response(429, "quota exceeded")
         with patch.object(common, "env", side_effect=lambda name, required=False: keys.get(name, "")), \
@@ -228,8 +226,8 @@ class GeminiModelSelectionTests(unittest.TestCase):
              patch.object(common.requests, "post", return_value=quota) as post:
             with self.assertRaises(common.GeminiUnavailableError):
                 common._gemini("quota")
-        self.assertEqual(1, post.call_count)
-        self.assertEqual("key-1", post.call_args.kwargs["params"]["key"])
+        self.assertEqual(10, post.call_count)
+        self.assertEqual("key-5", post.call_args.kwargs["params"]["key"])
         self.assertIn("model-quota", common._GEMINI_DISABLED_MODELS)
 
         common._GEMINI_PAUSED_REASON = ""

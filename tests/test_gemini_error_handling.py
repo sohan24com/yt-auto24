@@ -22,7 +22,7 @@ class GeminiTextErrorTests(unittest.TestCase):
             "GEMINI_API_KEY_2": "test-key-two",
         }.get(name, "")
 
-    def test_quota_error_stops_key_rotation_and_classifies_fallback_reason(self):
+    def test_quota_error_rotates_keys_and_classifies_fallback_reason(self):
         with patch.object(common, "_GEMINI_PAUSED_REASON", None), \
              patch.object(common, "_model_list", return_value=["model-a", "model-b"]), \
              patch.object(common, "env", side_effect=self._env), \
@@ -30,8 +30,8 @@ class GeminiTextErrorTests(unittest.TestCase):
             with self.assertRaises(common.GeminiUnavailableError) as error:
                 common._gemini("prompt", json_out=False)
 
-        self.assertEqual(1, post.call_count)
-        self.assertIn("quota or rate limit", str(error.exception))
+        self.assertEqual(4, post.call_count)
+        self.assertIn("HTTP 429", str(error.exception))
 
     def test_permission_error_rotates_configured_gemini_keys(self):
         with patch.object(common, "_GEMINI_PAUSED_REASON", None), \

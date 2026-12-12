@@ -434,13 +434,14 @@ def _gemini(prompt, system=None, grounding=False, json_out=True, temperature=0.9
                         payload = _provider_payload(r)
                         message = _provider_error_message(
                             r, (secret for _, secret in keys), payload=payload)
-                        print(f"Gemini quota/rate limit reached: model {model}, HTTP 429; "
-                              f"stopping Gemini for this run and using other providers. {message}")
+                        # A 429 belongs to this key/project and must not disable
+                        # independent configured keys. Mark only this pair and
+                        # continue with the next key; the model is disabled only
+                        # after every configured key has returned 429.
+                        print(f"Gemini quota/rate limit: model {model}, key "
+                              f"{key_index}/{GEMINI_KEY_SLOTS}; rotating to the next key. {message}")
                         retry_after_key_429.add(key_index)
-                        _GEMINI_DISABLED_MODELS.add(model)
-                        _GEMINI_PAUSED_REASON = "quota or rate limit (HTTP 429); use another configured provider"
-                        stop_model = True
-                        stop_provider = True
+                        _GEMINI_DISABLED_PAIRS.add(pair)
                         break
 
                     print(f"Gemini candidate unavailable: HTTP {status} ({kind}), key {key_index}/{GEMINI_KEY_SLOTS}, model {model}")
