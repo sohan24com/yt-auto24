@@ -130,9 +130,20 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         movement = "hold"
     grade = grade_for(emotion)
     if asset["kind"] == "video":
-        # Preserve real camera movement in footage; do not add a synthetic zoom to every clip.
-        stabilizer = ",deshake=rx=16:ry=16:edge=mirror" if stabilize and postfx.has_filter("deshake") else ""
-        vf = (f"{stabilizer.lstrip(',') + ',' if stabilizer else ''}scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
+        # Preserve real camera movement; opt-in subject tracking reframes only selected shots.
+        if focus and (cfg().get("video") or {}).get("track_subject", True):
+            try:
+                from . import tracking
+                box = focus.get("box", (960, 540, 1200, 700))
+                normalized = (box[0] / 1920, box[1] / 1080, box[2] / 1920, box[3] / 1080)
+                tracked = tracking.track_subject(p, Path(str(out) + ".tracked.mp4"), normalized)
+                if tracked:
+                    p = str(tracked)
+            except Exception as exc:
+                print(f"subject tracking skipped ({type(exc).__name__})", flush=True)
+        # FFmpeg deshake is filter-gated and optional; unsupported builds stay on original footage.
+        stabilizer = postfx.stabilization_filter(stabilize)
+        vf = (f"{stabilizer + ',' if stabilizer else ''}scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
               f"scale=1920:1080,fps={FPS},{color_filter},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
