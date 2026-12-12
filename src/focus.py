@@ -133,7 +133,9 @@ def plan(flat, narrations, verifier, limit=6):
                 label = str(getattr(verifier, "labels", {}).get(i, "")).strip()
                 words = {w for w in re.findall(r"[a-z]{3,}", label.lower())}
                 grounded = bool(words & {w for w in re.findall(r"[a-z]{3,}", str(narrations[i]).lower())})
-                flat[i]["focus"] = {"box": px, "style": STYLES[done % len(STYLES)], "label": label if grounded else ""}
+                flat[i]["focus"] = {"box": px,
+                                    "style": "zoom" if flat[i].get("kind") == "video" else STYLES[done % len(STYLES)],
+                                    "label": label if grounded else ""}
                 done += 1
         print(f"focus marks: {done} shots ({', '.join(flat[i]['focus']['style'] for i in picks if flat[i].get('focus')) or 'none'})")
         return done
