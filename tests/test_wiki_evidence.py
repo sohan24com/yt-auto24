@@ -109,3 +109,35 @@ class CoverageTests(unittest.TestCase):
         src = W._sentences("The Halifax Explosion occurred on the morning of 6 December 1917 in Halifax, Nova Scotia.")
         self.assertIsNotNone(W.match("On December 6 1917 the Halifax Explosion occurred on that morning in Nova Scotia.", src))
         self.assertIsNone(W.match("On December 6 1927 the Halifax Explosion occurred on that morning in Nova Scotia.", src))
+
+
+REAL = ("On the morning of 6 December 1917, the French cargo ship SS Mont-Blanc, laden with high explosives, collided with the "
+        "Norwegian vessel SS Imo in the Narrows of Halifax Harbour. "
+        "Mont-Blanc was carrying 2,300 tonnes of picric acid, 200 tonnes of TNT, 10 tonnes of guncotton and 35 tonnes of benzol. "
+        "A fire on board Mont-Blanc ignited the cargo and the ship exploded about twenty minutes later at 9:04 am. "
+        "The blast was the largest human-made explosion before the atomic bomb. "
+        "A tsunami wave rose about 18 metres above the high-water mark on the Halifax shore. "
+        "Vince Coleman, a railway dispatcher, sent a telegraph warning to stop incoming trains and died at his post. "
+        "Halifax was a major port and Halifax grew during the war. The harbour of Halifax served convoys. "
+        "Halifax received relief from Boston, and Halifax rebuilt the Richmond district. Halifax is the capital of Nova Scotia.")
+
+
+class DramaticNarrationTests(unittest.TestCase):
+    def _m(self, claim):
+        s = W._sentences(REAL)
+        return W.match(claim, s, W.common_words(s))
+
+    def test_dramatic_paraphrases_match(self):
+        for claim in (
+                "Smoke poured from the Mont-Blanc, its holds packed with picric acid, TNT and benzol, as the crew fled the burning ship.",
+                "Railway dispatcher Vince Coleman stayed at his telegraph key and warned the incoming trains before the blast killed him.",
+                "At 9:04 that morning the Mont-Blanc finally exploded, twenty minutes after the fire began.",
+                "A towering tsunami wave surged across the shore, rising eighteen metres above the high-water mark."):
+            self.assertIsNotNone(self._m(claim), claim)
+
+    def test_topic_words_alone_do_not_count(self):
+        self.assertIsNone(self._m("Halifax was a bustling port city whose harbour welcomed convoys and relief from Boston."))
+        self.assertIsNone(self._m("Nobody in Halifax suspected the quiet morning harbour would change everything forever."))
+
+    def test_wrong_year_or_count_still_rejected(self):
+        self.assertIsNone(self._m("The Mont-Blanc carried 9,900 tonnes of picric acid, TNT and benzol into the harbour."))
