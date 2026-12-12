@@ -13,6 +13,7 @@ from PIL import Image, ImageStat
 
 
 _FILTERS = None
+_PROFILE_CACHE = {}
 
 
 def has_filter(name):
@@ -36,6 +37,13 @@ def measure(path):
     path = Path(path)
     if not path.is_file():
         return None
+    try:
+        stat = path.stat()
+        cache_key = (str(path.resolve()), stat.st_size, stat.st_mtime_ns)
+        if cache_key in _PROFILE_CACHE:
+            return dict(_PROFILE_CACHE[cache_key])
+    except OSError:
+        cache_key = None
     frame = path
     temporary = None
     if path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp", ".bmp"):
@@ -55,7 +63,10 @@ def measure(path):
             image = source.convert("RGB").resize((96, 54))
         gray = ImageStat.Stat(image.convert("L")).mean[0] / 255.0
         saturation = ImageStat.Stat(image.convert("HSV")).mean[1] / 255.0
-        return {"luma": round(gray, 5), "saturation": round(saturation, 5)}
+        result = {"luma": round(gray, 5), "saturation": round(saturation, 5)}
+        if cache_key is not None:
+            _PROFILE_CACHE[cache_key] = dict(result)
+        return result
     except (OSError, ValueError):
         return None
     finally:
