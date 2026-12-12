@@ -97,6 +97,7 @@ drive:
 optimize:
   thumb_swap_after_hours: 48
   ctr_threshold: 0.04
+  min_impressions_for_thumbnail_swap: 1000
 
 localization:                  # translated titles/descriptions shown to viewers in their own language
   enabled: true
