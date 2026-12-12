@@ -112,9 +112,14 @@ def plan_shots(d, fast=0.0, scene=None, scene_index=0, scene_count=10):
     return planned
 
 
-def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None, post=None):
+def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", camera_movement=None,
+                post=None, color_reference=None, stabilize=None):
     p = str(asset["path"])
-    focus = asset.get("focus") if isinstance(asset.get("focus"), dict) and asset.get("kind") != "video" else None
+    from . import postfx
+    color_filter = postfx.match_filter(postfx.measure(p), color_reference)
+    stabilize = ((cfg().get("video") or {}).get("stabilize_video", True)
+                 if stabilize is None else bool(stabilize))
+    focus = asset.get("focus") if isinstance(asset.get("focus"), dict) else None
     if camera_movement:
         requested = str(camera_movement).lower().replace("-", "_").replace(" ", "_")
         movement = {"pan_left": "drift_left", "pan_right": "drift_right",
@@ -126,8 +131,9 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
     grade = grade_for(emotion)
     if asset["kind"] == "video":
         # Preserve real camera movement in footage; do not add a synthetic zoom to every clip.
-        vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
-              f"scale=1920:1080,fps={FPS},{grade}")
+        stabilizer = ",deshake=rx=16:ry=16:edge=mirror" if stabilize and postfx.has_filter("deshake") else ""
+        vf = (f"{stabilizer.lstrip(',') + ',' if stabilizer else ''}scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
+              f"scale=1920:1080,fps={FPS},{color_filter},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-stream_loop", "-1", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
     else:
@@ -178,7 +184,7 @@ def render_shot(asset, d, out, n, punch=False, emotion="", movement="push_in", c
         else:
             y = "ih/2-(ih/zoom/2)"
         vf = (f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,"
-              f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{grade}")
+              f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s=1920x1080:fps={FPS},{color_filter},{grade}")
         vf = _post_fx(vf, d, **(post or {}))
         run(["ffmpeg", "-y", "-i", p, "-t", f"{d}", "-vf", vf, *X264, str(out)])
         if focus and focus.get("style") in ("ring", "arrow") and d >= 3.0:
@@ -1357,6 +1363,11 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     shots, n, clock = [], 0, 0.0
     shot_labels = []
     shot_decisions = shot_decisions or [[] for _ in scenes]
+    from . import postfx
+    all_assets = [asset for scene_assets in assets_by_scene for asset in scene_assets]
+    profiles = [postfx.measure(asset.get("path")) for asset in all_assets]
+    color_reference = postfx.reference_profile(profiles)
+    print("shot color reference:", color_reference, flush=True)
     for scene_i, (scene, plan, assets) in enumerate(zip(scenes, plans, assets_by_scene)):
         decisions = shot_decisions[scene_i] if scene_i < len(shot_decisions) else []
         for shot_i, (l, a) in enumerate(zip(plan, assets)):
@@ -1375,7 +1386,7 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
                 render_shot(a, l, o, n, punch=clock < 10.0, post=fx,
                             emotion=scene.get("emotion", ""),
                             movement=decision.get("movement") or moves_for(category)[n % 4],
-                            camera_movement=camera_movement)
+                            camera_movement=camera_movement, color_reference=color_reference)
             shots.append(o)
             shot_labels.append((clock, clock + l, _source_label(a)))
             clock += l
