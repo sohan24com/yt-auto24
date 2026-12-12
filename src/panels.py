@@ -130,7 +130,7 @@ def pie(data, path):
 
 def line(data, path):
     pts = data["points"]
-    img, d = _card(data["title"], data.get("unit", "").upper())
+    img, d = _card(data["title"], ("AREA " if data.get("style") == "area" else "") + data.get("unit", "").upper())
     x0, x1, y0, y1 = 96, W - 50, 118, H - 96
     ys = [p["yn"] for p in pts]
     lo, hi = min(0.0, min(ys)), max(ys)
@@ -143,6 +143,8 @@ def line(data, path):
     xs_n = [p["xn"] for p in pts]
     xr = (xs_n[-1] - xs_n[0]) or 1.0
     xy = [(x0 + 30 + (x1 - x0 - 60) * (p["xn"] - xs_n[0]) / xr, y1 - (y1 - y0 - 30) * (p["yn"] - lo) / span) for p in pts]
+    if data.get("style") == "area":                      # filled area under the same validated points
+        d.polygon(xy + [(xy[-1][0], y1), (xy[0][0], y1)], fill=(255, 214, 10, 70))
     d.line(xy, fill=GOLD, width=6, joint="curve")
     for (px, py), p in zip(xy, pts):
         d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=GOLD, outline=(0, 0, 0, 255), width=2)

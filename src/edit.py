@@ -531,7 +531,7 @@ def _takeaway_lines(points, begin, end):
 
 
 BUSY_KEYS = ("board", "chart", "timeline", "scale", "chain", "context", "route", "flow", "takeaways",
-             "panel_pngs", "pie", "line", "qa", "proscons", "risk", "cutaway")
+             "panel_pngs", "science", "pie", "line", "qa", "proscons", "risk", "cutaway")
 MAP_SECONDS = 7.0
 
 
@@ -573,12 +573,19 @@ PANEL_X, PANEL_Y = 1148, 170
 def panel_windows(scenes, durs):
     """[(png, start, end, x, y)] for pie / line / Q&A / pros-cons / risk / cutaway / 3D panels. A panel with several
     stages (Q then A, pros then cons, risks one by one) swaps to the next image in the same place."""
+    from .explain import _key
     out, t0 = [], 0.0
     for i, (sc, d) in enumerate(zip(scenes, durs)):
         ex = sc.get("explain") if isinstance(sc.get("explain"), dict) else {}
         pngs = [p for p in (ex.get("panel_pngs") or []) if Path(str(p)).is_file()]
         if pngs and not ex.get("takeaways"):
             begin = t0 + (5.6 if i == 0 else 2.5)
+            sci = ex.get("science") if isinstance(ex.get("science"), dict) else None
+            if sci and sci.get("cue"):                # appear when the narrator says the subject word
+                want = f" {_key(sci['cue'])} "
+                hit = next((c for c in caption_schedule(sc.get("narration", ""), d, t0) if want in f" {_key(c[0])} "), None)
+                if hit:
+                    begin = max(begin, hit[1] - 0.2)
             end = t0 + d - 0.5
             if end - begin >= 3.0 + 2.0 * len(pngs):
                 span = (end - begin) / (len(pngs) + 0.6)
@@ -628,6 +635,41 @@ def evidence_windows(scenes, durs):
     return right_panel_plan(scenes, durs, case_rows)["evidence"]
 
 
+NUM_RE = re.compile(r"\d[\d,]*\.?\d*")
+
+
+def counter_steps(text, start, end, count_seconds=1.3, fps=20):
+    """ASS lines that count the first number in `text` up from 0 to its exact value (ease-out), then hold it.
+    Returns [] when the text has no number or the number is not a plain figure. The final frame shows the number
+    exactly as spoken in the narration; nothing is rounded or estimated."""
+    m = NUM_RE.search(str(text))
+    if not m:
+        return []
+    raw = m.group(0)
+    try:
+        target = float(raw.replace(",", ""))
+    except ValueError:
+        return []
+    decimals = len(raw.split(".")[1]) if "." in raw else 0
+    commas = "," in raw
+    if not commas and decimals == 0 and 1000 <= target <= 2100:
+        return []                           # a year, not a quantity: showing 0 -> 1912 would be nonsense
+    if target <= 0 or target > 1e12 or end - start < count_seconds + 0.6:
+        return []
+    def shown(v):
+        body = f"{v:,.{decimals}f}" if commas else f"{v:.{decimals}f}"
+        return str(text)[:m.start()] + body + str(text)[m.end():]
+    out, n = [], max(6, int(count_seconds * fps))
+    for k in range(n):
+        t0, t1 = start + count_seconds * k / n, start + count_seconds * (k + 1) / n
+        frac = 1 - (1 - (k + 1) / n) ** 3                    # ease-out cubic
+        value = target if k == n - 1 else target * frac
+        fx = "{\\fad(120,0)\\fscx90\\fscy90\\t(0,200,\\fscx100\\fscy100)}" if k == 0 else ""
+        out.append(f"Dialogue: 3,{ass_time(t0)},{ass_time(t1)},Callout,,0,0,0,,{fx}{_ass_safe(shown(value).upper())}")
+    out.append(f"Dialogue: 3,{ass_time(start + count_seconds)},{ass_time(end)},Callout,,0,0,0,,{{\\fad(0,350)}}{_ass_safe(str(text).upper())}")
+    return out
+
+
 def explain_events(scenes, durs, hook_text=""):
     """ASS lines for the place/date label, spoken-number callouts and cause->effect chains."""
     from .explain import _key
@@ -656,9 +698,13 @@ def explain_events(scenes, durs, hook_text=""):
                     shown_at = max(cue_start, 5.2) if i == 0 else cue_start   # keep clear of the hook title
                     end = min(t0 + d, shown_at + 3.4)
                     if end - shown_at > 0.5:
-                        lines.append(f"Dialogue: 3,{ass_time(shown_at)},{ass_time(end)},Callout,,0,0,0,,"
-                                     "{\\fad(120,350)\\fscx80\\fscy80\\t(0,260,\\fscx100\\fscy100)}"
-                                     + _ass_safe(callout.upper()))
+                        steps = counter_steps(callout, shown_at, end)
+                        if steps:                       # numbers count up to the spoken value (percent, money, plain)
+                            lines += steps
+                        else:
+                            lines.append(f"Dialogue: 3,{ass_time(shown_at)},{ass_time(end)},Callout,,0,0,0,,"
+                                         "{\\fad(120,350)\\fscx80\\fscy80\\t(0,260,\\fscx100\\fscy100)}"
+                                         + _ass_safe(callout.upper()))
                     break
         ex = _limit_overlays(ex)
         board = ex.get("board") if isinstance(ex.get("board"), dict) else None
@@ -1342,10 +1388,14 @@ def overlay_graph(windows, glass=True, first_input=2):
                       f"[{last}][m{k}]overlay=x={ox}:y={y}:{enable}[v{k}]"]
         elif glass and Path(png).name.startswith("panel_"):
             w, h = _Image.open(png).size
+            draw = ""
+            if re.search(r"_(line|pie)\.png$", Path(png).name):      # charts draw themselves left to right after sliding in
+                p0 = a + SLIDE_SECONDS
+                draw = (f",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(X,W*max(0,min(1,(T-{p0:.2f})/1.8))),alpha(X,Y),0)'")
             later_stage = bool(re.search(r"_[1-9]\.png$", Path(png).name))      # stage 2+ replaces stage 1 in place
             x = str(ox) if later_stage else f"'{ox}+{SLIDE_PIXELS}*max(0,1-(t-{a:.2f})/{SLIDE_SECONDS})'"
             parts += [f"[{last}]split=2[b{k}][c{k}]",
-                      f"[{i}:v]format=rgba,split=2[p{k}][q{k}]",
+                      f"[{i}:v]format=rgba{draw},split=2[p{k}][q{k}]",
                       f"[q{k}]alphaextract,lut=y='if(gt(val,190),255,0)'[mk{k}]",
                       f"[c{k}]crop={w}:{h}:{ox}:{oy},boxblur=22:4,format=rgba[bl{k}]",
                       f"[bl{k}][mk{k}]alphamerge,{fade}[g{k}]",
