@@ -234,7 +234,7 @@ SCENES:
         # multi-act search can return eight well-supported scenes yet omit scene 1.
         # Run one focused grounded search for the exact opening narration rather
         # than weakening the evidence gate or attaching an unrelated citation.
-        if claims and not any(row["scene"] == 1 for row in claims):
+        if not any(row["scene"] == 1 for row in claims):
             opening = compact_scenes[0] if compact_scenes else {}
             hook_prompt = f"""Use live web search to verify a factual claim made in this documentary's opening hook.
 Return one or more claims ONLY for original scene 1, quoting or closely matching a factual statement that
@@ -279,6 +279,8 @@ OPENING HOOK:
             covered = {scene_acts.get(row["scene"], 0) for row in claims}
             missing_acts = sorted({1, 2, 3} - covered) if has_three_act_structure else []
             outputs = [out]
+            if 'hook_out' in locals() and isinstance(hook_out, dict):
+                outputs.append(hook_out)
             if missing_acts:
                 targeted = [row for row in compact_scenes if row["act"] in missing_acts]
                 followup = f"""Use live web search to find reliable sources for factual claims in the missing documentary act(s) below.

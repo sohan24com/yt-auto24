@@ -415,12 +415,17 @@ def build_once(wd, validation_feedback=None):
         state.pop("script_feedback", None)
         state["script"] = script
         _save_state(wd, state)
+    fact_check_record = script.get("_fact_check", {}) if isinstance(script, dict) else {}
+    fact_check_claims = fact_check_record.get("claims", []) if isinstance(fact_check_record, dict) else []
+    has_opening_evidence = any(
+        isinstance(row, dict) and int(row.get("scene", 0) or 0) == 1
+        for row in fact_check_claims
+    )
     if (require_evidence
-            and script.get("_fact_check", {}).get("status") != "search_linked"
+            and (fact_check_record.get("status") != "search_linked" or not has_opening_evidence)
             and not fact_checked_this_run):
-        # An interrupted/failed run may have checkpointed a valid script with an
-        # unavailable fact-check provider. Reuse the script, but retry grounded
-        # research instead of treating a not_verified result as a completed stage.
+        # Re-check stale checkpoints when they lack the now-required Scene 1
+        # opening-hook claim, even if their older dossier was search-linked.
         script = _fact_check_and_attach(script)
         state["script"] = script
         _save_state(wd, state)
