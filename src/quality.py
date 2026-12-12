@@ -39,6 +39,80 @@ def validate_ass(path, duration, min_events=8):
     return []
 
 
+def compare_visual_samples(samples, brightness_limit=0.28, saturation_limit=0.42):
+    """Flag large adjacent visual changes for editorial review; never auto-grade or block on style."""
+    transitions = []
+    for previous, current in zip(samples, samples[1:]):
+        brightness_delta = abs(float(current["brightness"]) - float(previous["brightness"]))
+        saturation_delta = abs(float(current["saturation"]) - float(previous["saturation"]))
+        contrast_delta = abs(float(current["contrast"]) - float(previous["contrast"]))
+        if brightness_delta >= brightness_limit or saturation_delta >= saturation_limit:
+            transitions.append({
+                "from_seconds": previous.get("seconds"),
+                "to_seconds": current.get("seconds"),
+                "brightness_delta": round(brightness_delta, 3),
+                "saturation_delta": round(saturation_delta, 3),
+                "contrast_delta": round(contrast_delta, 3),
+                "reason": "large adjacent shot appearance change; may be intentional",
+            })
+    return transitions
+
+
+def visual_continuity_report(video_path, duration, out_path, interval=8):
+    """Create a lightweight sampled storyboard and flag large adjacent color/brightness shifts."""
+    import math
+    import tempfile
+    from PIL import ImageDraw, ImageStat
+
+    video_path, out_path = Path(video_path), Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    interval = max(2, min(30, int(interval)))
+    limit = max(2, min(180, int(math.ceil(float(duration) / interval)) + 1))
+    with tempfile.TemporaryDirectory(prefix="visual-qc-") as root:
+        pattern = str(Path(root) / "frame_%03d.jpg")
+        vf = f"fps=1/{interval},scale=256:144:force_original_aspect_ratio=decrease,pad=256:144:(ow-iw)/2:(oh-ih)/2"
+        result = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(video_path),
+             "-vf", vf, "-frames:v", str(limit), "-q:v", "5", pattern],
+            capture_output=True, text=True, timeout=600)
+        if result.returncode:
+            raise RuntimeError("visual storyboard extraction failed")
+        files = sorted(Path(root).glob("frame_*.jpg"))
+        if not files:
+            raise RuntimeError("visual storyboard contains no decoded frames")
+        samples, thumbs = [], []
+        for index, path in enumerate(files):
+            with Image.open(path) as source:
+                image = source.convert("RGB")
+            gray, hsv = image.convert("L"), image.convert("HSV")
+            samples.append({
+                "seconds": round(index * interval, 2),
+                "brightness": round(ImageStat.Stat(gray).mean[0] / 255, 4),
+                "contrast": round(ImageStat.Stat(gray).stddev[0] / 110, 4),
+                "saturation": round(ImageStat.Stat(hsv).mean[1] / 255, 4),
+            })
+            thumbs.append(image.copy())
+        columns, cell_w, cell_h, label_h = 4, 256, 144, 22
+        rows = int(math.ceil(len(thumbs) / columns))
+        sheet = Image.new("RGB", (columns * cell_w, rows * (cell_h + label_h)), (18, 18, 22))
+        draw = ImageDraw.Draw(sheet)
+        for index, image in enumerate(thumbs):
+            x, y = (index % columns) * cell_w, (index // columns) * (cell_h + label_h)
+            sheet.paste(image, (x, y))
+            draw.text((x + 6, y + cell_h + 3), f"{index * interval:>4}s", fill=(245, 245, 245))
+        sheet.save(out_path, "JPEG", quality=86, optimize=True)
+    transitions = compare_visual_samples(samples)
+    return {
+        "status": "review" if transitions else "sampled",
+        "sample_count": len(samples),
+        "sample_interval_seconds": interval,
+        "flagged_transitions": transitions,
+        "storyboard_path": str(out_path),
+        "note": "Visual-change flags are editorial prompts, not proof of a grading error; intentional cuts must remain.",
+    }
+
+
+
 def validate_thumbnail(path, expected_size=(1280, 720), min_bytes=10_000):
     path = Path(path)
     if not path.is_file() or path.stat().st_size < min_bytes:
