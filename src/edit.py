@@ -1368,19 +1368,33 @@ def overlay_graph(windows, glass=True, first_input=2):
     return ";".join(parts), inputs
 
 
+def render_profile_for_assets(assets):
+    """Stable fingerprint of source color balance and optional post-production switches."""
+    from . import postfx
+    profiles = [postfx.measure(asset.get("path")) for asset in assets]
+    return {"version": 3, "color_reference": postfx.reference_profile(profiles),
+            "stabilize_video": bool((cfg().get("video") or {}).get("stabilize_video", True)),
+            "track_subject": bool((cfg().get("video") or {}).get("track_subject", True)),
+            "color_match": True}
+
+
+def render_profile_matches(workdir, assets):
+    try:
+        saved = json.loads((Path(workdir) / "shot_render_profile.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return False
+    return saved == render_profile_for_assets(assets)
+
+
 def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="", shot_decisions=None, category=""):
     """Render every shot and mix sound design; no text is burned onto the footage."""
     wd = Path(wd)
     shots, n, clock = [], 0, 0.0
     shot_labels = []
     shot_decisions = shot_decisions or [[] for _ in scenes]
-    from . import postfx
     all_assets = [asset for scene_assets in assets_by_scene for asset in scene_assets]
-    profiles = [postfx.measure(asset.get("path")) for asset in all_assets]
-    color_reference = postfx.reference_profile(profiles)
-    render_profile = {"version": 2, "color_reference": color_reference,
-                      "stabilize_video": bool((cfg().get("video") or {}).get("stabilize_video", True)),
-                      "color_match": True}
+    render_profile = render_profile_for_assets(all_assets)
+    color_reference = render_profile["color_reference"]
     profile_path = wd / "shot_render_profile.json"
     try:
         previous_profile = json.loads(profile_path.read_text(encoding="utf-8"))
