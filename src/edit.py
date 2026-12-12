@@ -1378,6 +1378,20 @@ def assemble(scenes, durs, plans, assets_by_scene, voice, wd, out, hook_text="",
     all_assets = [asset for scene_assets in assets_by_scene for asset in scene_assets]
     profiles = [postfx.measure(asset.get("path")) for asset in all_assets]
     color_reference = postfx.reference_profile(profiles)
+    render_profile = {"version": 2, "color_reference": color_reference,
+                      "stabilize_video": bool((cfg().get("video") or {}).get("stabilize_video", True)),
+                      "color_match": True}
+    profile_path = wd / "shot_render_profile.json"
+    try:
+        previous_profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        previous_profile = None
+    if previous_profile != render_profile:
+        for cached_shot in wd.glob("shot*.mp4"):
+            cached_shot.unlink(missing_ok=True)
+        (wd / "final.mp4").unlink(missing_ok=True)
+        profile_path.write_text(json.dumps(render_profile, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("shot render profile changed; invalidated old cached shot renders", flush=True)
     print("shot color reference:", color_reference, flush=True)
     for scene_i, (scene, plan, assets) in enumerate(zip(scenes, plans, assets_by_scene)):
         decisions = shot_decisions[scene_i] if scene_i < len(shot_decisions) else []
