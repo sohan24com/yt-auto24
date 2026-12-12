@@ -120,7 +120,6 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             print("WARNING:", message)
             notify(message)
     vision_review = (script or {}).get("_vision_review", {})
-    report["visual_semantic_match"] = vision_review
     vision_required = bool(cfg().get("publishing", {}).get("require_vision_review", True))
     render_only = os.environ.get("YT_AUTO24_RENDER_ONLY", "").strip() == "1"
     vision_rows = vision_review.get("shots", []) if isinstance(vision_review, dict) else []
@@ -145,6 +144,7 @@ def gate(final, total, reuse, asset_manifest=None, music_path=None, voice_path=N
             duration_range=(c["min_seconds"], c["max_seconds"]), media_issues=bad,
             audio_review=audio_review, captions_ok=not caption_issues,
         )
+        report["visual_semantic_match"] = vision_review
         report["word_timing"] = V.word_timing_report(
             Path(final).parent, (script or {}).get("scenes", []), timings=word_timings)
         if report["word_timing"]["warning"]:
