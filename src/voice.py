@@ -309,6 +309,58 @@ def _norm(word):
 
 
 _WHISPER_MODEL = None
+_WHISPERX_ALIGNERS = {}
+
+
+def _forced_align_boundaries(audio_path, narration, cache_path=None):
+    """Optional true transcript-to-audio forced alignment using WhisperX's language aligner.
+
+    This aligns the supplied script; it does not replace fact-checking or ASR.
+    Model downloads and CPU cost are opt-in because they are large on free runners.
+    """
+    if os.environ.get("YT_AUTO24_FORCED_ALIGNMENT", "").strip() != "1":
+        return None
+    if not Path(audio_path).is_file() or not str(narration).strip():
+        return None
+    cache = Path(cache_path) if cache_path else None
+    if cache and cache.is_file():
+        try:
+            rows = json.loads(cache.read_text(encoding="utf-8"))
+            if isinstance(rows, list) and rows:
+                return rows
+        except (OSError, ValueError, TypeError):
+            pass
+    try:
+        import whisperx
+        language = (os.environ.get("YT_AUTO24_FORCED_ALIGNMENT_LANGUAGE")
+                    or os.environ.get("YT_AUTO24_WHISPER_LANGUAGE") or "en").strip()
+        device = "cpu"
+        if language not in _WHISPERX_ALIGNERS:
+            _WHISPERX_ALIGNERS[language] = whisperx.load_align_model(
+                language_code=language, device=device)
+        align_model, metadata = _WHISPERX_ALIGNERS[language]
+        audio = whisperx.load_audio(str(audio_path))
+        duration = len(audio) / 16000.0
+        segments = [{"start": 0.0, "end": duration, "text": _clean(narration)}]
+        aligned = whisperx.align(segments, align_model, metadata, audio, device,
+                                 return_char_alignments=False)
+        rows = []
+        for segment in aligned.get("segments", []):
+            for word in segment.get("words", []):
+                start, end = word.get("start"), word.get("end")
+                token = str(word.get("word") or "").strip()
+                if token and start is not None and end is not None:
+                    start, end = float(start), float(end)
+                    if start >= 0 and end > start:
+                        rows.append((start, end, token))
+        if rows and cache:
+            cache.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        return rows or None
+    except ImportError:
+        print("optional forced aligner unavailable: install requirements-forced-alignment.txt")
+    except Exception as exc:
+        print(f"optional forced alignment skipped ({type(exc).__name__})")
+    return None
 
 
 def _whisper_boundaries(audio_path):
@@ -401,9 +453,14 @@ def word_times(wd, scenes):
             spoken = json.loads(path.read_text())
         except (OSError, ValueError):
             spoken = None
+        audio_path = Path(wd) / f"v{i:02d}.wav"
+        forced_path = Path(wd) / f"v{i:02d}.forced.words.json"
         times = _match_word_boundaries(words, spoken)
         if times is None:
-            fallback = _whisper_boundaries(Path(wd) / f"v{i:02d}.wav")
+            forced = _forced_align_boundaries(audio_path, scene.get("narration", ""), forced_path)
+            times = _match_word_boundaries(words, forced)
+        if times is None:
+            fallback = _whisper_boundaries(audio_path)
             times = _match_word_boundaries(words, fallback)
         out.append(times)
     return out
@@ -430,7 +487,14 @@ def word_timing_report(wd, scenes, timings=None):
         source = "estimated_scene_spread"
         if measured:
             source = "asr_word_timestamps"
+            forced_path = wd / f"v{index:02d}.forced.words.json"
             path = wd / f"v{index:02d}.src.words.json"
+            try:
+                forced = json.loads(forced_path.read_text(encoding="utf-8"))
+                if _match_word_boundaries(words, forced) is not None:
+                    source = "whisperx_forced_alignment"
+            except (OSError, ValueError, TypeError):
+                pass
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 if _match_word_boundaries(words, raw) is not None:
@@ -444,7 +508,7 @@ def word_timing_report(wd, scenes, timings=None):
         total_words += len(words)
         measured_words += measured
     coverage = measured_words / max(1, total_words)
-    return {"method": "tts_boundaries_or_optional_asr_with_explicit_estimated_fallback",
+    return {"method": "tts_boundaries_or_optional_whisperx_forced_alignment_or_asr_with_estimated_fallback",
             "word_count": total_words, "measured_word_count": measured_words,
             "coverage": round(coverage, 4), "coverage_percent": round(coverage * 100, 1),
             "status": "measured" if coverage >= 0.95 else "partial" if measured_words else "estimated",
