@@ -701,6 +701,7 @@ def build_once(wd, validation_feedback=None):
     audio_ready = (final.is_file() and (wd / "audio_report.json").is_file()
                    and (wd / "voice_normalized.wav").is_file()
                    and (wd / "music_normalized.wav").is_file()
+                   and E.render_profile_matches(wd, flat)
                    and not media_problems(final, expected_duration=total, min_bytes=20 << 20,
                                           expected_fps=30, deep=False))
     if audio_ready:
