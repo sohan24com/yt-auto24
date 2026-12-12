@@ -18,20 +18,22 @@ The default workflow keeps dependencies light and uses Edge TTS word-boundary ev
 ## Setup (about 45 minutes, once)
 
 1. **Repository**: use this public repository. Never commit keys; credentials belong in Actions Secrets only.
-2. **Gemini keys**: add up to five API keys as GitHub Actions secrets: `GEMINI_API_KEY`,
-   `GEMINI_API_KEY_2`, `GEMINI_API_KEY_3`, `GEMINI_API_KEY_4`, and `GEMINI_API_KEY_5`.
-   The code tries configured keys across Gemini requests; Gemini TTS also moves to the next key after a failure.
-   Add keys from separate Google Cloud projects if you need separate project quotas; multiple keys in one
-   project generally share that project's quota.
+2. **Gemini keys**: add up to seven API keys as GitHub Actions secrets: `GEMINI_API_KEY` and
+   `GEMINI_API_KEY_2` through `GEMINI_API_KEY_7`. Additional keys can recover from key-specific
+   authentication failures, but an HTTP 429 stops Gemini for the current run and the pipeline falls back
+   to other configured providers; it does not rotate Gemini keys to bypass quota limits. Gemini TTS also
+   falls back to Edge TTS on quota/authentication errors. Do not create extra accounts or projects to evade
+   provider limits.
 3. **Optional text fallbacks**: add `GROQ_API_KEY` and `GROQ_API_KEY_2` for Groq,
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for Cloudflare Workers AI, and
    `OPENROUTER_API_KEY` for OpenRouter. Ordinary text/JSON generation tries Gemini, Groq, Cloudflare,
    then OpenRouter's `openrouter/free` router only; it never selects a paid OpenRouter model. The free
-   router is rate limited (currently 50 requests/day); provider availability can still vary. Google Search
-   grounded fact-check remains Gemini-only and keeps its existing safe behavior if Gemini is unavailable.
-   Groq keys in one organization share quota. Cloudflare also has a daily free allocation.
-   Keep all credentials only in Actions secrets. Cohere trial keys are not used by this production workflow:
-   Cohere says trial keys are not permitted for production or commercial use; a production key is paid.
+   router is rate limited (currently 50 requests/day); provider availability can still vary. Search-linked
+   fact-check uses Gemini grounding with the configured Groq web-search fallback; publication remains
+   blocked if validated evidence links are missing or insufficient. Groq keys in one organization share
+   quota. Cloudflare also has a daily free allocation. Keep all credentials only in Actions secrets.
+   Cohere trial keys are not used by this production workflow: Cohere says trial keys are not permitted for
+   production or commercial use; a production key is paid.
 4. **Optional footage key**: Pexels results are used only if `PEXELS_API_KEY` is already configured. Pixabay is
    enabled with `PIXABAY_API_KEY`; Wikimedia Commons and Internet Archive are searched without paid access keys.
    The pipeline skips assets whose reuse rights are unclear and uses an on-topic generated context card instead.
@@ -58,11 +60,10 @@ The default workflow keeps dependencies light and uses Edge TTS word-boundary ev
    Then Actions tab -> **generate-video -> Run workflow**
    with force = 1 for a first test. Check the video before trusting the schedule.
 
-Schedule: `generate.yml` runs 05:30 and 13:30 UTC (edit the cron), `analytics.yml` every 12 h,
-`cleanup.yml` daily. A failed or incomplete grounded fact-check now holds publication; missing evidence is never
-reported as verified. Search-linked verification is currently optional because grounding availability has not
-been confirmed against the configured providers. Keep editorial review in place; re-enable the publication gate
-only after a real provider-grounded request succeeds and its returned URLs are validated.
+Schedule: `generate.yml` runs at 00:00 and 15:00 UTC (06:00 and 21:00 Bangladesh time), matching
+`videos_per_day: 2` in `config.yaml`. Each completed long documentary produces one story-selected Short.
+`analytics.yml` runs every 12 hours and `cleanup.yml` daily. Search-linked fact-check evidence is required;
+if the grounded provider is unavailable or the evidence is insufficient, the pipeline holds publication.
 
 ## Read this before expecting results
 
@@ -78,17 +79,19 @@ only after a real provider-grounded request succeeds and its returned URLs are v
   Optional caption tracks, translations, playlists, comments, Short covers and tag cleanup use additional quota.
   The default `youtube.quota_mode: minimal` protects the four main uploads; burned-in captions remain in the video.
   Set `quota_mode: extended` only after confirming enough approved daily quota.
-- **Fact-check** uses Gemini with Google Search grounding. It reduces errors, it does not eliminate them.
-  Publication is held if source-linked evidence is unavailable; review generated claims and references before relying on them.
+- **Fact-check** uses Gemini Search grounding with a configured Groq web-search fallback. It reduces errors but does
+  not eliminate them. Publication is held if source-linked evidence is unavailable; review claims and references.
 - **edge-tts** calls Microsoft's online voices; if they ever block GitHub IPs, swap `voice.py` for another TTS.
 - Footage results are matched to each narration shot. Pexels/Pixabay are labeled illustrative; Wikimedia reference
   images and Internet Archive clips carry source labels. NASA results with unresolved third-party rights are rejected.
   When nothing relevant is available, the video shows a
   generated context card instead of unrelated stock.
 - Shorts select a curiosity moment before the final scene from across the documentary, use a 9:16 frame, and link
-  to the full video in both description and a top-level comment. The YouTube Data API does not expose comment pinning.
-- Captions are phrase-level, two-line cues estimated from narration text and scene duration. They are not forced-aligned
-  to the generated speech waveform; inspect timing on the rendered master when exact synchronization matters.
+  to the full video in the description. A top-level link comment is an optional API operation and is deferred
+  while `youtube.quota_mode: minimal` is active. The YouTube Data API does not expose comment pinning.
+- Burned-in captions use Edge TTS word-boundary events when available, with Unicode-aware text matching. Optional
+  faster-whisper ASR adds word timestamps for voice engines without boundaries; estimated timing remains the fallback.
+  This is not phoneme-level forced alignment, so inspect the rendered master.
 - Run offline checks with `python -m unittest discover -v`; the `documentary-quality` workflow runs these checks
   and FFmpeg smoke tests on feature branches and pull requests. It never publishes videos.
 - The generation workflow caches a secret-free checkpoint between runs. If research, voice, footage, or rendering
@@ -115,12 +118,14 @@ only after a real provider-grounded request succeeds and its returned URLs are v
   limited to one major story pivot per video. Final audio QC measures
   loudness, true peak, long low-level intervals and one-second RMS jumps; perceptual speech-intelligibility review
   still needs a human listen.
-- Final QC also checks H.264/AAC codecs, expected 30 fps delivery, stream start-time alignment and sustained
-  black/freeze intervals. Black/freeze flags are review warnings because a deliberate black beat or locked-off shot
-  can be editorially correct; they are not auto-cut from the story.
+- Final QC blocks publication on reported H.264/AAC codec, yuv420p pixel format, expected 30 fps, stream
+  synchronization, full-file decode, sustained black/freeze and audio peak failures. A deliberate black beat may
+  need manual correction or a narrowly scoped exception; the system does not silently publish a failed master.
 - Date graphics are generated only from years stated in the checked narration. The project does not yet have verified
   geographic coordinates or a licensed offline map dataset, so it does not fabricate maps or location paths.
-- Memory lives in `memory/` (committed to the repo). Drive holds only the 3-day video/thumbnail buffer.
+- Memory lives in `memory/` (committed to the repo). This repository is public, so job manifests, scripts, topic
+  history and other memory records are publicly visible; never store private or confidential material there.
+  Drive holds only the 3-day video/thumbnail buffer.
 - Expired Drive files are moved to recoverable Trash instead of being permanently deleted. Repeated uploads of identical
   content reuse the existing Drive file ID, which prevents duplicate media if a run resumes after an interrupted checkpoint.
 - CTR metric (`videoThumbnailImpressionsClickRate`) may be unavailable for some channels; the code then
