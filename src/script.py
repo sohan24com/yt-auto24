@@ -201,6 +201,45 @@ Lessons from channel analytics (apply only when consistent with evidence):
         result["story_quality"] = quality_score(result, require_evidence=False)
     return result
 
+def _repair_opening_from_verified_claim(script, claims):
+    """Reuse an existing short verified narration claim as Scene 1, never invent text."""
+    if not isinstance(script, dict) or not isinstance(claims, list):
+        return claims
+    scenes = script.get("scenes", [])
+    if not scenes or any(int(row.get("scene", 0) or 0) == 1 for row in claims
+                         if isinstance(row, dict)):
+        return claims
+    import re
+    promise = " ".join(str(script.get(key, "")) for key in (
+        "title_promise", "central_question", "_topic_name"))
+    promise_terms = {w for w in re.findall(r"[a-z]{4,}", promise.lower())
+                     if w not in {"that", "this", "what", "when", "where", "which",
+                                  "with", "from", "into", "were", "have", "does"}}
+    candidates = []
+    for row in claims:
+        if not isinstance(row, dict):
+            continue
+        claim = " ".join(str(row.get("claim", "")).split())
+        words = claim.split()
+        if not 6 <= len(words) <= 12 or not row.get("source_url"):
+            continue
+        terms = set(re.findall(r"[a-z]{4,}", claim.lower()))
+        overlap = len(terms & promise_terms)
+        if promise_terms and overlap < 2:
+            continue
+        candidates.append((overlap, -len(words), row, claim))
+    if not candidates:
+        return claims
+    _, _, source_row, claim = max(candidates, key=lambda item: (item[0], item[1]))
+    repaired = dict(source_row)
+    repaired["scene"] = 1
+    repaired["claim"] = claim
+    scenes[0]["narration"] = claim
+    script["hook_text"] = " ".join(claim.split()[:5]).upper()
+    print("fact_check: repaired Scene 1 from an existing verified source-linked claim")
+    return list(claims) + [repaired]
+
+
 def fact_check(script):
     from .evidence import evidence_record, normalize_evidence
     import json
@@ -341,8 +380,9 @@ SCENES:
         found = wiki_evidence.collect(script, [q for q in queries if q])
         claims, wiki_reason = normalize_evidence(found, len(scenes), search_urls=found.get("_search_urls"))
         if claims:
-            print(f"fact_check: Wikipedia evidence for {len({r['scene'] for r in claims})} scenes, {len(claims)} claims")
             result = dict(script)
+            claims = _repair_opening_from_verified_claim(result, claims)
+            print(f"fact_check: Wikipedia evidence for {len({r['scene'] for r in claims})} scenes, {len(claims)} claims")
             result["sources"] = list(dict.fromkeys(row["source_url"] for row in claims))
             result["_fact_check"] = evidence_record(claims)
             return result

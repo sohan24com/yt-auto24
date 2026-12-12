@@ -84,6 +84,27 @@ class FactCheckFallbackTests(unittest.TestCase):
             out = S.fact_check(sc)
         self.assertEqual(out["_fact_check"]["status"], "not_verified")
 
+    def test_wikipedia_fallback_reuses_short_verified_claim_for_missing_opening(self):
+        sc = script(["An unsupported dramatic hook."] + [CollectTests.NARR[0]] * 8)
+        sc["title_promise"] = "The collision and explosion"
+        url = "https://en.wikipedia.org/wiki/Halifax_Explosion"
+        claims = [{"scene": 2, "claim": "The collision caused a huge explosion.",
+                   "evidence": "The source records the collision and resulting explosion.",
+                   "source": "Wikipedia: Halifax Explosion", "source_url": url,
+                   "confidence": "high"}]
+        claims.extend({"scene": n, "claim": f"The event was recorded in historical sources {n}.",
+                       "evidence": "The source records this historical event.",
+                       "source": "Wikipedia: Halifax Explosion", "source_url": url,
+                       "confidence": "high"} for n in range(3, 10))
+        with patch("src.script.gemini", side_effect=RuntimeError("quota")), \
+             patch("src.wiki_evidence.collect", return_value={
+                 "claims": claims, "_search_urls": [url]}):
+            out = S.fact_check(sc)
+        self.assertEqual(out["_fact_check"]["status"], "search_linked")
+        self.assertEqual(1, out["_fact_check"]["claims"][-1]["scene"])
+        self.assertEqual(claims[0]["claim"], out["scenes"][0]["narration"])
+
+
 
 if __name__ == "__main__":
     unittest.main()
